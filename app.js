@@ -1139,13 +1139,31 @@
     if (!r.length && !S.pledge) return '';
     return `<div class="card"><div class="lbl">Why I'm doing this</div>${r.length ? `<ul class="reasons">${r.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${S.pledge ? `<div class="pledge">${esc(S.pledge)}</div>` : ''}</div>`;
   }
+  // Daily check-in, saved as S.checkins[day] = { mood, energy, stress, sleep, crave }, each 1 to 5. Mood and urges
+  // (crave) were the first two; energy, stress and sleep came later, so older days may only have some of them.
+  // Sleep is about the night before. insights.js turns these into patterns.
+  const CI_ROWS = [
+    { f: 'mood', name: 'Mood', opts: ['😫', '😟', '😐', '🙂', '😄'], emoji: true },
+    { f: 'energy', name: 'Energy', opts: ['Drained', 'Low', 'Okay', 'Good', 'Great'] },
+    { f: 'stress', name: 'Stress', opts: ['None', 'Low', 'Some', 'High', 'Extreme'] },
+    { f: 'sleep', name: 'Sleep last night', short: 'Sleep', opts: ['Awful', 'Poor', 'Okay', 'Good', 'Great'] },
+    { f: 'crave', name: 'Urges', opts: ['None', 'Mild', 'Some', 'Strong', 'Intense'], cut: true }
+  ];
+  let ciEdit = '';
   function checkinCard(k) {
     const ci = S.checkins[k] || {};
-    const moods = ['😫', '😟', '😐', '🙂', '😄'];
-    const crave = ['None', 'Mild', 'Some', 'Strong', 'Intense'];
-    return `<div class="card"><div class="lbl">Daily check-in${ci.mood && ci.crave ? ' ✓' : ''}</div>
-      <div class="ci-row"><span>Mood</span><div class="ci">${moods.map((e, i) => `<button class="${ci.mood === i + 1 ? 'on' : ''}" data-act="ci" data-f="mood" data-v="${i + 1}" aria-label="Mood ${i + 1}">${e}</button>`).join('')}</div></div>
-      ${active('cut').length ? `<div class="ci-row"><span>Urges</span><div class="ci words">${crave.map((e, i) => `<button class="${ci.crave === i + 1 ? 'on' : ''}" data-act="ci" data-f="crave" data-v="${i + 1}">${e}</button>`).join('')}</div></div>` : ''}</div>`;
+    const rows = CI_ROWS.filter(r => !r.cut || active('cut').length);
+    const full = rows.every(r => ci[r.f]);
+    const more = EXT.views.patterns ? '<button class="link small" data-act="patternsOpen">See your patterns ›</button>' : '';
+    if (full && ciEdit !== k) {
+      const bits = rows.map(r => (r.emoji ? r.opts[ci[r.f] - 1] : `${r.short || r.name} <b>${esc(r.opts[ci[r.f] - 1].toLowerCase())}</b>`));
+      return `<div class="card"><div class="lbl">Daily check-in ✓</div>
+        <div class="ci-sum">${bits.map((b, i) => `<span${i ? '' : ' class="em"'}>${b}</span>`).join('')}</div>
+        <div class="ci-foot"><button class="ghost sm" data-act="ciEdit">Change</button>${more}</div></div>`;
+    }
+    return `<div class="card"><div class="lbl">Daily check-in${full ? ' ✓' : ''}</div>
+      ${rows.map(r => `<div class="ci-row"><span>${esc(r.name)}</span><div class="ci${r.emoji ? '' : ' words'}">${r.opts.map((e, i) => `<button class="${ci[r.f] === i + 1 ? 'on' : ''}" data-act="ci" data-f="${r.f}" data-v="${i + 1}" aria-label="${esc(r.name)}: ${r.emoji ? i + 1 + ' of 5' : esc(e)}">${e}</button>`).join('')}</div></div>`).join('')}
+      ${full ? `<div class="ci-foot"><button class="ghost sm" data-act="ciDone">Done</button>${more}</div>` : more ? `<div class="ci-foot">${more}</div>` : ''}</div>`;
   }
   function installBanner() {
     if (isStandalone() || S.installDismissed) return '';
@@ -2115,7 +2133,15 @@
       const h = hOf(el);
       confirmModal('Worked on a day off?', '<p>Log it honestly. It counts against your streak, and that\'s okay. Tomorrow is a fresh start.</p>', 'Log it', () => { h.days[today()] = { out: Date.now() }; save(); render(); });
     },
-    ci: el => { const k = today(); S.checkins[k] = Object.assign({}, S.checkins[k], { [el.dataset.f]: +el.dataset.v }); save(); render(); },
+    ci: el => {
+      const k = today(), was = S.checkins[k] || {};
+      S.checkins[k] = Object.assign({}, was, { [el.dataset.f]: +el.dataset.v });
+      // Stay open while changing answers; a fresh check-in folds up once the last answer is in.
+      if (!ciEdit && was[el.dataset.f]) ciEdit = k;
+      save(); buzz('tap'); render();
+    },
+    ciEdit: () => { ciEdit = today(); render(); },
+    ciDone: () => { ciEdit = ''; render(); },
     installHelp: () => modal(`<h2>Install Stepwise</h2>${installCardHTML()}<div class="setup-nav"><button class="primary" data-act="closeModal">Got it</button></div>`),
     dismissInstall: () => { S.installDismissed = true; save(); render(); },
     install: async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch (e) { /* ignore */ } installEvt = null; closeModal(); render(); },
@@ -2425,6 +2451,20 @@
     if (!booted || DB.mode() !== 'idb' || !S.setupDone) return Promise.resolve(false);
     return DB.snap(kind, today(), backupData(), snapInfo());
   }
+  // The first time a new version opens, save a copy of the data exactly as the last version left it, before
+  // anything new runs. Bump VERSION with CACHE in sw.js on every release.
+  const VERSION = 11, VER_KEY = 'stepwise:version';
+  function updateSnap() {
+    let seen = 0;
+    try { seen = num(localStorage.getItem(VER_KEY), 0); } catch (e) { /* ignore */ }
+    if (seen >= VERSION) return;
+    const mark = () => { try { localStorage.setItem(VER_KEY, String(VERSION)); } catch (e) { /* ignore */ } };
+    const st = DB.get('state');
+    if (DB.mode() !== 'idb' || !st || !st.setupDone) { mark(); return; }
+    const data = Object.assign({}, st), j = DB.get('journal');
+    if (j != null) data.extras = { journal: j };
+    DB.snap('update', today(), data, snapInfo()).then(ok => { if (ok) mark(); });
+  }
   function dailySnap() {
     if (!booted || DB.mode() !== 'idb' || !S.setupDone) return;
     const id = `daily:${today()}`;
@@ -2437,12 +2477,13 @@
       return { t: `Start of ${day}`, when: `at the start of ${day}`, sub: `Saved at ${fmtTime(s.t)}` };
     }
     const at = `${new Date(s.t).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}, ${fmtTime(s.t)}`;
-    return { t: `Just before ${s.kind === 'reset' ? 'a reset' : 'a restore'}`, when: `just before the ${s.kind === 'reset' ? 'reset' : 'restore'} on ${at}`, sub: at };
+    const what = s.kind === 'reset' ? 'reset' : s.kind === 'update' ? 'app update' : 'restore';
+    return { t: `Just before ${what === 'app update' ? 'an' : 'a'} ${what}`, when: `just before the ${what} on ${at}`, sub: at };
   }
   function snapModal() {
     const list = DB.snaps();
     const info = s => (s.info && s.info.h != null ? ` · ${plural(s.info.h, 'habit')} · ${(s.info.n || 0).toLocaleString()} ${s.info.n === 1 ? 'log' : 'logs'}` : '');
-    modal(`<h2>Go back to an earlier day</h2><p class="muted small">Stepwise keeps a copy of everything from the start of each of the last 14 days, and one from just before any restore or reset. They stay on this phone. Pick one to go back to it.</p>
+    modal(`<h2>Go back to an earlier day</h2><p class="muted small">Stepwise keeps a copy of everything from the start of each of the last 14 days, and one from just before any restore, reset or app update. They stay on this phone. Pick one to go back to it.</p>
       ${list.length ? `<div class="snaps">${list.map(s => { const l = snapLabel(s); return `<button class="snaprow" data-act="snapPick" data-id="${esc(s.id)}"><span><b>${esc(l.t)}</b><small>${esc(l.sub + info(s))}</small></span><span class="chev" aria-hidden="true">›</span></button>`; }).join('')}</div>` : '<p class="muted">No copies yet. One is saved each day you open the app.</p>'}
       <div class="setup-nav">${list.length ? '<button class="ghost" data-act="snapClear">Delete copies</button>' : ''}<button class="primary" data-act="closeModal">Close</button></div>`);
   }
@@ -2562,7 +2603,8 @@
     save, render, go, toast, modal, closeModal, confirmModal, modalOpen, isTyping,
     esc, pad, clamp, num, plural, money, mmss, ringSVG, C, uid,
     today, dayKey, addDays, daysBetween, dayStartTs, weekStart, fmtDate, fmtDay, fmtTime,
-    H, active, valOn, hitOn, goalFor, weekInfo, cutoffFor, clockStatus,
+    H, active, valOn, hitOn, goalFor, weekInfo, cutoffFor, clockStatus, countOn, limitFor, spentOn,
+    ciRows: CI_ROWS,
     hm, toHHMM, fmtMin, isStandalone, isIOS, WD, WDN,
     markDone(tpl) {
       const h = S.habits.find(x => x.tpl === tpl && !x.archived && x.kind === 'build');
@@ -2639,6 +2681,7 @@
     } catch (e) { /* ignore */ }
     booted = true;
     lastDay = today();
+    updateSnap();
     EXT.boot.forEach(f => { try { f(); } catch (e) { console.error(e); } });
     let errAt = 0;
     DB.onError(e => { console.error(e); if (Date.now() - errAt > 15000) { errAt = Date.now(); toast('Could not save. Is storage full?'); } });

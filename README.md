@@ -32,7 +32,13 @@ It runs fully in the browser and works offline once installed. All data stays on
 - **Accountability.** Text a daily report covering every habit to a partner in one tap, plus a reward you save toward.
 - **Backup and restore.** Saves everything, including the journal (still encrypted if it has a passcode), as a JSON file. Today shows a reminder when a backup is due (weekly by default, adjustable under More).
 - **Cloud backup.** Optional. An encrypted copy of everything, uploaded a couple of minutes after each change and kept for the newest 14 days. The phone locks it with a key made from a 24-character recovery code before upload, so the server cannot read it. The code can be saved in the browser's password manager. To move to a new phone, tap **Restore from cloud backup** on the welcome screen and enter the code; the new phone then takes the backup over. Turn it on under **More → Cloud backup**.
-- **Daily copies.** The app keeps a copy of everything from the start of each of the last 14 days, plus one from just before any restore or reset. **More → Your data → Go back to an earlier day** undoes a mistake, and the welcome screen offers it after a reset.
+- **Daily check-in.** About 15 seconds on Today: mood, energy, stress, how you slept last night, and urges if you're cutting something back. Once it's done it folds into a one-line summary.
+- **Your patterns.** Under **Habits → Your patterns** (or **See your patterns** on the check-in):
+  - Which habits go with your better days, for example "Mood averages 3.5 on days you did it, vs 2.7 on days you didn't." A pattern shows only once there are at least 5 days on each side and the averages differ by 0.3 or more.
+  - Week-by-week averages for each check-in question over the last 12 weeks, with the numbers as a table too.
+  - A mood calendar with one square per day. Tap a month to see each day's check-in.
+- **Monthly well-being check.** The WHO-5, five questions about the last two weeks, scored 0 to 100 and charted month by month. Today nudges once a month. A low score gently suggests talking to a doctor.
+- **Daily copies.** The app keeps a copy of everything from the start of each of the last 14 days, plus one from just before any restore, reset or app update (the first time a new version opens, before it runs). **More → Your data → Go back to an earlier day** undoes a mistake, and the welcome screen offers it after a reset.
 - **Home-screen shortcuts.** On Android, press and hold the app icon for **Quick log**, **Urge SOS** and **Journal**. Quick log lists every habit with its one-tap button.
 - **Haptics.** A short buzz on each log and a longer one when you hit a goal, where the phone supports it. Turn it off under More.
 - **Reminders.** Optional notifications that arrive even when the app is closed: a reminder for any good habit (pick a time and days), a nudge at or before your work stop time, an evening check-in and the Sunday weekly review. A reminder is skipped when you have already done it, and for the rest of the week once a weekly goal is hit. Notifications have buttons to log it (Done, +1, Clock out) or to be reminded again later. Turn them on under **More → Reminders**. On iPhone they need iOS 16.4 or later and the app on the home screen.
@@ -44,6 +50,7 @@ It runs fully in the browser and works offline once installed. All data stays on
 - `journal.js`: the Journal tab, encryption, and the content loader.
 - `grow.js`: the Grow tab, lesson reader, step-by-step exercise engine, and the SOS anger, anxious and low options.
 - `life.js`: the life plan, life wheel, goals, and the weekly review.
+- `insights.js`: the Your patterns screen (habit comparisons, weekly chart, mood calendar) and the monthly well-being check. It only reads habits and check-ins; the one thing it saves is the well-being scores.
 - `reminders.js`: reminder settings, and keeping the reminder server up to date with reminder times and which ones are already done today.
 - `backup-crypto.js`: cloud backup encryption. Makes and checks recovery codes, turns a code into a backup id, an access value and an AES-256 key (HKDF-SHA256), and compresses and locks the copy (AES-GCM).
 - `backup.js`: cloud backup. Turning it on, uploading after changes, restoring, and handing the backup over between phones.
@@ -72,5 +79,6 @@ It runs fully in the browser and works offline once installed. All data stays on
 - Incentives and deposit contracts: Cochrane review [CD004307](https://doi.org/10.1002/14651858.CD004307.pub7).
 - Anger skills: [SAMHSA anger management workbook](https://library.samhsa.gov/sites/default/files/anger_management_workbook_508_compliant.pdf) and [APA](https://www.apa.org/topics/anger/control). Each lesson lists its own sources.
 - Cutting back on alcohol safely: [NIAAA Rethinking Drinking](https://rethinkingdrinking.niaaa.nih.gov/).
+- The WHO-5 Well-Being Index, its cut-offs (50 or below suggests low well-being, 28 or below likely depression) and the 10-point change that counts as real: [Topp et al. 2015](https://doi.org/10.1159/000376585).
 
 Stepwise is a self-help tracker, not medical advice or therapy. If you drink heavily or every day, talk to a doctor before cutting back: stopping suddenly can cause dangerous withdrawal. If you're in crisis, call or text 988.

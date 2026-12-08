@@ -1,12 +1,12 @@
 /* Stepwise storage: IndexedDB with an in-memory copy, falling back to localStorage.
    init() loads everything once at start. After that, get() is instant and set() writes in the background.
-   Also keeps snapshots: a copy of all data from each of the last 14 days, plus copies taken before a restore or reset. */
+   Also keeps snapshots: a copy of all data from each of the last 14 days, plus copies taken before a restore, a reset or an app update. */
 'use strict';
 (function () {
   const DB_NAME = 'stepwise', DB_VER = 1;
   // Keys used before the move to IndexedDB. Fallback mode keeps using them.
   const LS_KEYS = { state: 'stepwise:v2', journal: 'stepwise:journal' };
-  const KEEP = { daily: 14, other: 5 };
+  const KEEP = { daily: 14, other: 5, update: 3 };
   const mem = {};
   let db = null, mode = 'none', last = Promise.resolve();
   let onError = () => {}, onChange = () => {};
@@ -96,7 +96,8 @@
   /* ---------- snapshots ---------- */
   const snapIndex = () => (Array.isArray(mem.snapIndex) ? mem.snapIndex : []);
 
-  // kind: 'daily' (one per day), 'restore' or 'reset' (taken just before those).
+  // kind: 'daily' (one per day), 'restore' or 'reset' (taken just before those),
+  // or 'update' (taken the first time a new version of the app opens, before it changes anything).
   function snap(kind, day, data, info) {
     if (mode !== 'idb') return Promise.resolve(false);
     const t = Date.now(), id = kind === 'daily' ? `daily:${day}` : `${kind}:${t}`;
@@ -104,8 +105,10 @@
     idx.unshift({ id, kind, day, t, info: info || {} });
     idx.sort((a, b) => b.t - a.t);
     const drop = [];
-    const daily = idx.filter(s => s.kind === 'daily'), other = idx.filter(s => s.kind !== 'daily');
-    daily.slice(KEEP.daily).concat(other.slice(KEEP.other)).forEach(s => drop.push(s.id));
+    // Each kind keeps its own newest few, so frequent updates never push out a copy from before a restore or reset.
+    const daily = idx.filter(s => s.kind === 'daily'), upd = idx.filter(s => s.kind === 'update');
+    const other = idx.filter(s => s.kind !== 'daily' && s.kind !== 'update');
+    daily.slice(KEEP.daily).concat(upd.slice(KEEP.update), other.slice(KEEP.other)).forEach(s => drop.push(s.id));
     idx = idx.filter(s => !drop.includes(s.id));
     mem.snapIndex = idx;
     return write(['kv', 'snaps'], tr => {
