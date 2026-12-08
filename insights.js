@@ -421,8 +421,7 @@
   A.addHabitsTop(() => {
     const n = ciDays().length, last = wbLast();
     const sub = [n ? plural(n, 'check-in') : 'What helps, a mood calendar and a monthly well-being check', last ? `well-being ${last.score}` : ''].filter(Boolean).join(' · ');
-    return `<div class="card"><div class="steprow" style="align-items:center;gap:12px"><div><div class="lbl" style="margin:0">Your patterns</div><div class="small">${esc(sub)}</div></div>
-      <button class="ghost sm" data-act="patternsOpen">Open</button></div></div>`;
+    return `<button class="hrow" data-act="patternsOpen">${A.ico('📈')}<span class="grow"><b>Your patterns</b><small>${esc(sub)}</small></span><span class="chev" aria-hidden="true">›</span></button>`;
   });
 
   A.insights = {

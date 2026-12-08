@@ -68,11 +68,10 @@
     const next = c.lessons[idx];
     const todayDone = c.lessons.some(l => g.done[l.id] && dayKey(g.done[l.id]) === today());
     return `<div class="card practice"><div class="lbl">${todayDone ? "Today's lesson is done ✓" : "Today's practice"}</div>
-      <div class="muted small">${A.glyph(c.icon)} ${esc(c.title)} · lesson ${idx + 1} of ${n}</div>
-      <div class="ptitle">${esc(next.title)}</div>
-      <div class="muted small">${next.minutes} min read${next.tool ? ' plus a short exercise' : ''}</div>
-      <div class="bar" style="margin:10px 0 12px"><i style="width:${(d / n * 100).toFixed(1)}%"></i></div>
-      <button class="${todayDone ? 'ghost' : 'primary'} sm" data-act="growLesson" data-area="${c.id}" data-lesson="${next.id}">${todayDone ? 'Read ahead' : d ? 'Continue' : 'Start'}</button></div>`;
+      <div class="pc-top">${A.ico(c.icon)}<div class="grow"><div class="ptitle">${esc(next.title)}</div>
+        <div class="muted small">${esc(c.title)} · lesson ${idx + 1} of ${n} · ${next.minutes} min${next.tool ? ' plus an exercise' : ''}</div></div></div>
+      <div class="bar" style="margin:12px 0"><i style="width:${(d / n * 100).toFixed(1)}%"></i></div>
+      <button class="${todayDone ? 'ghost' : 'primary'} block" data-act="growLesson" data-area="${c.id}" data-lesson="${next.id}">${todayDone ? 'Read ahead' : d ? 'Continue' : 'Start'}</button></div>`;
   }
   function planCards(c) {
     const g = G();
@@ -93,15 +92,15 @@
       const c = a.ready && A.content.get(a.id);
       if (!a.ready) return `<div class="hrow soon">${A.ico(a.icon)}<span class="grow"><b>${esc(a.title)}</b><small>Coming soon</small></span><span class="chip-s">Soon</span></div>`;
       if (!c && A.content.failed(a.id)) return `<div class="hrow soon">${A.ico(a.icon)}<span class="grow"><b>${esc(a.title)}</b><small>Couldn't load. Check your connection.</small></span></div>`;
-      return `<button class="hrow" data-act="growPath" data-area="${a.id}">${A.ico(a.icon)}<span class="grow"><b>${esc(a.title)}${g.active === a.id ? ' <span class="donechip">Your path</span>' : ''}</b><small>${c ? `${doneCount(c)} of ${c.lessons.length} lessons · ${esc(c.summary)}` : 'Loading…'}</small></span><span class="chev">›</span></button>`;
+      return `<button class="hrow" data-act="growPath" data-area="${a.id}">${A.ico(a.icon)}<span class="grow"><b>${esc(a.title)}${g.active === a.id ? ' <span class="donechip">Your path</span>' : ''}</b><small>${c ? `${doneCount(c)} of ${c.lessons.length} lessons · ${esc(c.summary)}` : 'Loading…'}</small>${c ? `<span class="pbar" aria-hidden="true"><i style="width:${(doneCount(c) / c.lessons.length * 100).toFixed(1)}%"></i></span>` : ''}</span><span class="chev">›</span></button>`;
     }).join('');
     /* tools grouped by path, in path order */
     const toolGroups = AREAS.map(a => a.ready && A.content.get(a.id)).filter(c => c && (c.tools || []).length);
     return `<div class="hdr"><div><div class="eyebrow">Learn, practice, reflect</div><h1>Grow</h1></div></div>
       ${quoteCard()}
       ${act ? practiceCard(act) : `<div class="card practice"><div class="lbl">Start here</div><p class="small">Pick a path below. You'll get one short lesson a day, a few minutes each, with tools you can use right away.</p></div>`}
-      <div class="sec">Paths</div><div class="card list-card">${rows}</div>
-      ${toolGroups.length ? `<div class="sec">Tools</div>${toolGroups.map(c => `<div class="tgroup"><div class="lbl">${A.glyph(c.icon)} ${esc(c.title)}</div><div class="chips">${c.tools.map(t => `<button class="chip" data-act="growTool" data-tool="${t.id}" data-from="grow">${A.glyph(t.icon)} ${esc(t.title)}</button>`).join('')}</div></div>`).join('')}` : ''}
+      <h2 class="gh">Paths</h2><div class="card list-card">${rows}</div>
+      ${toolGroups.length ? `<h2 class="gh">Tools</h2>${toolGroups.map(c => `<div class="tgroup"><div class="lbl">${A.glyph(c.icon)} ${esc(c.title)}</div><div class="chips">${c.tools.map(t => `<button class="chip" data-act="growTool" data-tool="${t.id}" data-from="grow">${A.glyph(t.icon)} ${esc(t.title)}</button>`).join('')}</div></div>`).join('')}` : ''}
       <p class="muted small center" style="margin:22px 8px">Stepwise teaches self-help skills. It isn't therapy. If you're struggling, talk to a doctor or counselor, or call or text <a href="tel:988">988</a>.</p>`;
   }
 
@@ -115,16 +114,16 @@
     if (!c) return back + loading;
     const g = G(), n = c.lessons.length, d = doneCount(c);
     return `${back}
-      <div class="hdr"><div><div class="eyebrow">${d} of ${n} lessons done</div><h1>${A.glyph(c.icon)} ${esc(c.title)}</h1></div></div>
+      <div class="phead">${A.ico(c.icon, 'lg')}<div class="grow"><div class="eyebrow">${d} of ${n} lessons done</div><h1>${esc(c.title)}</h1></div></div>
       <p>${md(c.intro)}</p>
       <div class="bar" style="margin:4px 0 14px"><i style="width:${(d / n * 100).toFixed(1)}%"></i></div>
       ${g.active === c.id ? '' : `<button class="primary block" data-act="growActive" data-area="${c.id}">Make this my path</button>`}
       ${c.safety ? `<div class="card safety"><p class="small" style="margin:0">${md(c.safety)}</p></div>` : ''}
       ${pathCards.map(f => { try { return f(c.id) || ''; } catch (e) { return ''; } }).join('')}
-      <div class="sec">Lessons</div>
+      <h2 class="gh">Lessons</h2>
       <div class="card list-card">${c.lessons.map((l, i) => { const done = !!g.done[l.id]; return `<button class="hrow" data-act="growLesson" data-area="${c.id}" data-lesson="${l.id}"><span class="lnum${done ? ' done' : ''}">${done ? '✓' : i + 1}</span><span class="grow"><b>${esc(l.title)}</b><small>${l.minutes} min${l.tool ? ' · with an exercise' : ''}</small></span><span class="chev">›</span></button>`; }).join('')}</div>
       ${planCards(c)}
-      ${(c.tools || []).length ? `<div class="sec">Tools</div><div class="card list-card">${c.tools.map(t => `<button class="hrow" data-act="growTool" data-tool="${t.id}" data-from="path">${A.ico(t.icon)}<span class="grow"><b>${esc(t.title)}</b><small>${esc(t.summary)} · ${t.minutes} min</small></span><span class="chev">›</span></button>`).join('')}</div>` : ''}`;
+      ${(c.tools || []).length ? `<h2 class="gh">Tools</h2><div class="card list-card">${c.tools.map(t => `<button class="hrow" data-act="growTool" data-tool="${t.id}" data-from="path">${A.ico(t.icon)}<span class="grow"><b>${esc(t.title)}</b><small>${esc(t.summary)} · ${t.minutes} min</small></span><span class="chev">›</span></button>`).join('')}</div>` : ''}`;
   }
 
   /* ---------- lesson ---------- */

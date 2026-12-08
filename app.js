@@ -1290,13 +1290,14 @@
       <div class="hbar"><i style="width:${(clamp(pct, 0, 1) * 100).toFixed(1)}%;background:${color}"></i></div>
       <div class="hc-s ${cls}">${line}</div><div class="hc-s">${stepLine}${free}</div></button>${plusBtn(over ? ' over' : '')}</div>${tagChipsHTML(h) || takeMinute(h, over)}</div>`;
   }
+  const durTxt = m => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
   function clockCard(h) {
     const k = today(), s = clockStatus(h, k), cut = cutoffFor(h, k), m = outMin(h, k);
     const head = `<div class="hc-t">${ico(h.icon)}<span class="nm">${esc(h.name)}</span></div>`;
     let body, act = '', cls = '';
     if (s === 'open') {
       const late = nowMin() > cut;
-      body = `<div class="hc-s">Clock out by <b>${fmtMin(cut)}</b></div>${late ? `<div class="hc-s warnc">Past your stop time. Wrap up and go.</div>` : `<div class="hc-s">${Math.max(1, Math.round(cut - nowMin()))} min to go</div>`}`;
+      body = `<div class="hc-s">Clock out by <b>${fmtMin(cut)}</b>${late ? '' : ` · ${durTxt(Math.max(1, Math.round(cut - nowMin())))} to go`}</div>${late ? '<div class="hc-s warnc">Past your stop time. Wrap up and go.</div>' : ''}`;
       act = `<button class="primary sm" data-act="clockOut" data-h="${h.id}">Clock out</button>`;
     } else if (s === 'ok' || s === 'late') {
       cls = s === 'ok' ? ' done' : '';
@@ -1387,10 +1388,34 @@
     const line = over ? `<b>${cash(w.spent - w.budget)} over</b> this week's budget. Log it anyway.` : `<b>${cash(w.left)}</b> left · ${plural(daysLeft, 'day')} to go this week`;
     return `<div class="hc${over ? ' over' : ''}"><div class="hc-row"><button class="hc-main" data-act="openHabit" data-h="${h.id}">${head(`${cash(w.spent)} of ${cash(w.budget)}`)}
       <div class="hbar"><i style="width:${(clamp(pct, 0, 1) * 100).toFixed(1)}%;background:${color}"></i></div>
-      <div class="hc-s ${over ? 'badc' : ''}">${line}</div><div class="hc-s">Today: ${cash(spentOn(h, k))}${w.partial ? ' · first week, budget scaled to the days left' : ''}</div></button>
+      <div class="hc-s ${over ? 'badc' : ''}">${line}</div>${spentOn(h, k) > 0 || w.partial ? `<div class="hc-s">${[spentOn(h, k) > 0 ? `Today: ${cash(spentOn(h, k))}` : '', w.partial ? 'First week, budget scaled to the days left' : ''].filter(Boolean).join(' · ')}</div>` : ''}</button>
       <button class="plus cut" data-act="spendAdd" data-h="${h.id}" aria-label="Log spending">+$</button></div></div>`;
   }
+  // A row of figures in one card, split by thin lines: [[value HTML, label], ...]
+  const statCard = items => `<div class="card statcard">${items.map(([v, l]) => `<div><div class="tv">${v}</div><div class="tl">${esc(l)}</div></div>`).join('')}</div>`;
   const gearBtn = () => `<button class="gear" data-act="tab" data-tab="more" aria-label="Settings and help">${glyph('⚙')}</button>`;
+  /* ---------- Today: summary ---------- */
+  // Good habits that count on day d, by the same rule as the old "x of y done" chip.
+  const dueOn = (builds, d) => builds.filter(h => { const g = goalFor(h, d); return g && (g.perWeek >= 7 || hitOn(h, d) || !weekInfo(h, d).on); });
+  function arcRing(frac, size, sw) {
+    const r = (size - sw) / 2, c = 2 * Math.PI * r, m = size / 2;
+    return `<svg class="mring" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle class="track" cx="${m}" cy="${m}" r="${r}" stroke-width="${sw}"/>${frac > 0 ? `<circle class="prog" cx="${m}" cy="${m}" r="${r}" stroke-width="${sw}" stroke-dasharray="${(Math.min(1, frac) * c).toFixed(2)} ${c.toFixed(2)}" transform="rotate(-90 ${m} ${m})"/>` : ''}</svg>`;
+  }
+  function summaryCard(builds, k) {
+    const due = dueOn(builds, k);
+    if (!due.length) return '';
+    const left = due.filter(h => !hitOn(h, k)), done = due.length - left.length, nm = left.map(h => h.name);
+    const next = !nm.length ? "Everything's done for today." : nm.length === 1 ? `${nm[0]} is next.` : nm.length === 2 ? `${nm[0]} and ${nm[1]} are next.` : `${nm[0]}, ${nm[1]} and ${nm.length - 2} more are next.`;
+    const ws = weekStart(k);
+    const cells = WD.map((w, i) => {
+      const d = addDays(ws, i), fut = d > k, du = fut ? [] : dueOn(builds, d), n = du.length, dn = du.filter(h => hitOn(h, d)).length;
+      const say = `${fmtDay(d)}: ${fut ? 'still to come' : n ? `${dn} of ${n} done` : 'nothing due'}`;
+      return `<div class="wd${d === k ? ' today' : ''}${fut ? ' fut' : ''}${n && dn === n ? ' full' : ''}" role="img" aria-label="${esc(say)}"><span class="wl">${w[1]}</span><span class="wn">${Number(d.slice(8))}</span>${arcRing(n ? dn / n : 0, 24, 4)}</div>`;
+    }).join('');
+    return `<div class="card sumcard"><div class="sum-top"><div class="sum-ring">${arcRing(done / due.length, 64, 7)}<span class="sum-n"><b>${done}</b>/${due.length}</span></div>
+      <div class="grow"><div class="sum-t">${done} of ${due.length} done today</div><div class="muted small">${esc(next)}</div></div></div>
+      <div class="wstrip">${cells}</div></div>`;
+  }
   function todayHTML() {
     const k = today(), cuts = active('cut'), clocks = active('clock'), spends = active('spend'), builds = active('build');
     const others = active().filter(kx), oc = others.map(h => kcall(h, 'card') || '').join('');
@@ -1398,26 +1423,25 @@
       return `${installBanner()}<div class="hdr"><div><div class="eyebrow">${esc(fmtDay(k))}</div><h1>Today</h1></div><div class="hdr-r">${gearBtn()}</div></div>
         <div class="empty"><h2>No habits yet</h2><p class="muted">Add one habit to cut down and one or two easy ones to build.</p><button class="primary" data-act="openAdd">Add a habit</button></div>`;
     }
-    const counted = builds.filter(h => { const g = goalFor(h, k); return g && (g.perWeek >= 7 || hitOn(h, k) || !weekInfo(h, k).on); });
-    const done = counted.filter(h => hitOn(h, k)).length;
     const saved = totalSaved();
     let best = { n: 0, unit: 'day' };
     builds.forEach(h => { const s = buildStreak(h); if (s.n > best.n) best = s; });
     cuts.forEach(h => { const s = cutStreak(h); if (s.cur > best.n) best = { n: s.cur, unit: 'day' }; });
     const tiles = [];
-    if (cuts.length || spends.length) tiles.push(`<div class="tile"><div class="tv">${money(saved)}</div><div class="tl">saved so far</div></div>`);
-    if (cuts.length || clocks.length || spends.length) tiles.push(`<div class="tile"><div class="tv">${winsOn(k)}</div><div class="tl">urges beaten today</div></div>`);
-    tiles.push(`<div class="tile"><div class="tv">${best.n}</div><div class="tl">best ${best.unit} streak going</div></div>`);
+    if (cuts.length || spends.length) tiles.push([money(saved), 'saved so far']);
+    if (cuts.length || clocks.length || spends.length) tiles.push([winsOn(k), 'urges beaten today']);
+    tiles.push([best.n, `best ${best.unit} streak going`]);
     const extra = EXT.today.map(f => { try { return f() || ''; } catch (e) { return ''; } }).join('');
     return `${installBanner()}
-      <div class="hdr"><div><div class="eyebrow">${esc(fmtDay(k))}</div><h1>Today</h1></div><div class="hdr-r">${counted.length ? `<span class="chip-s${done === counted.length ? ' accent' : ''}">${done} of ${counted.length} done</span>` : ''}${gearBtn()}</div></div>
+      <div class="hdr"><div><div class="eyebrow">${esc(fmtDay(k))}</div><h1>Today</h1></div><div class="hdr-r">${gearBtn()}</div></div>
+      ${summaryCard(builds, k)}
       ${cuts.length || clocks.length || spends.length ? `<div class="sec">Cutting back</div>${cuts.map(cutCard).join('')}${clocks.map(clockCard).join('')}${spends.map(spendCard).join('')}
         <button class="sosbtn" data-act="goSOS">${glyph('🌊')} Urge? Ride it out with SOS</button>` : ''}
       ${builds.length || oc ? `<div class="sec">Building</div>${oc}${builds.map(buildCard).join('')}` : ''}
       <button class="ghost block addrow" data-act="openAdd">+ Add a habit</button>
       ${backupCard()}
       ${extra}
-      <div class="tiles${tiles.length}">${tiles.join('')}</div>
+      ${statCard(tiles)}
       ${EXT.tiles.map(f => { try { return f() || ''; } catch (e) { return ''; } }).join('')}
       ${yesterdayCard()}
       ${checkinCard(k)}
@@ -1446,16 +1470,17 @@
   }
   function habitsHTML() {
     const list = active(), arch = S.habits.filter(h => h.archived);
-    const groups = [['cut', 'Cutting down'], ['clock', 'Limiting'], ['spend', 'Spending'], ['build', 'Building']];
+    const groups = [[h => h.kind === 'cut' || h.kind === 'clock' || h.kind === 'spend', 'Cutting back'], [h => h.kind === 'build' || !BASE[h.kind], 'Building']];
+    const top = EXT.habitsTop.map(f => { try { return f() || ''; } catch (e) { return ''; } }).join('');
     return `<div class="hdr"><div><div class="eyebrow">Since ${esc(fmtDate(trackStart()))}</div><h1>Habits</h1></div><div class="hdr-r"><span class="chip-s">${list.length} active</span>${gearBtn()}</div></div>
-      ${EXT.habitsTop.map(f => { try { return f() || ''; } catch (e) { return ''; } }).join('')}
+      ${top ? `<div class="card list-card navlist">${top}</div>` : ''}
       ${progressHTML()}
-      ${groups.map(([kd, label]) => { const g = list.filter(h => h.kind === kd || (kd === 'build' && !BASE[h.kind])); return g.length ? `<div class="sec">${label}</div><div class="card list-card">${g.map(h => `<button class="hrow" data-act="openHabit" data-h="${h.id}">${ico(h.icon)}<span class="grow"><b>${esc(h.name)}</b><small>${esc(habitStatus(h))}</small></span><span class="chev">›</span></button>`).join('')}</div>` : ''; }).join('')}
+      ${groups.map(([is, label]) => { const g = list.filter(is); return g.length ? `<h2 class="gh">${label}</h2><div class="card list-card">${g.map(h => `<button class="hrow" data-act="openHabit" data-h="${h.id}">${ico(h.icon)}<span class="grow"><b>${esc(h.name)}</b><small>${esc(habitStatus(h))}</small></span><span class="chev">›</span></button>`).join('')}</div>` : ''; }).join('')}
       ${list.length ? '' : '<div class="empty"><h2>No habits yet</h2></div>'}
       <button class="primary block" data-act="openAdd">+ Add a habit</button>
       <div class="card"><div class="lbl">One at a time</div><p class="small">Trying to change everything at once is the most common way people stall. Add a new habit once your current ones have felt steady for about two weeks.</p></div>
       ${accountabilityHTML()}
-      ${arch.length ? `<div class="sec">Archived</div><div class="card list-card">${arch.map(h => `<div class="hrow">${ico(h.icon)}<span class="grow"><b>${esc(h.name)}</b><small>History kept</small></span><button class="ghost sm" data-act="unarchive" data-h="${h.id}">Restore</button><button class="x" data-act="delHabit" data-h="${h.id}" aria-label="Delete ${esc(h.name)} permanently">🗑</button></div>`).join('')}</div>` : ''}`;
+      ${arch.length ? `<h2 class="gh">Archived</h2><div class="card list-card">${arch.map(h => `<div class="hrow">${ico(h.icon)}<span class="grow"><b>${esc(h.name)}</b><small>History kept</small></span><button class="ghost sm" data-act="unarchive" data-h="${h.id}">Restore</button><button class="x" data-act="delHabit" data-h="${h.id}" aria-label="Delete ${esc(h.name)} permanently">${glyph('🗑')}</button></div>`).join('')}</div>` : ''}`;
   }
   function libraryHTML(mode) {
     const groups = [['To cut down', TPL_ORDER.filter(t => TPL[t].kind === 'cut')], ['Time and money', TPL_ORDER.filter(t => TPL[t].kind === 'clock' || TPL[t].kind === 'spend')], ['To build', TPL_ORDER.filter(t => TPL[t].kind === 'build' || (!BASE[TPL[t].kind] && EXT.kinds[TPL[t].kind]))]];
@@ -1482,7 +1507,7 @@
   /* ---------- habit pages ---------- */
   function pageHead(h, eyebrow, chip) {
     return `<button class="back" data-act="tab" data-tab="habits">‹ Habits</button>
-      <div class="hdr"><div><div class="eyebrow">${eyebrow}</div><h1>${glyph(h.icon)} ${esc(h.name)}</h1></div>${chip || ''}</div>`;
+      <div class="phead">${ico(h.icon, 'lg')}<div class="grow"><div class="eyebrow">${eyebrow}</div><h1>${esc(h.name)}</h1>${chip ? `<div class="phead-c">${chip}</div>` : ''}</div></div>`;
   }
   function stairSVG(h, p, withActual) {
     const sc = sched(p);
@@ -1812,7 +1837,9 @@
       : h.kind === 'cut' ? cutPageHTML(h) : h.kind === 'clock' ? clockPageHTML(h) : h.kind === 'spend' ? spendPageHTML(h) : buildPageHTML(h);
     const ext = EXT.habit.map(f => { try { return f(h) || ''; } catch (e) { return ''; } }).join('');
     const mark = '<div class="card"><h2>Settings</h2>';
-    return ext && html.includes(mark) ? html.replace(mark, () => ext + mark) : html + ext;
+    const out = ext && html.includes(mark) ? html.replace(mark, () => ext + mark) : html + ext;
+    // The stats sit in one row you can swipe, and each card's title moves above it, as in Settings.
+    return groupCards(out.replace('<div class="tiles2">', '<div class="statrow">').replace(/<div class="card"([^>]*)>(\s*)<div class="lbl">([^<]+)<\/div>/g, '<h2 class="gh">$3</h2><div class="card"$1>$2'));
   }
 
   /* ---------- SOS ---------- */
@@ -1828,15 +1855,23 @@
     const plans = uh ? ifThenFor(uh) : [];
     let panel = '';
     if (ext) { try { panel = ext.panel() || ''; } catch (e) { panel = ''; } }
+    if (sos) {
+      const what = uh ? uh.name : ext && ext.label ? String(ext.label).replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '') : '';
+      return `<div class="sosfocus" role="region" aria-label="Breathing timer">
+        <div class="eyebrow">Riding it out${what ? ` · ${esc(what)}` : ''}</div>
+        <div class="sos-wrap">${ringSVG(running ? 1 : 0, 'var(--accent)', 'sos-ring')}
+          <div class="breath" id="breath"><div class="breath-circle"></div><div class="breath-txt"><div id="breath-txt">${running ? 'Breathe in' : 'You made it'}</div><div class="sos-time" id="sos-time">${running ? '' : "Time's up"}</div></div></div></div>
+        ${running ? `<p class="muted small">Breathe with the circle: in for 4, hold for 4, out for 4, hold for 4.</p><div class="row-btns"><button class="ghost" data-act="sosStop">Stop</button><button class="primary" data-act="sosWin">It passed. I won</button></div>`
+          : `<h2>Did it pass?</h2><div class="row-btns"><button class="primary" data-act="sosWin">Yes, log the win</button><button class="ghost" data-act="sosStart" data-m="5">Still there, 5 more</button></div>`}
+        <a class="sf-help" href="tel:988">${glyph('💚')} In crisis? Call or text 988</a></div>`;
+    }
     return `<div class="hdr"><div><div class="eyebrow">SOS</div><h1>${ext && ext.title ? esc(ext.title) : 'Ride it out'}</h1></div><span class="chip-s">${S.wins.length} beaten</span></div>
       ${opts.length > 1 ? `<div class="lbl">What's going on?</div><div class="chips" style="margin-bottom:6px">${opts.map(([id, l]) => `<button class="chip${urge.h === id ? ' on' : ''}" data-act="urgeH" data-h="${id}">${lab(l)}</button>`).join('')}</div>` : ''}
       ${panel}
       <p class="muted small">${ext && ext.blurb ? esc(ext.blurb) : "An urge builds, peaks and fades, usually within minutes. You don't have to win an argument with it. Just outlast it."}</p>
-      <div class="sos-wrap">${ringSVG(running ? 1 : 0, 'var(--accent)', 'sos-ring')}
-        <div class="breath" id="breath"><div class="breath-circle"></div><div class="breath-txt"><div id="breath-txt">${running ? 'Breathe in' : sos && sos.done ? 'You made it' : 'Pick a timer'}</div><div class="sos-time" id="sos-time">${running ? '' : 'Breathe with the circle'}</div></div></div></div>
-      ${sos && sos.done ? `<div class="card center"><h2>Time's up. Did it pass?</h2><div class="row-btns"><button class="primary" data-act="sosWin">Yes, log the win</button><button class="ghost" data-act="sosStart" data-m="5">Still there, 5 more</button></div></div>`
-        : running ? `<div class="row-btns"><button class="ghost" data-act="sosStop">Stop</button><button class="primary" data-act="sosWin">It passed. I won</button></div>`
-          : `<div class="row-btns">${[3, 5, 10].map(m => `<button class="${m === 5 ? 'primary' : 'ghost'}" data-act="sosStart" data-m="${m}">${m} min</button>`).join('')}</div>
+      <div class="sos-wrap">${ringSVG(0, 'var(--accent)', 'sos-ring')}
+        <div class="breath" id="breath"><div class="breath-circle"></div><div class="breath-txt"><div id="breath-txt">Pick a timer</div><div class="sos-time" id="sos-time">Breathe with the circle</div></div></div></div>
+      ${`<div class="row-btns">${[3, 5, 10].map(m => `<button class="${m === 5 ? 'primary' : 'ghost'}" data-act="sosStart" data-m="${m}">${m} min</button>`).join('')}</div>
              <div class="center"><button class="ghost sm" data-act="sosWin">I already got through one, log it</button></div>`}
       ${builds.length && !ext ? `<div class="card"><div class="lbl">Try a swap instead</div><p class="muted small">Pick one or more. They count toward those habits when you log the win.</p>
         ${builds.map(b => `<button class="swap${urge.sw.includes(b.id) ? ' on' : ''}" data-act="swapT" data-h="${b.id}">${ico(b.icon)}<span class="grow"><b>${esc(b.swap)}</b><small>${b.swapAmt > 0 ? `Counts toward ${esc(b.name)}` : 'A quick healthy swap'}</small></span><span class="ck">${urge.sw.includes(b.id) ? '✓' : ''}</span></button>`).join('')}</div>` : ''}
@@ -1911,10 +1946,10 @@
     active('build').forEach(h => { const w = weekInfo(h, k); hits += Math.min(w.hits, w.perWeek); targets += w.perWeek; });
     const reward = S.rewardName && S.rewardCost > 0 ? saved / S.rewardCost : null;
     const tiles = [];
-    if (active('cut').length || active('spend').length) tiles.push(`<div class="tile"><div class="tv okc">${money(saved)}</div><div class="tl">money saved</div></div>`);
-    tiles.push(`<div class="tile"><div class="tv">${S.wins.length}</div><div class="tl">urges beaten</div></div>`);
-    if (targets) tiles.push(`<div class="tile"><div class="tv">${hits}<span class="muted" style="font-size:15px">/${targets}</span></div><div class="tl">good-habit goals this week</div></div>`);
-    return `<div class="tiles${tiles.length}">${tiles.join('')}</div>
+    if (active('cut').length || active('spend').length) tiles.push([`<span class="okc">${money(saved)}</span>`, 'money saved']);
+    tiles.push([S.wins.length, 'urges beaten']);
+    if (targets) tiles.push([`${hits}<span class="muted tvs">/${targets}</span>`, 'good-habit goals this week']);
+    return `${statCard(tiles)}
       ${reward != null ? `<div class="card"><div class="lbl">Saving for: ${esc(S.rewardName)}</div><div class="bar"><i style="width:${(clamp(reward, 0, 1) * 100).toFixed(1)}%"></i></div>
         <p class="small">${money(saved)} of ${money(S.rewardCost)}${reward >= 1 ? ' — <b class="okc">you earned it!</b>' : ''}</p></div>` : ''}`;
   }
@@ -2580,7 +2615,7 @@
   }
   // The first time a new version opens, save a copy of the data exactly as the last version left it, before
   // anything new runs. Bump VERSION with CACHE in sw.js on every release.
-  const VERSION = 15, VER_KEY = 'stepwise:version';
+  const VERSION = 16, VER_KEY = 'stepwise:version';
   function updateSnap() {
     let seen = 0;
     try { seen = num(localStorage.getItem(VER_KEY), 0); } catch (e) { /* ignore */ }

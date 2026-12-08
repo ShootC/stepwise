@@ -100,7 +100,8 @@
     bandage: '<path d="M4.5 14.5l10-10a3.54 3.54 0 0 1 5 5l-10 10a3.54 3.54 0 0 1-5-5z"/><path d="M8.5 10.5l5 5M10.5 8.5l5 5"/><path d="M12 12h.01"/>',
     slider: '<path d="M3 8h7.5M15.5 8H21"/><circle cx="13" cy="8" r="2.5"/><path d="M3 16h3.5M11.5 16H21"/><circle cx="9" cy="16" r="2.5"/>',
     puzzle: '<path d="M4 8h3.5a2.6 2.6 0 1 1 5 0H16v3.5a2.6 2.6 0 1 1 0 5V20H4z"/>',
-    battery: '<rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3"/><path d="M6 10.5v3M10 10.5v3"/>'
+    battery: '<rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3"/><path d="M6 10.5v3M10 10.5v3"/>',
+    chart: '<path d="M4 4v16h16"/><path d="M8 15l3.5-4 3 2.5L20 7"/>'
   };
   // Each emoji (keyed WITHOUT the U+FE0F variation selector) -> [icon name, tone].
   const E = {
@@ -204,7 +205,8 @@
     '🩹': ['bandage', 'violet'],
     '🎚': ['slider', 'blue'],
     '🧩': ['puzzle', 'blue'],
-    '🔋': ['battery', 'amber']
+    '🔋': ['battery', 'amber'],
+    '📈': ['chart', 'indigo']
   };
   window.StepwiseIcons = { P, E };
 })();

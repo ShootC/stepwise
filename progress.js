@@ -500,8 +500,7 @@
   A.addHabitsTop(() => {
     const n = all().list.length;
     const sub = `Since ${fmtDate(C.trackStart())} · ${n ? plural(n, 'milestone') : 'then and now for each habit'}`;
-    return `<div class="card"><div class="steprow" style="align-items:center;gap:12px"><div><div class="lbl" style="margin:0">How far you've come</div><div class="small">${esc(sub)}</div></div>
-      <button class="ghost sm" data-act="progressOpen">Open</button></div></div>`;
+    return `<button class="hrow" data-act="progressOpen">${A.ico('🏅')}<span class="grow"><b>How far you've come</b><small>${esc(sub)}</small></span><span class="chev" aria-hidden="true">›</span></button>`;
   });
 
   A.progress = {

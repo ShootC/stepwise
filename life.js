@@ -417,9 +417,9 @@
     const l = L(), ws = reviewWeek();
     const goals = l.goals.filter(g => !g.done).length;
     const sub = hasPlan() ? `${plural(goals, 'goal')} · focus: ${l.focus.map(f => AREA[f] ? AREA[f].name : '').filter(Boolean).join(', ') || 'none yet'}` : 'Turn "get my life back on track" into a plan';
-    return `<div class="card lifecard"><div class="steprow" style="align-items:center"><div><div class="lbl" style="margin:0">Where I want to be</div><div class="small">${esc(sub)}</div></div>
-      <button class="${hasPlan() ? 'ghost' : 'primary'} sm" data-act="tab" data-tab="life">${hasPlan() ? 'Open' : 'Start'}</button></div>
-      <button class="ghost block" style="margin-top:10px" data-act="reviewStart">${A.glyph('🗓️')} Weekly review${reviewDone(ws) ? ' · done ✓' : ''}</button></div>`;
+    // Rows in the list at the top of Habits
+    return `<button class="hrow" data-act="tab" data-tab="life">${A.ico('🧭')}<span class="grow"><b>Where I want to be</b><small>${esc(sub)}</small></span><span class="chev" aria-hidden="true">›</span></button>
+      <button class="hrow" data-act="reviewStart">${A.ico('🗓️')}<span class="grow"><b>Weekly review</b><small>${reviewDone(ws) ? 'Done this week ✓' : 'About 5 minutes, best on Sundays'}</small></span><span class="chev" aria-hidden="true">›</span></button>`;
   });
 
   /* Today: review nudge, weekly focus, and a one-time life plan invite */

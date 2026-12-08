@@ -228,23 +228,21 @@
     const p = todaysPrompt(), pod = partOfDay(), st = streak();
     const q = query.trim().toLowerCase();
     const list = entries.slice().sort((a, b) => b.t - a.t).filter(e => !q || JSON.stringify([e.text, e.prompt, e.title, e.mood, e.answers]).toLowerCase().includes(q));
-    let groups = '', last = '';
-    list.slice(0, 60).forEach(e => {
-      const k = dayKey(e.t);
-      if (k !== last) { groups += `<div class="sec">${esc(fmtDay(k))}</div>`; last = k; }
-      groups += `<button class="jentry" data-act="jOpen" data-id="${e.id}"><div class="muted small">${esc(fmtTime(e.t))} · ${esc(e.title || KIND[e.kind] || 'Entry')}${e.mood ? ` · ${esc(e.mood)}` : ''}</div><div class="jpre">${entryHTML(e, false)}</div></button>`;
-    });
+    // Entries by day: each day is one card, with the time on the left of each entry.
+    const days = [];
+    list.slice(0, 60).forEach(e => { const k = dayKey(e.t); if (!days.length || days[days.length - 1].k !== k) days.push({ k, es: [] }); days[days.length - 1].es.push(e); });
+    const groups = days.map(d => `<h2 class="gh">${esc(fmtDay(d.k))}</h2><div class="card list-card">${d.es.map(e => `<button class="jrow" data-act="jOpen" data-id="${e.id}"><span class="jt">${esc(fmtTime(e.t))}</span><div class="grow"><b>${esc(e.title || KIND[e.kind] || 'Entry')}${e.mood ? ` ${A.glyph(e.mood)}` : ''}</b><div class="jpre">${entryHTML(e, false)}</div></div></button>`).join('')}</div>`).join('');
     const tools = [['morning-intention', '☀️ Morning intention'], ['evening-review', '🌙 Evening review'], ['three-good-things', '✨ Three good things'], ['expressive-writing', '✍️ Write it out'], ['thought-record', '🧠 Thought record'], ['anger-log', '🔥 Anger log']];
     return `<div class="hdr"><div><div class="eyebrow">${esc(fmtDay(today()))}</div><h1>Journal</h1></div><div class="hdr-r">${st ? `<span class="chip-s accent">${plural(st, 'day')} in a row</span>` : ''}${hasPass() ? '<button class="gear" data-act="jLock" aria-label="Lock journal">' + A.glyph('🔒') + '</button>' : ''}</div></div>
-      <div class="card"><div class="lbl">${pod === 'morning' ? "This morning's prompt" : pod === 'evening' ? "Tonight's prompt" : "Today's prompt"}</div>
-        ${p ? `<p class="jprompt" style="margin-top:0">${esc(p.text)}</p>` : '<p class="muted">Loading prompts…</p>'}
-        <div class="row-btns" style="justify-content:flex-start"><button class="primary sm" data-act="jWrite"${p ? '' : ' disabled'}>Write</button><button class="ghost sm" data-act="jAnother">Another prompt</button><button class="ghost sm" data-act="jFree">Free write</button></div></div>
-      <div class="lbl" style="margin:14px 2px 6px">Guided</div>
+      <div class="card jcard"><div class="jc-top">${A.ico(pod === 'morning' ? '☀️' : pod === 'evening' ? '🌙' : '✍️')}<div class="lbl grow">${pod === 'morning' ? "This morning's prompt" : pod === 'evening' ? "Tonight's prompt" : "Today's prompt"}</div><button class="link small" data-act="jAnother">${A.glyph('🔄')} Another</button></div>
+        ${p ? `<p class="jprompt">${esc(p.text)}</p>` : '<p class="muted">Loading prompts…</p>'}
+        <div class="row-btns" style="justify-content:flex-start"><button class="primary sm" data-act="jWrite"${p ? '' : ' disabled'}>Write</button><button class="ghost sm" data-act="jFree">Free write</button></div></div>
+      <h2 class="gh">Guided</h2>
       <div class="chips">${tools.map(([id, l]) => `<button class="chip" data-act="growTool" data-tool="${id}" data-from="journal">${A.lab(l)}</button>`).join('')}</div>
       ${entries.length ? `<input class="jsearch" id="j-search" type="search" placeholder="Search your entries" value="${esc(query)}">` : ''}
       ${list.length ? groups : entries.length ? '<p class="muted center">Nothing matches that search.</p>' : `<div class="empty" style="padding:24px 10px"><h2>Your first entry</h2><p class="muted">Pick the prompt above or just write. A few lines is plenty.</p></div>`}
       ${list.length > 60 ? `<p class="muted small center">Showing the latest 60. Search to find older entries.</p>` : ''}
-      <div class="card"><div class="lbl">Privacy</div>
+      <h2 class="gh">Privacy</h2><div class="card">
         <p class="small">Entries stay on this phone and are never uploaded. ${hasPass() ? 'They are encrypted with your passcode.' : 'Add a passcode to encrypt them.'}</p>
         <p class="small muted">Backups from Settings include your journal${hasPass() ? ', still encrypted' : ' as plain text'}.</p>
         <div class="row-btns" style="justify-content:flex-start">${hasPass() ? '<button class="ghost sm" data-act="jPassChange">Change passcode</button><button class="ghost sm" data-act="jPassRemove">Remove passcode</button>' : '<button class="ghost sm" data-act="jPassSet">' + A.glyph('🔒') + ' Add a passcode</button>'}</div></div>
