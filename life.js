@@ -77,7 +77,7 @@
     const st = g.steps || [], d = st.filter(x => x.done).length, pct = g.done ? 1 : st.length ? d / st.length : 0;
     return `<button class="goalrow" data-act="lifeGoalOpen" data-id="${g.id}"><b>${g.done ? '✓ ' : ''}${esc(g.text)}</b>
       <div class="hbar"><i style="width:${(pct * 100).toFixed(0)}%;background:var(--accent)"></i></div>
-      <div class="muted small">${g.done ? 'Achieved 🎉' : st.length ? `${d} of ${st.length} steps done` : 'Add steps to track progress'}${g.by && !g.done ? ` · by ${esc(fmtYear(g.by))}` : ''}</div></button>`;
+      <div class="muted small">${g.done ? 'Achieved 🎉' : st.length ? `${d} of ${st.length} steps done` : 'Add steps to track progress'}${g.by && !g.done ? ` · by ${esc(fmtYear(g.by))}` : ''}${g.value && A.values && A.values.nameOf(g.value) ? ` · for ${esc(A.values.nameOf(g.value))}` : ''}</div></button>`;
   }
   function areaCard(a) {
     const l = L(), now = latest(), s0 = first(), r = now ? now.r[a.id] : null, r0 = s0 ? s0.r[a.id] : null;
@@ -118,6 +118,7 @@
         <div class="legend" style="justify-content:center"><span><i style="background:var(--accent)"></i>Now · ${esc(fmtDate(dayKey(now.t)))}</span>${start !== now ? `<span><i style="background:transparent;border:2px dashed var(--muted)"></i>When you started</span>` : ''}</div>
         <div class="row-btns"><button class="ghost sm" data-act="lifeRate">Rate again</button><button class="ghost sm" data-act="lifeFocus">Change focus</button></div></div>
       ${wf ? `<div class="card practice"><div class="lbl">This week's focus</div><p style="margin:0">${esc(wf)}</p></div>` : ''}
+      ${A.values ? A.values.lifeCard() : ''}
       ${order.map(areaCard).join('')}
       ${reviewsCard()}
       <button class="primary block" data-act="reviewStart">🗓️ Do a weekly review</button>
@@ -143,6 +144,7 @@
     modal(`<h2>${a.icon} ${id ? 'Your goal' : 'New goal'}</h2>
       <label class="fld"><span>In a year, I want to…</span><textarea id="g-text" rows="2" placeholder="${esc(a.goal)}">${esc(g.text)}</textarea></label>
       <label class="fld"><span>Why it matters to me</span><input id="g-why" value="${esc(g.why || '')}" placeholder="For my kids, for my health…"></label>
+      ${A.values ? A.values.selectHTML(g.value || '', 'g-val') : ''}
       <label class="fld"><span>By</span><input id="g-by" type="date" value="${esc(g.by || '')}"></label>
       <div class="lbl">Steps to get there</div><p class="muted small" style="margin-top:0">Break it into three to six smaller steps. Tap ✓ when one is done.</p>
       <div id="g-steps">${stepsHTML()}</div><button class="ghost sm" id="g-add">+ Add a step</button>
@@ -159,6 +161,8 @@
       const text = $('#g-text').value.trim();
       if (!text) return toast('Write your goal first');
       Object.assign(g, { text, why: $('#g-why').value.trim(), by: $('#g-by').value, steps: steps.filter(x => x.text.trim()).map(x => ({ text: x.text.trim(), done: !!x.done })), done });
+      const gv = $('#g-val');
+      if (gv && (gv.value || g.value)) g.value = gv.value;
       if (!id) l.goals.push(g);
       A.save(); closeModal(); A.render();
       toast(done && id ? 'Goal achieved. That is a big deal. 🎉' : 'Goal saved');

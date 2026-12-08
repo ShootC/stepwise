@@ -37,6 +37,10 @@ It runs fully in the browser and works offline once installed. All data stays on
   - Which habits go with your better days, for example "Mood averages 3.5 on days you did it, vs 2.7 on days you didn't." A pattern shows only once there are at least 5 days on each side and the averages differ by 0.3 or more.
   - Week-by-week averages for each check-in question over the last 12 weeks, with the numbers as a table too.
   - A mood calendar with one square per day. Tap a month to see each day's check-in.
+  - What lifts your mood: your mood before and after each small step you've done, for example "Walk outside: 1.7 → 3.3 (3 times)".
+- **After a slip.** **Log a slip**, or **I gave in** on SOS when it puts you over the limit, logs it right away (with Undo) and opens a short walk-through. When you're over a step-down limit, **Take a minute** opens it without logging anything new. Four screens: your real record (free days since you quit, down from your old normal, money saved) and why one slip feels so big; what triggered it, saved as the tag; your if-then plan for that trigger and what got in the way, or a new plan to save; then back on track. After 3 or more slips in a week it offers to hold the step or change the plan, and keeping it as it is is fine too. You can save it to your journal.
+- **Small steps for low moods.** A 😫 or 😟 check-in suggests three small things to do, favoring ones that lifted your mood before. Pick one and it stays on Today with a Done button, which asks how you feel now. About 15 ideas to move, connect, enjoy, get something done or help someone; add your own and remove any. **SOS → Low → One small step** opens the same list.
+- **Values.** In the life plan, pick three to five values and write one line on what living each looks like (picks from Grow's "My values" carry over). Link a habit to a value on its page and a goal when you edit it. Your values show on SOS ("Remember what matters"), after a slip, and in "Why I'm doing this" on Today.
 - **Monthly well-being check.** The WHO-5, five questions about the last two weeks, scored 0 to 100 and charted month by month. Today nudges once a month. A low score gently suggests talking to a doctor.
 - **Daily copies.** The app keeps a copy of everything from the start of each of the last 14 days, plus one from just before any restore, reset or app update (the first time a new version opens, before it runs). **More → Your data → Go back to an earlier day** undoes a mistake, and the welcome screen offers it after a reset.
 - **Home-screen shortcuts.** On Android, press and hold the app icon for **Quick log**, **Urge SOS** and **Journal**. Quick log lists every habit with its one-tap button.
@@ -51,6 +55,8 @@ It runs fully in the browser and works offline once installed. All data stays on
 - `grow.js`: the Grow tab, lesson reader, step-by-step exercise engine, and the SOS anger, anxious and low options.
 - `life.js`: the life plan, life wheel, goals, and the weekly review.
 - `insights.js`: the Your patterns screen (habit comparisons, weekly chart, mood calendar) and the monthly well-being check. It only reads habits and check-ins; the one thing it saves is the well-being scores.
+- `values.js`: the values exercise and where values show up (habit pages, goals, SOS, Today). Saves `values`, plus a `value` link on habits and goals.
+- `harddays.js`: the after-a-slip walk-through and small steps for low moods. Saves `lifts` (your list and the steps you've done); the slip itself, its trigger and any plan go where they always have.
 - `reminders.js`: reminder settings, and keeping the reminder server up to date with reminder times and which ones are already done today.
 - `backup-crypto.js`: cloud backup encryption. Makes and checks recovery codes, turns a code into a backup id, an access value and an AES-256 key (HKDF-SHA256), and compresses and locks the copy (AES-GCM).
 - `backup.js`: cloud backup. Turning it on, uploading after changes, restoring, and handing the backup over between phones.
@@ -79,6 +85,9 @@ It runs fully in the browser and works offline once installed. All data stays on
 - Incentives and deposit contracts: Cochrane review [CD004307](https://doi.org/10.1002/14651858.CD004307.pub7).
 - Anger skills: [SAMHSA anger management workbook](https://library.samhsa.gov/sites/default/files/anger_management_workbook_508_compliant.pdf) and [APA](https://www.apa.org/topics/anger/control). Each lesson lists its own sources.
 - Cutting back on alcohol safely: [NIAAA Rethinking Drinking](https://rethinkingdrinking.niaaa.nih.gov/).
+- Relapse prevention, including the "abstinence violation effect" that turns one slip into a relapse: [Larimer, Palmer & Marlatt 1999](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6760427/).
+- Behavioral activation (doing small rewarding things to lift a low mood) works for depression: [Ekers et al. 2014](https://doi.org/10.1371/journal.pone.0100100).
+- Acceptance and commitment therapy, which includes values work: [A-Tjak et al. 2015](https://doi.org/10.1159/000365764).
 - The WHO-5 Well-Being Index, its cut-offs (50 or below suggests low well-being, 28 or below likely depression) and the 10-point change that counts as real: [Topp et al. 2015](https://doi.org/10.1159/000376585).
 
 Stepwise is a self-help tracker, not medical advice or therapy. If you drink heavily or every day, talk to a doctor before cutting back: stopping suddenly can cause dangerous withdrawal. If you're in crisis, call or text 988.

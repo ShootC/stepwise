@@ -367,7 +367,7 @@
       const btn = (id, label, primary) => `<button class="${primary ? 'primary' : 'ghost'} sm" data-act="growTool" data-tool="${id}" data-from="sos">${label}</button>`;
       const btns = kind === 'anxious'
         ? btn('grounding', '5-4-3-2-1 grounding', true) + btn('muscle-relax', 'Relax your muscles') + btn('thought-record', 'Check the thought')
-        : btn('small-step', 'One small step', true) + btn('self-compassion', 'Be kind to yourself') + btn('expressive-writing', 'Write it out');
+        : (A.lifts ? '<button class="primary sm" data-act="liftOpen">One small step</button>' : btn('small-step', 'One small step', true)) + btn('self-compassion', 'Be kind to yourself') + btn('expressive-writing', 'Write it out');
       return `<div class="card sos-mind"><div class="row-btns" style="justify-content:flex-start;margin-top:0">${btns}</div>
         ${c && c.safety ? `<p class="small muted" style="margin-bottom:0">${md(c.safety)}</p>` : '<p class="small muted" style="margin-bottom:0">If you have thoughts of harming yourself, call or text 988 now.</p>'}</div>`;
     };

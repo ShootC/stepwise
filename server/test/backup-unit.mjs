@@ -62,7 +62,9 @@ await t('a single wrong character is caught (except the 0/Z pair)', () => {
       }
     }
   }
-  assert.ok(missed / tried < 0.002, `${missed} of ${tried} missed`);
+  // Only 0<->Z slips through: about 1.5 of a code's 24 characters are 0 or Z, each with 1 miss out of 24 * 31
+  // tries, so the expected rate is 1.5 / 744 = 0.2%. Allow for chance on top of that.
+  assert.ok(missed / tried < 0.003, `${missed} of ${tried} missed`);
 });
 await t('two swapped neighbours are caught (except the 0/Z pair)', () => {
   let tried = 0, missed = 0;

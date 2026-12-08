@@ -659,3 +659,30 @@ button.ychip { font: inherit; font-size: 13px; color: var(--text); }
 .wbopts { display: grid; gap: 8px; }
 .wbopts .ghost { text-align: left; }
 .wbopts .ghost.on { background: var(--accent-soft); border-color: var(--accent); }
+
+/* Hard days (harddays.js) and values (values.js) */
+.hc-x { padding: 2px 2px 0; }
+.slipfacts { margin: 0; padding-left: 20px; }
+.slipfacts li { margin: 5px 0; }
+.vals { list-style: none; margin: 8px 0 0; padding: 0; }
+.vals li { padding: 8px 0; border-top: 1px solid var(--line); }
+.vals li:first-child { border-top: 0; padding-top: 2px; }
+.vals li b { display: block; }
+.vals li span { display: block; font-size: 14px; }
+.vals li small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.vals li.on b { color: var(--accent); }
+.valadd { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+.valadd input { flex: 1; min-width: 0; }
+.liftdone { display: flex; align-items: baseline; gap: 8px; padding: 6px 0; }
+.liftdone > span:first-child { color: var(--accent); font-weight: 900; }
+.liftdone .grow { flex: 1; }
+.liftrow { display: flex; align-items: center; gap: 8px; padding: 6px 0 6px 4px; border-bottom: 1px solid var(--line); }
+.liftrow .grow { flex: 1; font-size: 14.5px; }
+.liftstat { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.liftstat .grow { flex: 1; min-width: 0; }
+.liftstat small { display: block; color: var(--muted); font-size: 12.5px; }
+.lsv { font-size: 14px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lsv b { color: var(--text); }
+.liftstat .tag { flex: none; font-size: 12px; font-weight: 750; padding: 3px 9px; border-radius: 999px; background: var(--card2); font-variant-numeric: tabular-nums; }
+.swap.tight { padding: 9px 12px; margin-top: 6px; }
+.swap .chev { color: var(--muted); font-size: 22px; line-height: 1; }

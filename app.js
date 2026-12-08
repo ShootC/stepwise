@@ -1134,10 +1134,13 @@
     return `<div class="tagbox"><div class="top"><div class="lbl">What triggered that?</div><button class="x" data-act="tagClose" aria-label="Skip">✕</button></div>
       <div class="chips">${tg.list.map(t => `<button class="chip" data-act="tag" data-h="${h.id}" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
   }
-  function whyCard() {
+  // Over today's limit in a step-down: an optional way into the "I slipped" walk-through (harddays.js).
+  const takeMinute = (h, over) => (over && EXT.slip ? `<div class="hc-x"><button class="link small" data-act="slipOpen" data-h="${h.id}">Over today's limit? Take a minute ›</button></div>` : '');
+  function whyCard(where) {
     const r = S.reasons.filter(x => x && String(x).trim());
-    if (!r.length && !S.pledge) return '';
-    return `<div class="card"><div class="lbl">Why I'm doing this</div>${r.length ? `<ul class="reasons">${r.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${S.pledge ? `<div class="pledge">${esc(S.pledge)}</div>` : ''}</div>`;
+    const ext = EXT.why.map(f => { try { return f(where || 'today') || ''; } catch (e) { return ''; } }).join('');
+    if (!r.length && !S.pledge && !ext) return '';
+    return `<div class="card"><div class="lbl">Why I'm doing this</div>${r.length ? `<ul class="reasons">${r.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${S.pledge ? `<div class="pledge">${esc(S.pledge)}</div>` : ''}${ext}</div>`;
   }
   // Daily check-in, saved as S.checkins[day] = { mood, energy, stress, sleep, crave }, each 1 to 5. Mood and urges
   // (crave) were the first two; energy, stress and sleep came later, so older days may only have some of them.
@@ -1241,7 +1244,7 @@
     const free = h.free > 0 ? ` · ${freeDaysThisWeek(h)} of ${h.free} ${freeWord(h)}` : '';
     return `<div class="hc${over ? ' over' : ''}"><div class="hc-row"><button class="hc-main" data-act="openHabit" data-h="${h.id}">${head(`${c} of ${L} ${uWord(h, L)}`)}
       <div class="hbar"><i style="width:${(clamp(pct, 0, 1) * 100).toFixed(1)}%;background:${color}"></i></div>
-      <div class="hc-s ${cls}">${line}</div><div class="hc-s">${stepLine}${free}</div></button>${plusBtn(over ? ' over' : '')}</div>${tagChipsHTML(h)}</div>`;
+      <div class="hc-s ${cls}">${line}</div><div class="hc-s">${stepLine}${free}</div></button>${plusBtn(over ? ' over' : '')}</div>${tagChipsHTML(h) || takeMinute(h, over)}</div>`;
   }
   function clockCard(h) {
     const k = today(), s = clockStatus(h, k), cut = cutoffFor(h, k), m = outMin(h, k);
@@ -1368,7 +1371,8 @@
       <div class="tiles${tiles.length}">${tiles.join('')}</div>
       ${yesterdayCard()}
       ${checkinCard(k)}
-      ${whyCard()}`;
+      ${EXT.ci.map(f => { try { return f(k) || ''; } catch (e) { return ''; } }).join('')}
+      ${whyCard('today')}`;
   }
 
   /* ---------- Habits list ---------- */
@@ -1788,7 +1792,8 @@
         <div><b>Deep breathe</b>In 4, hold 4, out 4, hold 4.</div>
         <div><b>Drink water</b>A full glass, slowly. Cold is better.</div>
         <div><b>Do something else</b>Move, change rooms, use your hands.</div></div></div>
-      ${whyCard()}
+      ${EXT.sosCards.map(f => { try { return f(uh, urge.h) || ''; } catch (e) { return ''; } }).join('')}
+      ${whyCard('sos')}
       ${plans.length ? `<div class="card"><div class="lbl">Your if-then plans</div>${plans.map(x => `<div class="it"><div>${uh.kind === 'cut' ? `<b>If</b> ${esc(x.when)}, <b>then</b> I will ${esc(x.action)}.` : `<b>${esc(x.when)}</b>, I will ${esc(x.action)}.`}</div></div>`).join('')}</div>` : ''}
       <details class="card learn"><summary>Urge surfing, step by step</summary><ol class="list small">
         <li>Notice where you feel it: mouth, chest, hands, stomach.</li>
@@ -1997,7 +2002,7 @@
   }
 
   /* ---------- render ---------- */
-  const EXT = { views: {}, tabs: {}, acts: {}, ticks: [], sos: [], backups: [], resets: [], today: [], after: [], habit: [], habitsTop: [], boot: [], store: [], more: [], saved: [], dos: [], welcome: [] };
+  const EXT = { views: {}, tabs: {}, acts: {}, ticks: [], sos: [], backups: [], resets: [], today: [], after: [], habit: [], habitsTop: [], boot: [], store: [], more: [], saved: [], dos: [], welcome: [], ci: [], sosCards: [], why: [], slip: null };
   function render() {
     if (!booted) return;
     const root = $('#view');
@@ -2038,6 +2043,40 @@
     tagFor = { h: h.id, until: now + 120000 }; tagMsg = null;
     buzz('tap');
     return now;
+  }
+  function unlogCut(h, t) {
+    const i = h.ts.lastIndexOf(t);
+    if (i < 0) return false;
+    h.ts.splice(i, 1); delete h.tags[t]; dirty(); save();
+    return true;
+  }
+  // The real record behind one slip, for the "I slipped" walk-through (harddays.js). Today is left out of
+  // the 30-day and baseline figures so one bad day is seen next to the rest, not mixed into them.
+  function slipFacts(h) {
+    const k = today(), L = h.phase === 'measure' ? null : limitFor(h, k), c = countOn(h, k);
+    const p = curPlan(h), first = h.plans[0] && h.plans[0].start, info = stepInfo(h, k), sv = savings(h);
+    let days = 0, free = 0, under = 0, used = 0, overDays = 0, overUnits = 0;
+    for (let i = 1; i <= 30 && first; i++) {
+      const d = addDays(k, -i);
+      if (d < first) break;
+      const n = countOn(h, d), lim = limitFor(h, d);
+      days++; used += n; if (!n) free++; if (lim != null && n <= lim) under++;
+    }
+    for (let i = 0; i < 7 && first; i++) {
+      const d = addDays(k, -i);
+      if (d < first) break;
+      const n = countOn(h, d), lim = limitFor(h, d);
+      if (lim != null && n > lim) { overDays++; overUnits += n - lim; }
+    }
+    // Once quit: the days since the quit date, and how many of them were free.
+    const qd = p ? quitKey(p) : null;
+    let qDays = 0, qFree = 0;
+    if (L === 0 && qd) for (let d = qd; d < k && qDays < 1000; d = addDays(d, 1)) { qDays++; if (!countOn(h, d)) qFree++; }
+    return {
+      L, c, quit: L === 0, tomorrow: L == null ? null : limitFor(h, addDays(k, 1)), days, free, under, avg: days ? used / days : null, baseline: num(h.baseline, 0),
+      avoided: sv.avoided, saved: sv.money, quitDate: qd, qDays, qFree, goal: info ? info.sc.T : null,
+      canHold: !!(info && !info.quit && info.p === p), holdDays: info ? info.sc.n : 0, overDays, overUnits, nicotine: isNicotine(h)
+    };
   }
   const hOf = el => H(el.dataset.h);
   const ACT = {
@@ -2087,6 +2126,9 @@
     tagMsgClose: () => { tagMsg = null; render(); },
     slip: el => {
       const h = hOf(el);
+      if (!h) return;
+      // harddays.js logs it right away (with Undo) and walks through what happened.
+      if (EXT.slip) { const t = logCut(h); tagFor = null; EXT.slip(h, t, true); return; }
       confirmModal('Log a slip?', '<p>One slip does not erase your progress. Log it honestly, tag what triggered it, and get straight back on track.</p>', 'Log slip', () => { logCut(h); render(); });
     },
     stakesDone: el => { S.stakesSeen[`${el.dataset.h}:${el.dataset.k}`] = true; save(); render(); },
@@ -2258,7 +2300,12 @@
     gaveIn: () => {
       const h = urge.h ? H(urge.h) : null;
       sos = null; urge.sw = [];
-      if (h && h.kind === 'cut') { logCut(h); go('today'); toast("Logged. Tag what triggered it, then back to the plan."); }
+      if (h && h.kind === 'cut') {
+        const t = logCut(h), L = h.phase === 'measure' ? null : limitFor(h, today());
+        // Over the limit (any use once quit) counts as a slip; under it, logging is enough.
+        if (EXT.slip && L != null && countOn(h, today()) > L) { tagFor = null; EXT.slip(h, t, true); return; }
+        go('today'); toast("Logged. Tag what triggered it, then back to the plan.");
+      }
       else if (h && h.kind === 'spend') { go('today'); spendModal(h); }
       else { go('today'); toast("That's okay. Every urge you ride out makes the next one easier."); }
     },
@@ -2453,7 +2500,7 @@
   }
   // The first time a new version opens, save a copy of the data exactly as the last version left it, before
   // anything new runs. Bump VERSION with CACHE in sw.js on every release.
-  const VERSION = 11, VER_KEY = 'stepwise:version';
+  const VERSION = 12, VER_KEY = 'stepwise:version';
   function updateSnap() {
     let seen = 0;
     try { seen = num(localStorage.getItem(VER_KEY), 0); } catch (e) { /* ignore */ }
@@ -2624,6 +2671,15 @@
     onRender(f) { EXT.after.push(f); },
     addHabitCard(f) { EXT.habit.push(f); },
     addHabitsTop(f) { EXT.habitsTop.push(f); },
+    // Cards right under the daily check-in on Today; f(dayKey).
+    addCheckinExtra(f) { EXT.ci.push(f); },
+    // Cards on the SOS screen just above "Why I'm doing this"; f(habit or null, chosen id).
+    addSosCard(f) { EXT.sosCards.push(f); },
+    // Extra lines inside "Why I'm doing this"; f('today' or 'sos').
+    addWhy(f) { EXT.why.push(f); },
+    // Takes over "Log a slip", SOS "I gave in" when over the limit, and "Take a minute"; f(habit, ts, justLogged).
+    onSlip(f) { EXT.slip = f; },
+    slipFacts, unlogCut, trigFor: h => TRIG[h.trig] || TRIG.generic, ifThenFor,
     weekSummary, suggestFor, smsLink, totalSaved, cash,
     setGoal(id, v) { setGoal(H(id), v); },
     db: DB, buzz,

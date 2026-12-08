@@ -345,13 +345,16 @@
 
   /* ---------- the patterns screen ---------- */
   const clearCharts = () => Object.keys(charts).forEach(k => delete charts[k]);
+  // Cards other modules add to this screen (harddays.js: what lifts your mood).
+  const extra = [];
+  const extraCards = () => extra.map(f => { try { return f() || ''; } catch (e) { return ''; } }).join('');
   function patternsHTML() {
     clearCharts();
     const n = ciDays().length;
     const back = `<button class="back" data-act="tab" data-tab="${from}">‹ ${from === 'today' ? 'Today' : 'Habits'}</button>`;
     return `${back}<div class="hdr"><div><div class="eyebrow">${n ? `From ${plural(n, 'check-in')}` : 'From your daily check-in'}</div><h1>Your patterns</h1></div></div>
       ${n ? '' : '<div class="card"><p class="small">Check in on the Today screen each day: mood, energy, stress, sleep and urges, about 15 seconds. Your patterns build up here.</p></div>'}
-      ${findingsCard()}${weeklyCard()}${calendarCard()}${wbCard()}`;
+      ${findingsCard()}${extraCards()}${weeklyCard()}${calendarCard()}${wbCard()}`;
   }
 
   A.addView('patterns', patternsHTML, 'habits');
@@ -416,5 +419,5 @@
       <button class="ghost sm" data-act="patternsOpen">Open</button></div></div>`;
   });
 
-  A.insights = { findings, wbList };
+  A.insights = { findings, wbList, addCard: f => extra.push(f) };
 })();
