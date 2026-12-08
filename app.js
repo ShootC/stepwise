@@ -801,13 +801,23 @@
     const n = String(numStr || '').replace(/[^\d+]/g, '');
     return `sms:${n}${isIOS() ? '&' : '?'}body=${encodeURIComponent(body)}`;
   }
+  // True when the phone asks for reduced motion: then nothing slides, fades or pops.
+  const calm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  let modalShut = 0;
   function modal(html) {
     const root = $('#modal-root');
+    clearTimeout(modalShut); root.classList.remove('closing');
     root.innerHTML = `<div class="backdrop" data-act="closeModal"></div><div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
     root.classList.add('open');
     return root;
   }
-  function closeModal() { const r = $('#modal-root'); r.classList.remove('open'); r.innerHTML = ''; }
+  function closeModal() {
+    const r = $('#modal-root');
+    clearTimeout(modalShut);
+    if (!r.classList.contains('open') || calm()) { r.classList.remove('open', 'closing'); r.innerHTML = ''; return; }
+    r.classList.remove('open'); r.classList.add('closing'); // the sheet slides down, then it's gone
+    modalShut = setTimeout(() => { r.classList.remove('closing'); r.innerHTML = ''; }, 220);
+  }
   function confirmModal(title, bodyHTML, okLabel, onOk, danger) {
     modal(`<h2>${esc(title)}</h2><div class="muted">${bodyHTML}</div>
       <div class="setup-nav"><button class="ghost" data-act="closeModal">Cancel</button><button class="primary${danger ? ' danger-btn' : ''}" id="cm-ok">${esc(okLabel)}</button></div>`);
@@ -1223,7 +1233,7 @@
   }
   function weekDots(h) {
     const w = weekInfo(h, today());
-    return `<div class="wk" aria-label="${w.hits} of ${w.perWeek} days this week">${w.days.map((d, i) => `<span class="${d.hit ? 'on' : d.v > 0 ? 'part' : ''}${d.today ? ' today' : ''}">${WD[i][1]}</span>`).join('')}</div>`;
+    return `<div class="wk" data-k="wk:${h.id}" data-on="${w.days.map(d => (d.hit ? 1 : 0)).join('')}" aria-label="${w.hits} of ${w.perWeek} days this week">${w.days.map((d, i) => `<span class="${d.hit ? 'on' : d.v > 0 ? 'part' : ''}${d.today ? ' today' : ''}">${WD[i][1]}</span>`).join('')}</div>`;
   }
   const DAYN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const dayCls = d => (d.pre ? 'none' : d.fut ? 'fut' : d.hit ? 'ok' : d.v > 0 ? 'part' : 'zero');
@@ -1287,7 +1297,7 @@
     const stepLine = info.quit ? `At your goal: ${T}/day` : `Step ${info.idx + 1} of ${info.sc.segs.length} · ${toQ === 1 ? `${T ? 'goal' : 'quit day'} tomorrow` : `${toQ} days to ${T ? 'goal' : 'quit'}`}`;
     const free = h.free > 0 ? ` · ${freeDaysThisWeek(h)} of ${h.free} ${freeWord(h)}` : '';
     return `<div class="hc${over ? ' over' : ''}"><div class="hc-row"><button class="hc-main" data-act="openHabit" data-h="${h.id}">${head(`${c} of ${L} ${uWord(h, L)}`)}
-      <div class="hbar"><i style="width:${(clamp(pct, 0, 1) * 100).toFixed(1)}%;background:${color}"></i></div>
+      <div class="hbar"><i data-k="bar:${h.id}" style="width:${(clamp(pct, 0, 1) * 100).toFixed(1)}%;background:${color}"></i></div>
       <div class="hc-s ${cls}">${line}</div><div class="hc-s">${stepLine}${free}</div></button>${plusBtn(over ? ' over' : '')}</div>${tagChipsHTML(h) || takeMinute(h, over)}</div>`;
   }
   const durTxt = m => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
@@ -1335,14 +1345,14 @@
     else { const st = buildStreak(h); sub = st.n ? streakText(st) : check ? (w.on ? 'Weekly goal hit ✓' : w.reachable ? `${plural(w.left, 'more day')} to go this week` : 'Fresh start next week') : ''; }
     let visual = '';
     if (check || g.perWeek < 7) visual = weekDots(h);
-    else if (h.type === 'count' && g.goal <= 12) visual = `<div class="gdots">${Array.from({ length: g.goal }, (_, i) => `<i class="${i < v ? 'on' : ''}"></i>`).join('')}</div>`;
-    else visual = `<div class="hbar"><i style="width:${(clamp(v / g.goal, 0, 1) * 100).toFixed(1)}%;background:var(--accent)"></i></div>`;
+    else if (h.type === 'count' && g.goal <= 12) visual = `<div class="gdots" data-k="dots:${h.id}" data-on="${Array.from({ length: g.goal }, (_, i) => (i < v ? 1 : 0)).join('')}">${Array.from({ length: g.goal }, (_, i) => `<i class="${i < v ? 'on' : ''}"></i>`).join('')}</div>`;
+    else visual = `<div class="hbar"><i data-k="bar:${h.id}" style="width:${(clamp(v / g.goal, 0, 1) * 100).toFixed(1)}%;background:var(--accent)"></i></div>`;
     if (!check && g.perWeek < 7) sub = `${w.hits} of ${w.perWeek} days this week${w.on ? ' ✓' : ''}${sub ? ` · ${sub}` : ''}`;
     let act;
     if (check) act = `<button class="chk${v >= 1 ? ' on' : ''}" data-act="bCheck" data-h="${h.id}" aria-label="${v >= 1 ? 'Mark not done' : 'Mark done'}">✓</button>`;
     else if (run) act = `<button class="qbtn stop" data-act="timerStop" data-h="${h.id}" aria-label="Stop timer"><span class="tm" data-tm="${h.id}">${mmss(Date.now() - run)}</span> ■</button>`;
     else act = `<div class="acts"><button class="plus good" data-act="bAdd" data-h="${h.id}" aria-label="Add ${h.quick} ${esc(bUnit(h, h.quick))}">+${h.quick}</button>${h.timer ? `<button class="tbtn" data-act="timerStart" data-h="${h.id}" aria-label="Start timer">${glyph('▶')}</button>` : ''}</div>`;
-    return `<div class="hc${hit ? ' done' : ''}"><div class="hc-row"><button class="hc-main" data-act="openHabit" data-h="${h.id}">
+    return `<div class="hc${hit ? ' done' : ''}" data-k="hc:${h.id}" data-done="${hit ? 1 : 0}"><div class="hc-row"><button class="hc-main" data-act="openHabit" data-h="${h.id}">
       <div class="hc-t">${ico(h.icon)}<span class="nm">${esc(h.name)}</span><span class="hc-n">${n}</span>${hit ? '<span class="donechip">Done</span>' : ''}</div>
       ${visual}${sub ? `<div class="hc-s">${sub}</div>` : ''}</button>${act}</div></div>`;
   }
@@ -1387,7 +1397,7 @@
     const daysLeft = 7 - daysBetween(w.ws, k);
     const line = over ? `<b>${cash(w.spent - w.budget)} over</b> this week's budget. Log it anyway.` : `<b>${cash(w.left)}</b> left · ${plural(daysLeft, 'day')} to go this week`;
     return `<div class="hc${over ? ' over' : ''}"><div class="hc-row"><button class="hc-main" data-act="openHabit" data-h="${h.id}">${head(`${cash(w.spent)} of ${cash(w.budget)}`)}
-      <div class="hbar"><i style="width:${(clamp(pct, 0, 1) * 100).toFixed(1)}%;background:${color}"></i></div>
+      <div class="hbar"><i data-k="bar:${h.id}" style="width:${(clamp(pct, 0, 1) * 100).toFixed(1)}%;background:${color}"></i></div>
       <div class="hc-s ${over ? 'badc' : ''}">${line}</div>${spentOn(h, k) > 0 || w.partial ? `<div class="hc-s">${[spentOn(h, k) > 0 ? `Today: ${cash(spentOn(h, k))}` : '', w.partial ? 'First week, budget scaled to the days left' : ''].filter(Boolean).join(' · ')}</div>` : ''}</button>
       <button class="plus cut" data-act="spendAdd" data-h="${h.id}" aria-label="Log spending">+$</button></div></div>`;
   }
@@ -1397,9 +1407,9 @@
   /* ---------- Today: summary ---------- */
   // Good habits that count on day d, by the same rule as the old "x of y done" chip.
   const dueOn = (builds, d) => builds.filter(h => { const g = goalFor(h, d); return g && (g.perWeek >= 7 || hitOn(h, d) || !weekInfo(h, d).on); });
-  function arcRing(frac, size, sw) {
-    const r = (size - sw) / 2, c = 2 * Math.PI * r, m = size / 2;
-    return `<svg class="mring" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle class="track" cx="${m}" cy="${m}" r="${r}" stroke-width="${sw}"/>${frac > 0 ? `<circle class="prog" cx="${m}" cy="${m}" r="${r}" stroke-width="${sw}" stroke-dasharray="${(Math.min(1, frac) * c).toFixed(2)} ${c.toFixed(2)}" transform="rotate(-90 ${m} ${m})"/>` : ''}</svg>`;
+  function arcRing(frac, size, sw, key) {
+    const r = (size - sw) / 2, c = 2 * Math.PI * r, m = size / 2, len = clamp(frac, 0, 1) * c;
+    return `<svg class="mring" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle class="track" cx="${m}" cy="${m}" r="${r}" stroke-width="${sw}"/><circle class="prog" cx="${m}" cy="${m}" r="${r}" stroke-width="${sw}"${key ? ` data-k="${key}"` : ''} style="stroke-dasharray:${len.toFixed(2)} ${c.toFixed(2)}${len > 0 ? '' : ';opacity:0'}" transform="rotate(-90 ${m} ${m})"/></svg>`;
   }
   function summaryCard(builds, k) {
     const due = dueOn(builds, k);
@@ -1410,9 +1420,10 @@
     const cells = WD.map((w, i) => {
       const d = addDays(ws, i), fut = d > k, du = fut ? [] : dueOn(builds, d), n = du.length, dn = du.filter(h => hitOn(h, d)).length;
       const say = `${fmtDay(d)}: ${fut ? 'still to come' : n ? `${dn} of ${n} done` : 'nothing due'}`;
-      return `<div class="wd${d === k ? ' today' : ''}${fut ? ' fut' : ''}${n && dn === n ? ' full' : ''}" role="img" aria-label="${esc(say)}"><span class="wl">${w[1]}</span><span class="wn">${Number(d.slice(8))}</span>${arcRing(n ? dn / n : 0, 24, 4)}</div>`;
+      return `<div class="wd${d === k ? ' today' : ''}${fut ? ' fut' : ''}${n && dn === n ? ' full' : ''}" role="img" aria-label="${esc(say)}"><span class="wl">${w[1]}</span><span class="wn">${Number(d.slice(8))}</span>${arcRing(n ? dn / n : 0, 24, 4, `wd:${d}`)}</div>`;
     }).join('');
-    return `<div class="card sumcard"><div class="sum-top"><div class="sum-ring">${arcRing(done / due.length, 64, 7)}<span class="sum-n"><b>${done}</b>/${due.length}</span></div>
+    const all = done === due.length;
+    return `<div class="card sumcard" data-k="sum" data-done="${all ? 1 : 0}"><div class="sum-top"><div class="sum-ring">${arcRing(done / due.length, 64, 7, 'sumring')}<span class="sum-n">${all ? `<span class="sum-ok"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="All done"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>` : `<b>${done}</b>/${due.length}`}</span></div>
       <div class="grow"><div class="sum-t">${done} of ${due.length} done today</div><div class="muted small">${esc(next)}</div></div></div>
       <div class="wstrip">${cells}</div></div>`;
   }
@@ -2114,6 +2125,50 @@
     try { if (t) localStorage.setItem(THEME_KEY, t); else localStorage.removeItem(THEME_KEY); } catch (e) { /* ignore */ }
     document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.content = BAR[t || (/dark/.test(m.media) ? 'dark' : 'light')]; });
   }
+  /* ---------- motion ---------- */
+  // A new page slides or fades in. On the same page, bars and rings move to their new values, dots that
+  // just filled pop in, and a card that just reached its goal celebrates. Nothing moves with reduced motion.
+  const DEPTH = { today: 0, habits: 0, grow: 0, journal: 0, sos: 0, lesson: 2, tool: 2, run: 2, wellbeing: 2 };
+  let shown = null; // the page on screen: the view, plus the habit for a habit page
+  function turnPage(root, page) {
+    const was = shown;
+    shown = page;
+    root.classList.remove('v-push', 'v-pop', 'v-fade');
+    if (!was || calm()) return;
+    const depth = p => { const d = DEPTH[p.split(':')[0]]; return d == null ? 1 : d; };
+    const a = depth(was), b = depth(page);
+    void root.offsetWidth;
+    // SOS only fades: its full-screen timer can't sit inside a sliding page.
+    root.classList.add(page === 'sos' || was === 'sos' || a === b ? 'v-fade' : b > a ? 'v-push' : 'v-pop');
+  }
+  function motionSnap(root) {
+    const m = new Map();
+    root.querySelectorAll('[data-k]').forEach(el => m.set(el.dataset.k, { w: el.style.width, da: el.style.strokeDasharray, on: el.dataset.on, done: el.dataset.done }));
+    return m;
+  }
+  function motionPlay(root, before) {
+    const moves = [];
+    root.querySelectorAll('[data-k]').forEach(el => {
+      const b = before.get(el.dataset.k);
+      if (!b) return;
+      if (b.w && b.w !== el.style.width) moves.push([el, 'width', b.w, el.style.width]);
+      if (b.da && b.da !== el.style.strokeDasharray) moves.push([el, 'strokeDasharray', b.da, el.style.strokeDasharray]);
+      const on = el.dataset.on;
+      if (on && b.on) [...el.children].forEach((c, i) => { if (on[i] === '1' && b.on[i] !== '1') c.classList.add('pop'); });
+      if (el.dataset.done === '1' && b.done === '0') el.classList.add('celebrate');
+    });
+    if (!moves.length) return;
+    moves.forEach(([el, p, from]) => { el.style.transition = 'none'; el.style[p] = from; });
+    root.getBoundingClientRect(); // start from the old values
+    moves.forEach(([el, p, , to]) => { el.style.transition = ''; el.style[p] = to; });
+  }
+  // The button you tapped gives a small pop once the screen has redrawn.
+  const POP = new Set(['bAdd', 'bCheck', 'spendAdd', 'ci']);
+  function popAgain(el) {
+    const d = el.dataset, sel = ['act', 'h', 'f', 'v'].filter(k => d[k] != null).map(k => `[data-${k}="${CSS.escape(d[k])}"]`).join('');
+    const n = $('#view ' + sel);
+    if (n) { n.classList.remove('pulse'); void n.offsetWidth; n.classList.add('pulse'); }
+  }
   function render() {
     applyTheme();
     if (!booted) return;
@@ -2124,7 +2179,9 @@
     if (view === 'stats') view = 'habits';
     const views = { today: todayHTML, habits: habitsHTML, habit: habitHTML, sos: sosHTML, more: moreHTML };
     const fn = views[view] || EXT.views[view] || todayHTML;
+    const page = view === 'habit' ? `habit:${curH}` : view, before = page === shown && !calm() ? motionSnap(root) : null;
     root.innerHTML = fn();
+    if (before) motionPlay(root, before); else turnPage(root, page);
     const tab = view === 'habit' ? 'habits' : EXT.tabs[view] || view;
     $$('#tabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     if (view === 'sos') sosTick();
@@ -2537,6 +2594,7 @@
     if (!f) return;
     e.preventDefault();
     f(el, e);
+    if (POP.has(el.dataset.act) && !calm()) popAgain(el);
   });
   function backupData() {
     const o = Object.assign({}, S), ex = {};
@@ -2615,7 +2673,7 @@
   }
   // The first time a new version opens, save a copy of the data exactly as the last version left it, before
   // anything new runs. Bump VERSION with CACHE in sw.js on every release.
-  const VERSION = 16, VER_KEY = 'stepwise:version';
+  const VERSION = 17, VER_KEY = 'stepwise:version';
   function updateSnap() {
     let seen = 0;
     try { seen = num(localStorage.getItem(VER_KEY), 0); } catch (e) { /* ignore */ }

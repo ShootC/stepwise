@@ -284,7 +284,7 @@ p { margin: 8px 0; }
   position: absolute; left: 0; right: 0; bottom: 0; max-width: 560px; margin: 0 auto;
   max-height: 92vh; max-height: 92dvh; overflow: auto; -webkit-overflow-scrolling: touch;
   background: var(--card); border-radius: 24px 24px 0 0;
-  padding: 26px 18px calc(env(safe-area-inset-bottom) + 20px); animation: up .25s ease;
+  padding: 26px 18px calc(env(safe-area-inset-bottom) + 20px); animation: sheetup .34s cubic-bezier(.2, .8, .2, 1);
 }
 @keyframes up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
@@ -292,7 +292,7 @@ p { margin: 8px 0; }
 #toast {
   position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 96px); transform: translate(-50%, 20px);
   background: var(--text); color: var(--bg); padding: 12px 18px; border-radius: 16px; font-weight: 600; font-size: 14px; box-shadow: var(--shadow);
-  opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 60; max-width: 88vw; text-align: center;
+  opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .32s cubic-bezier(.2, .8, .2, 1); z-index: 60; max-width: 88vw; text-align: center;
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
@@ -939,3 +939,48 @@ h1 .i, h2 .i { width: 1em; height: 1em; vertical-align: -.12em; margin-right: 2p
 .sosfocus .row-btns { width: 100%; max-width: 360px; }
 .sosfocus .sf-help { margin-top: 28px; color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: none; }
 .sosfocus .sf-help .i { width: 16px; height: 16px; vertical-align: -3px; margin-right: 2px; }
+
+/* ---------- 3C: motion and feel ---------- */
+html, body { overflow-x: clip; }
+/* A new page: tabs fade in, deeper pages slide in from the right, going back slides in from the left */
+#view.v-fade { animation: vfade .22s ease; }
+#view.v-push { animation: vpush .3s cubic-bezier(.2, .8, .2, 1); }
+#view.v-pop { animation: vpop .3s cubic-bezier(.2, .8, .2, 1); }
+@keyframes vfade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vpush { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes vpop { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+/* Sheets slide up, and back down when they close */
+@keyframes sheetup { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes sheetdown { from { transform: none; } to { transform: translateY(100%); } }
+@keyframes fadeout { from { opacity: 1; } to { opacity: 0; } }
+#modal-root.closing { display: block; pointer-events: none; }
+#modal-root.closing .sheet { animation: sheetdown .22s cubic-bezier(.4, 0, 1, 1) forwards; }
+#modal-root.closing .backdrop { animation: fadeout .22s ease forwards; }
+/* Buttons press in a little; rows dim */
+.primary, .ghost, .chip, .chk, .tbtn, .gear, .seg button, .lib button, .ci button, .swap, .sosbtn, .daypick button { transition: transform .12s ease, filter .12s ease, background-color .15s ease; }
+.primary:active, .ghost:active, .chip:active, .chk:active, .tbtn:active, .gear:active, .seg button:active, .lib button:active, .ci button:active, .swap:active, .sosbtn:active, .daypick button:active { transform: scale(.96); }
+.hrow:active, .jrow:active, .hc-main:active, .navlist .hrow:active { opacity: .65; }
+.hrow, .jrow, .hc-main, .navlist .hrow { transition: opacity .12s ease; }
+/* A small pop on the button you tapped and on dots that just filled */
+.pulse { animation: pulse .32s ease; }
+@keyframes pop { 0% { transform: scale(.4); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes dotpop { 0% { transform: scale(.4); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
+.gdots i.pop, .wk span.pop { animation: dotpop .38s ease; }
+/* Bars and rings move to their new value */
+.mring .prog { transition: stroke-dasharray .6s cubic-bezier(.2, .8, .2, 1); }
+.hbar > i { transition: width .45s cubic-bezier(.2, .8, .2, 1); }
+/* A card that just reached its goal; the Today ring when everything is done */
+.hc.celebrate .donechip { animation: pop .35s cubic-bezier(.3, 1.5, .5, 1) both; }
+.sum-ok { display: grid; place-items: center; }
+.sum-ok { color: var(--accent); }
+.sum-ok .i { width: 30px; height: 30px; }
+.sumcard.celebrate .sum-ring { animation: ringpulse .8s ease; border-radius: 50%; }
+.sumcard.celebrate .sum-ok { animation: pop .45s .25s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes ringpulse { 0% { transform: scale(1); box-shadow: 0 0 0 0 var(--accent-soft); } 45% { transform: scale(1.08); box-shadow: 0 0 0 10px var(--accent-soft); } 100% { transform: scale(1); box-shadow: 0 0 0 16px transparent; } }
+/* Reduced motion: nothing slides, fades, pops or moves */
+@media (prefers-reduced-motion: reduce) {
+  #view, .sheet, .backdrop, .pulse, .pop, .celebrate, .celebrate *, .tap.pulse, .plus.pulse { animation: none !important; }
+  #modal-root.closing { display: none; }
+  .mring .prog, .hbar > i, .bar > i, .pbar > i, #toast, .primary, .ghost, .chip, .chk, .tbtn, .gear, .seg button, .lib button, .ci button, .swap, .sosbtn, .daypick button, .hrow, .jrow, .hc-main, .navlist .hrow, .plus { transition: none !important; }
+  .primary:active, .ghost:active, .chip:active, .chk:active, .tbtn:active, .gear:active, .seg button:active, .lib button:active, .ci button:active, .swap:active, .sosbtn:active, .daypick button:active, .plus:active, .tap:active { transform: none; }
+}
