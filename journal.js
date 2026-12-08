@@ -293,5 +293,7 @@
   });
   A.onReset(forget);
 
-  A.journal = { add: addEntry, write: editor, isLocked, hasPass, prompt: todaysPrompt, count: () => (entries ? entries.length : null) };
+  A.journal = { add: addEntry, write: editor, isLocked, hasPass, prompt: todaysPrompt, count: () => (entries ? entries.length : null),
+    // When each entry was written (milestones in progress.js); null while the journal is locked.
+    times: () => (entries ? entries.map(e => e.t).filter(t => isFinite(t)).sort((a, b) => a - b) : null) };
 })();

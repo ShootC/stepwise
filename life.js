@@ -306,7 +306,8 @@
     if (id === 'next') {
       const l = L(), fg = l.goals.filter(g => !g.done && l.focus.includes(g.area));
       const ideas = fg.map(g => (g.steps || []).find(s => !s.done)).filter(Boolean).map(s => s.text).slice(0, 3);
-      return `${dots}${head}<h1>Next week</h1><div class="card">
+      const mf = A.reviews ? A.reviews.monthFocus() : '';
+      return `${dots}${head}<h1>Next week</h1>${mf ? `<div class="card focuscard"><div class="lbl">This month's focus</div><p style="margin:0">${esc(mf)}</p></div>` : ''}<div class="card">
         <label class="fld"><span>Your one focus for next week</span><input data-rv="focus" value="${esc(rv.focus)}" placeholder="${esc(ideas[0] || 'Walk every day after lunch')}"></label>
         ${ideas.length ? `<p class="muted small">Ideas from your goals:</p><div class="chips">${ideas.map(t => `<button class="chip" data-act="rvIdea" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}
         <label class="fld" style="margin-top:14px"><span>What will you do differently?</span><textarea rows="2" data-rv="change" placeholder="Prep lunches on Sunday so I'm not ordering out">${esc(rv.change)}</textarea></label></div>${nav('Finish review')}`;
@@ -438,5 +439,11 @@
     return out;
   });
 
-  A.life = { areas: LIFE, areaOf };
+  A.life = {
+    areas: LIFE, areaOf,
+    // Shared with the quarterly review (reviews.js).
+    rateRows, readRates, wheel: wheelSVG, ratings: () => L().ratings, goals: () => L().goals, focus: () => L().focus, hasPlan,
+    addRating(r) { const prev = latest(); if (!prev || LIFE.some(a => prev.r[a.id] !== r[a.id])) L().ratings.push({ t: Date.now(), r: Object.assign({}, r) }); },
+    setFocus(list) { L().focus = list.filter(id => AREA[id]).slice(0, 3); }
+  };
 })();

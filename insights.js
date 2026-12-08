@@ -125,7 +125,8 @@
     const id = 'lc' + ++chartN;
     charts[id] = { xs: pts.map((p, i) => X(i)), tips: pts.map(p => p.tip), W, def: o.def || '' };
     const grid = o.ticks.map(t => `<line class="lc-grid" x1="${L}" x2="${W - R}" y1="${Y(t.v)}" y2="${Y(t.v)}"/><text class="lc-y" x="${L - 6}" y="${Y(t.v) + 4}">${esc(t.label)}</text>`).join('');
-    const ref = o.ref ? `<line class="lc-ref" x1="${L}" x2="${W - R}" y1="${Y(o.ref.v)}" y2="${Y(o.ref.v)}"/>` : '';
+    // A reference line (a baseline or a goal): o.ref = { v, label }. The label goes in a key under the chart.
+    const ref = o.ref ? `<line class="lc-ref${o.ref.label ? ' dash' : ''}" x1="${L}" x2="${W - R}" y1="${Y(o.ref.v)}" y2="${Y(o.ref.v)}"/>` : '';
     let d = '', pen = false, last = -1;
     pts.forEach((p, i) => {
       if (p.v == null) { pen = false; return; }
@@ -138,7 +139,7 @@
     const end = last >= 0 ? `<text class="lc-end" x="${X(last)}" y="${Y(pts[last].v) - 9}" text-anchor="${n > 1 && last === n - 1 ? 'end' : 'middle'}">${esc(o.fmt(pts[last].v))}</text>` : '';
     return `<div class="lc" data-id="${id}"><div class="lc-read" aria-live="polite">${esc(o.def || '')}</div>
       <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria)}" tabindex="0">${grid}${ref}<path class="lc-line" d="${d}"/>${dots}${xl}${end}
-      <line class="lc-xh" x1="0" x2="0" y1="${T - 6}" y2="${T + ph}" visibility="hidden"/></svg></div>`;
+      <line class="lc-xh" x1="0" x2="0" y1="${T - 6}" y2="${T + ph}" visibility="hidden"/></svg>${o.ref && o.ref.label ? `<div class="lc-key"><i aria-hidden="true"></i>${esc(o.ref.label)}</div>` : ''}</div>`;
   }
   function bindCharts() {
     $$('.lc').forEach(el => {
@@ -335,13 +336,15 @@
       <div class="wbopts">${WHO_A.map((a, j) => `<button class="ghost block${run.a[i] === 5 - j ? ' on' : ''}" data-act="wbAns" data-v="${5 - j}">${esc(a)}</button>`).join('')}</div></div>
       <p class="muted small">Pick the answer closest to how you've felt.</p>`;
   }
-  function wbSave() {
-    const S = A.S, a = run.a.slice(0, 5), e = { day: today(), t: Date.now(), a, score: a.reduce((x, y) => x + y, 0) * 4 };
+  // Saves one check (five answers, 0 to 5) as today's and returns it. Also used inside the monthly review (reviews.js).
+  function wbAdd(answers) {
+    const S = A.S, a = answers.slice(0, 5), e = { day: today(), t: Date.now(), a, score: a.reduce((x, y) => x + y, 0) * 4 };
     if (!Array.isArray(S.wellbeing)) S.wellbeing = [];
     S.wellbeing = S.wellbeing.filter(x => !x || x.day !== e.day).concat(e).sort((x, y) => (x.day < y.day ? -1 : x.day > y.day ? 1 : 0));
     A.save();
-    run.done = e;
+    return e;
   }
+  function wbSave() { run.done = wbAdd(run.a); }
 
   /* ---------- the patterns screen ---------- */
   const clearCharts = () => Object.keys(charts).forEach(k => delete charts[k]);
@@ -404,7 +407,8 @@
 
   /* Today: the monthly nudge */
   A.addTodayCard(() => {
-    if (!wbDue()) return '';
+    // The monthly review asks these five questions itself while its nudge is showing.
+    if (!wbDue() || (A.reviews && A.reviews.holdsWb())) return '';
     const first = !wbLast();
     return `<div class="card"><div class="lbl">Monthly well-being check</div>
       <p class="small">${first ? 'Five quick questions about the last two weeks. Done once a month, it shows whether you are really doing better.' : `It's been a month since your last check (${wbLast().score} out of 100). Five quick questions.`}</p>
@@ -419,5 +423,11 @@
       <button class="ghost sm" data-act="patternsOpen">Open</button></div></div>`;
   });
 
-  A.insights = { findings, wbList, addCard: f => extra.push(f) };
+  A.insights = {
+    findings, wbList, addCard: f => extra.push(f),
+    // Shared with progress.js and reviews.js.
+    chart: { line: lineChart, bind: bindCharts, clear: clearCharts, table: tableView },
+    ci: { metrics: MET, val, days: ciDays },
+    wb: { Q: WHO_Q, A: WHO_A, due: () => wbNext() <= today(), last: wbLast, add: wbAdd, meaning: wbMeaning, change: wbChange, crisis }
+  };
 })();

@@ -613,7 +613,7 @@ button.ychip { font: inherit; font-size: 13px; color: var(--text); }
 .lc-y { text-anchor: end; }
 .lc-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .lc-dot { fill: var(--accent); stroke: var(--card); stroke-width: 2; vector-effect: non-scaling-stroke; }
-.lc-end { fill: var(--text); font-size: 12px; font-weight: 700; }
+.lc-end { fill: var(--text); font-size: 12px; font-weight: 700; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
 .lc-xh { stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .tblv { margin-top: 10px; font-size: 13.5px; }
 .tblv summary { color: var(--accent); font-weight: 700; cursor: pointer; padding: 4px 0; }
@@ -686,3 +686,34 @@ button.ychip { font: inherit; font-size: 13px; color: var(--text); }
 .liftstat .tag { flex: none; font-size: 12px; font-weight: 750; padding: 3px 9px; border-radius: 999px; background: var(--card2); font-variant-numeric: tabular-nums; }
 .swap.tight { padding: 9px 12px; margin-top: 6px; }
 .swap .chev { color: var(--muted); font-size: 22px; line-height: 1; }
+
+/* How far you've come (progress.js) and the monthly review (reviews.js) */
+.tlink { display: block; margin: -4px auto 14px; }
+.pg-h { display: flex; align-items: center; gap: 8px; }
+.pg-h .ic { font-size: 20px; }
+.pg-h b { font-size: 16px; }
+.pg-h .tag, .tnrow .tag, .msrow .tag, .mrow .tag { margin-left: auto; flex: none; font-size: 12px; font-weight: 750; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.pg-h .tag:not(.good):not(.bad), .tnrow .tag:not(.good):not(.bad), .msrow .tag:not(.good):not(.bad), .mrow .tag:not(.good):not(.bad) { background: var(--card2); color: var(--muted); }
+.tn { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; gap: 8px; margin: 12px 0 0; }
+.tn > div { background: var(--card2); border-radius: 12px; padding: 9px 11px; }
+.tn small { display: block; font-size: 11.5px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.tn b { display: block; font-size: 16px; line-height: 1.25; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.tn .arr { align-self: center; color: var(--muted); }
+.pg-facts { font-size: 13.5px; color: var(--muted); margin: 10px 0 0; }
+.lc-ref.dash { stroke-dasharray: 5 4; }
+.lc-key { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.lc-key i { flex: none; width: 18px; border-top: 1.5px dashed var(--axis); }
+.tnrow { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14.5px; }
+.tnrow:first-of-type { border-top: 0; }
+.tnrow .grow { flex: 1; min-width: 0; }
+.tnrow .tnv { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.msrow, .mrow { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.card > .lbl + .msrow, .card > .lbl + .mrow { border-top: 0; }
+.msrow .ic, .mrow .ic { font-size: 22px; width: 30px; text-align: center; flex: none; }
+.msrow .grow, .mrow .grow { flex: 1; min-width: 0; }
+.msrow b, .mrow b { display: block; font-size: 15px; }
+.msrow small, .mrow small { display: block; color: var(--muted); font-size: 12.5px; }
+.msrow .hbar { margin-top: 6px; }
+.mscard { border-color: var(--accent); text-align: center; }
+.ms-big { font-size: 44px; line-height: 1.1; margin: 4px 0 2px; }
+.ms-t { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }

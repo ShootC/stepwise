@@ -1369,6 +1369,7 @@
       ${backupCard()}
       ${extra}
       <div class="tiles${tiles.length}">${tiles.join('')}</div>
+      ${EXT.tiles.map(f => { try { return f() || ''; } catch (e) { return ''; } }).join('')}
       ${yesterdayCard()}
       ${checkinCard(k)}
       ${EXT.ci.map(f => { try { return f(k) || ''; } catch (e) { return ''; } }).join('')}
@@ -2002,7 +2003,7 @@
   }
 
   /* ---------- render ---------- */
-  const EXT = { views: {}, tabs: {}, acts: {}, ticks: [], sos: [], backups: [], resets: [], today: [], after: [], habit: [], habitsTop: [], boot: [], store: [], more: [], saved: [], dos: [], welcome: [], ci: [], sosCards: [], why: [], slip: null };
+  const EXT = { views: {}, tabs: {}, acts: {}, ticks: [], sos: [], backups: [], resets: [], today: [], after: [], habit: [], habitsTop: [], boot: [], store: [], more: [], saved: [], dos: [], welcome: [], ci: [], sosCards: [], why: [], tiles: [], slip: null };
   function render() {
     if (!booted) return;
     const root = $('#view');
@@ -2500,7 +2501,7 @@
   }
   // The first time a new version opens, save a copy of the data exactly as the last version left it, before
   // anything new runs. Bump VERSION with CACHE in sw.js on every release.
-  const VERSION = 12, VER_KEY = 'stepwise:version';
+  const VERSION = 13, VER_KEY = 'stepwise:version';
   function updateSnap() {
     let seen = 0;
     try { seen = num(localStorage.getItem(VER_KEY), 0); } catch (e) { /* ignore */ }
@@ -2677,10 +2678,14 @@
     addSosCard(f) { EXT.sosCards.push(f); },
     // Extra lines inside "Why I'm doing this"; f('today' or 'sos').
     addWhy(f) { EXT.why.push(f); },
+    // A line right under the tiles on Today (progress.js: "How far you've come").
+    addAfterTiles(f) { EXT.tiles.push(f); },
     // Takes over "Log a slip", SOS "I gave in" when over the limit, and "Take a minute"; f(habit, ts, justLogged).
     onSlip(f) { EXT.slip = f; },
     slipFacts, unlogCut, trigFor: h => TRIG[h.trig] || TRIG.generic, ifThenFor,
     weekSummary, suggestFor, smsLink, totalSaved, cash,
+    // The app's own sums, for the progress screen and reviews (progress.js, reviews.js). Read-only.
+    calc: { perUnit, savings, spendSavings, sched, quitKey, curPlan, planFor, stepInfo, quitSince, outMin, isWorkday, uWord, bUnit, buildStreak, cutStreak, spendWeek, budgetFor, trackStart, isAlcohol, amtText },
     setGoal(id, v) { setGoal(H(id), v); },
     db: DB, buzz,
     onBoot(f) { if (booted) f(); else EXT.boot.push(f); },
