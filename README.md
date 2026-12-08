@@ -1,6 +1,8 @@
 # Stepwise — Step down the bad. Step up the good.
 
-A phone web app for getting your life back on track. Habits you're cutting get a daily limit or weekly budget that steps down to a goal. Habits you're building start small and grow on a schedule. **Grow** has short daily lessons and hands-on tools, and **Journal** is a private journal with daily prompts. Formerly **PuffDown**, a puff-counting app for quitting vaping. Existing PuffDown data moves over automatically.
+A phone web app for getting your life back on track. Habits you're cutting get a daily limit or weekly budget that steps down to a goal. Habits you're building start small and grow on a schedule. **Grow** has short daily lessons and hands-on tools, and **Journal** is a private journal with daily prompts.
+
+**Open it:** https://shootc.github.io/stepwise/ (then add it to your home screen, see below).
 
 It runs fully in the browser and works offline once installed. All data stays in the phone's local storage. There are no accounts, servers or tracking.
 
@@ -36,12 +38,15 @@ It runs fully in the browser and works offline once installed. All data stays in
 - `journal.js`: the Journal tab, encryption, and the content loader.
 - `grow.js`: the Grow tab, lesson reader, step-by-step exercise engine, and the SOS anger, anxious and low options.
 - `life.js`: the life plan, life wheel, goals, and the weekly review.
+- `old-address/`: the page that keeps the old address (shootc.github.io/puffdown) forwarding here. It is published from the separate [ShootC/puffdown](https://github.com/ShootC/puffdown) repo.
+- `scripts/serve.js`: local dev server. Run `node scripts/serve.js` and open http://localhost:8765/stepwise/ (the old address is at /puffdown/).
 - `content/*.json`: lesson content, one file per area. The format is in [content/README.md](content/README.md). Check a file with `node scripts/validate-content.js content/<file>.json`.
 
 ## Install on your phone
 
 - **iPhone:** open the site in Safari, tap Share, then **Add to Home Screen**. Use the home screen icon from then on. Safari can clear data for sites that aren't on the home screen.
 - **Android:** open the site in Chrome, open the ⋮ menu, then tap **Install app**.
+- **Coming from the old address?** On Android or in a browser your data is already there. An iPhone home screen app keeps its own storage: open the old icon, tap **Save a backup**, add the new address to your home screen, then tap **I have a backup. Restore it**.
 
 ## Evidence behind the methods
 

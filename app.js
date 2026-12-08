@@ -1,4 +1,4 @@
-/* Stepwise — step down the bad habits, step up the good ones. (Formerly PuffDown.)
+/* Stepwise — step down the bad habits, step up the good ones.
    Everything is stored in localStorage on this device. No servers, no accounts. */
 'use strict';
 (function () {
@@ -1298,13 +1298,6 @@
     if (!items.length) return '';
     return `<div class="card"><div class="lbl">Yesterday</div><div class="ychips">${items.join('')}</div>${stakes}</div>`;
   }
-  function newsCard() {
-    if (S.news >= 2) return '';
-    return `<div class="card news"><div class="lbl">New</div><h2>PuffDown is now Stepwise</h2>
-      <p class="small">Your vape plan and everything you logged are right here. You can now track good habits too.</p>
-      <p class="small">Start with one or two easy ones. Water and walking also help with cravings.</p>
-      <div class="row-btns" style="justify-content:flex-start"><button class="primary sm" data-act="openAdd">Add a habit</button><button class="ghost sm" data-act="newsClose">Not now</button></div></div>`;
-  }
   function spendCard(h) {
     const k = today(), w = spendWeek(h, k);
     const head = n => `<div class="hc-t"><span class="ic">${esc(h.icon)}</span><span class="nm">${esc(h.name)}</span>${n ? `<span class="hc-n">${n}</span>` : ''}</div>`;
@@ -1338,7 +1331,6 @@
     const extra = EXT.today.map(f => { try { return f() || ''; } catch (e) { return ''; } }).join('');
     return `${installBanner()}
       <div class="hdr"><div><div class="eyebrow">${esc(fmtDay(k))}</div><h1>Today</h1></div><div class="hdr-r">${counted.length ? `<span class="chip-s${done === counted.length ? ' accent' : ''}">${done} of ${counted.length} done</span>` : ''}${gearBtn()}</div></div>
-      ${newsCard()}
       ${cuts.length || clocks.length || spends.length ? `<div class="sec">Cutting back</div>${cuts.map(cutCard).join('')}${clocks.map(clockCard).join('')}${spends.map(spendCard).join('')}
         <button class="sosbtn" data-act="goSOS">🌊 Urge? Ride it out with SOS</button>` : ''}
       ${builds.length ? `<div class="sec">Building</div>${builds.map(buildCard).join('')}` : ''}
@@ -1876,7 +1868,7 @@
       <div class="card"><h2>Your data</h2><p class="muted small">Everything is stored only on this phone. Nothing is uploaded anywhere. Back it up once in a while.</p>
         <div class="row-btns"><button class="ghost sm" data-act="export">Back up</button><button class="ghost sm" data-act="import">Restore</button><button class="ghost sm danger" data-act="reset">Reset everything</button></div>
         <input type="file" id="importFile" accept="application/json,.json" hidden></div>
-      <p class="muted small center" style="margin:20px 8px">Stepwise (formerly PuffDown) is a self-help tracker, not medical advice. If you are pregnant or have a health condition, talk with a doctor about the safest way to change.</p>`;
+      <p class="muted small center" style="margin:20px 8px">Stepwise is a self-help tracker, not medical advice. If you are pregnant or have a health condition, talk with a doctor about the safest way to change.</p>`;
   }
   function ifThenModal(hid, trigger) {
     const h = H(hid);
@@ -1916,7 +1908,8 @@
       return `<div class="setup-hero"><img src="icons/icon.svg" alt=""><h1>Stepwise</h1><p class="lead">Step down the bad. Step up the good.</p></div>
         <div class="card"><p>Pick the habits you want to change. Habits you're cutting get a daily limit that steps down to your goal. Habits you're building start small and grow.</p>
         <ul class="checks"><li>One tap to log anything</li><li>Plans that step down or up on a schedule</li><li>Urge help with breathing and healthy swaps</li><li>If-then plans, and streaks that forgive a day off</li><li>Money saved, and a partner you report to</li></ul>
-        <p class="muted small">Everything stays on this phone. No account, no tracking.</p></div>${setupNav("Let's do this")}`;
+        <p class="muted small">Everything stays on this phone. No account, no tracking.</p></div>${setupNav("Let's do this")}
+        <button class="ghost block" style="margin-top:10px" data-act="import">I have a backup. Restore it</button><input type="file" id="importFile" accept="application/json,.json" hidden>`;
     }
     if (id === 'pick') {
       const n = setup.picks.length;
@@ -2106,7 +2099,6 @@
     installHelp: () => modal(`<h2>Install Stepwise</h2>${installCardHTML()}<div class="setup-nav"><button class="primary" data-act="closeModal">Got it</button></div>`),
     dismissInstall: () => { S.installDismissed = true; save(); render(); },
     install: async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch (e) { /* ignore */ } installEvt = null; closeModal(); render(); },
-    newsClose: () => { S.news = 2; save(); render(); },
     openAdd: () => openAdd(),
     addTpl: el => {
       draft = newDraft(el.dataset.t, 'new');
@@ -2374,14 +2366,14 @@
         const data = JSON.parse(r.result);
         const v2 = data && Array.isArray(data.habits), v1 = data && Array.isArray(data.puffs);
         if (!v2 && !v1) throw new Error('bad');
-        const desc = v2 ? `It has ${plural(data.habits.length, 'habit')}${data.extras && data.extras.journal ? ' and your journal' : ''}.` : `It's a PuffDown backup with ${data.puffs.length.toLocaleString()} puffs logged.`;
+        const desc = v2 ? `It has ${plural(data.habits.length, 'habit')}${data.extras && data.extras.journal ? ' and your journal' : ''}.` : `It's a backup from the first version of the app, with ${data.puffs.length.toLocaleString()} puffs logged.`;
         confirmModal('Restore this backup?', `<p>${desc} This replaces everything currently on this phone.</p>`, 'Restore', () => {
           const extras = data.extras; delete data.extras;
           S = v2 ? normalize(data) : migrateV1(data); dirty(); _sc.clear(); save();
           if (extras) EXT.backups.forEach(b => { if (extras[b.key] !== undefined) { try { b.set(extras[b.key]); } catch (e) { /* ignore */ } } });
           view = 'today'; curH = null; toast('Backup restored'); render();
         });
-      } catch (err) { toast("That file isn't a Stepwise or PuffDown backup"); }
+      } catch (err) { toast("That file isn't a Stepwise backup"); }
     };
     r.readAsText(e.target.files[0]);
     e.target.value = '';

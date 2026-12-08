@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d1311">
+  <title>Stepwise has moved</title>
+  <style>
+    :root { --bg: #0d1311; --card: #151d1a; --line: #27342f; --text: #e9f2ee; --muted: #8ea39a; --accent: #34d399; --ink: #04261a; }
+    @media (prefers-color-scheme: light) { :root { --bg: #f3f6f4; --card: #fff; --line: #d9e3de; --text: #10201a; --muted: #5b6e66; --accent: #059669; --ink: #fff; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 460px; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top)) 20px calc(32px + env(safe-area-inset-bottom)); }
+    .hero { text-align: center; margin-bottom: 18px; }
+    .hero svg { width: 72px; height: 72px; }
+    h1 { font-size: 26px; margin: 10px 0 4px; }
+    .lead { color: var(--muted); margin: 0; }
+    .addr { display: inline-block; margin-top: 6px; font-weight: 800; color: var(--accent); word-break: break-all; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin-top: 12px; }
+    .step { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: start; }
+    .n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--line); font-weight: 800; font-size: 14px; }
+    .n.ok { background: var(--accent); color: var(--ink); }
+    .step p { margin: 3px 0 0; }
+    .small { font-size: 14px; color: var(--muted); }
+    button { font: inherit; font-weight: 750; border: 0; border-radius: 13px; padding: 12px 16px; margin-top: 10px; cursor: pointer; width: 100%; }
+    .primary { background: var(--accent); color: var(--ink); }
+    .ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+    button:disabled { opacity: .5; cursor: default; }
+    .note { text-align: center; margin-top: 18px; }
+    .note a { color: var(--accent); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <main id="page" hidden>
+    <div class="hero">
+      <svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#0d1311"/><path d="M104 380h88v-82h88v-82h88v-82M328 174l40-40 40 40" fill="none" stroke="#34d399" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <h1>Stepwise has moved</h1>
+      <p class="lead">Its new address is<br><span class="addr" id="addr"></span></p>
+    </div>
+    <div class="card">
+      <p style="margin-top:0">Your habits and journal are saved inside this app. Bring them with you in a few steps.</p>
+      <div class="step"><span class="n" id="n1">1</span><div><b>Save a backup</b><p class="small" id="s1">Save the file somewhere you can find it, like Files or Downloads.</p>
+        <button class="primary" id="backup">Save a backup</button></div></div>
+    </div>
+    <div class="card">
+      <div class="step"><span class="n">2</span><div><b>Add the new address to your Home Screen</b>
+        <p class="small">Open it in your browser. In Safari, tap Share, then Add to Home Screen.</p>
+        <button class="ghost" id="copy">Copy the new address</button></div></div>
+    </div>
+    <div class="card">
+      <div class="step"><span class="n">3</span><div><b>Restore your backup</b>
+        <p class="small">Open the new Stepwise. If it starts empty, tap "I have a backup. Restore it" and pick the file. Once everything is there, delete this old icon.</p></div></div>
+    </div>
+    <p class="note small">Already moved? <a href="#" id="go">Go to Stepwise</a></p>
+  </main>
+  <script>
+  (function () {
+    'use strict';
+    var NEW = '/stepwise/';
+    var target = location.origin + NEW + location.hash;
+    function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function go() { location.replace(target); }
+
+    // Retire the old app's service worker so it stops serving the old copy.
+    var stopOld = Promise.resolve();
+    if ('serviceWorker' in navigator) {
+      stopOld = navigator.serviceWorker.getRegistrations().then(function (rs) {
+        return Promise.all(rs.filter(function (r) { return /\/puffdown\/$/.test(r.scope); }).map(function (r) { return r.unregister(); }));
+      }).catch(function () {});
+    }
+
+    // Browsers share saved data between the old and new address, so most people just go straight there.
+    // An iPhone Home Screen app keeps its own storage, so it gets the backup steps instead.
+    var hasData = !!(get('stepwise:v2') || get('puffdown:v1'));
+    var iosApp = window.navigator.standalone === true;
+    var stay = /[?&]stay\b/.test(location.search);
+    if (!stay && !(hasData && iosApp)) {
+      var t = setTimeout(go, 1500);
+      stopOld.then(function () { clearTimeout(t); go(); });
+      return;
+    }
+
+    document.getElementById('page').hidden = false;
+    document.getElementById('addr').textContent = (location.host + NEW);
+    document.getElementById('go').addEventListener('click', function (e) { e.preventDefault(); go(); });
+
+    var btn = document.getElementById('backup');
+    if (!hasData) { btn.disabled = true; document.getElementById('s1').textContent = 'There is no Stepwise data in this app, so there is nothing to back up.'; }
+
+    function backupData() {
+      var raw = get('stepwise:v2');
+      if (!raw) return JSON.parse(get('puffdown:v1'));
+      var data = JSON.parse(raw), j = get('stepwise:journal');
+      if (j) { try { var jo = JSON.parse(j); if (jo && typeof jo === 'object') data.extras = { journal: jo }; } catch (e) { /* skip a damaged journal */ } }
+      return data;
+    }
+    function done() {
+      document.getElementById('n1').className = 'n ok';
+      document.getElementById('n1').textContent = '✓';
+      document.getElementById('s1').textContent = 'Backup saved. Keep it until your data shows up in the new app.';
+      btn.textContent = 'Save another copy';
+      btn.className = 'ghost';
+    }
+    btn.addEventListener('click', function () {
+      var d = new Date(), pad = function (n) { return (n < 10 ? '0' : '') + n; };
+      var name = 'stepwise-backup-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
+      var blob;
+      try { blob = new Blob([JSON.stringify(backupData())], { type: 'application/json' }); } catch (e) { alert('Could not read your data for the backup.'); return; }
+      try {
+        var file = new File([blob], name, { type: 'application/json' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: 'Stepwise backup' }).then(done, function () { /* closed without saving */ });
+          return;
+        }
+      } catch (e) { /* fall back to a download */ }
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+      done();
+    });
+
+    document.getElementById('copy').addEventListener('click', function () {
+      var b = this, url = location.origin + NEW;
+      var ok = function () { b.textContent = 'Copied ✓'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, function () { b.textContent = url; });
+      else b.textContent = url;
+    });
+  })();
+  </script>
+</body>
+</html>
