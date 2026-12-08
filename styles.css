@@ -984,3 +984,36 @@ html, body { overflow-x: clip; }
   .mring .prog, .hbar > i, .bar > i, .pbar > i, #toast, .primary, .ghost, .chip, .chk, .tbtn, .gear, .seg button, .lib button, .ci button, .swap, .sosbtn, .daypick button, .hrow, .jrow, .hc-main, .navlist .hrow, .plus { transition: none !important; }
   .primary:active, .ghost:active, .chip:active, .chk:active, .tbtn:active, .gear:active, .seg button:active, .lib button:active, .ci button:active, .swap:active, .sosbtn:active, .daypick button:active, .plus:active, .tap:active { transform: none; }
 }
+
+/* ---------- a day up close (the day sheets) ---------- */
+.wstrip button.wd { width: 100%; cursor: pointer; transition: opacity .12s ease; }
+.wstrip button.wd:active { opacity: .6; }
+.cal button.c { width: 100%; cursor: pointer; }
+.dayhd { display: flex; align-items: center; gap: 10px; margin: 4px 0 14px; }
+.dayhd .grow { flex: 1; min-width: 0; text-align: center; }
+.dayhd .eyebrow { margin: 0; }
+.dayhd h2 { margin: 2px 0 0; font-size: 22px; }
+.dnav { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--card2); color: var(--text); font-size: 26px; line-height: 1; display: grid; place-items: center; padding-bottom: 3px; }
+.dnav:disabled { opacity: .3; cursor: default; }
+.dsum { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin-bottom: 4px; border-radius: 16px; background: var(--card2); font-size: 15px; }
+.dsum .mring { width: 40px; height: 40px; flex: none; display: block; }
+.dsum .mring .track { stroke: var(--card); }
+.daysheet .gh { margin: 18px 2px 6px; }
+.dlist .hrow:last-child { border-bottom: 0; }
+.dlist .hrow .ict { width: 36px; height: 36px; border-radius: 11px; }
+.daysheet .ci-sum { padding: 2px 2px 0; }
+.dbig { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 2px 0 6px; }
+.dbig .dv { font-size: 34px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.dbig .dv small { font-size: 16px; font-weight: 650; color: var(--muted); letter-spacing: 0; }
+.dbig .tag { flex: none; font-size: 13px; font-weight: 750; padding: 4px 11px; border-radius: 999px; white-space: nowrap; }
+.dbig .tag:not(.good):not(.bad) { background: var(--card2); color: var(--muted); }
+.dtimes { display: flex; flex-wrap: wrap; gap: 6px; }
+.dtimes span { font-size: 13px; font-weight: 600; padding: 6px 10px; border-radius: 999px; background: var(--card2); font-variant-numeric: tabular-nums; }
+.dtimes i { font-style: normal; font-weight: 500; color: var(--muted); }
+.dclose { margin-top: 18px; }
+.daysheet .setup-nav { margin-top: 18px; }
+.daysheet .setup-nav > button { flex: 1; }
+.dbig .dv.txt { font-size: 26px; }
+.daysheet .ci-sum .cim { display: inline-flex; align-items: center; gap: 6px; }
+.daysheet .ci-sum .cim .em { font-size: 24px; line-height: 1; }
+.daysheet .ci-sum .cim .em .i { width: 24px; height: 24px; }

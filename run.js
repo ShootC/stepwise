@@ -369,6 +369,8 @@
   A.onBoot(() => { const c = cur(); if (c && !c.pausedAt && !where(c).end) { lastI = where(c).i; seen = Date.now(); } });
 
   /* ---------- Today ---------- */
+  // The day sheet: Walk to run sessions that day.
+  if (A.addDayInfo) A.addDayInfo(k => log(R()).filter(x => dayKey(x.t) === k).map(x => ({ icon: '🏃', t: `Walk to run · week ${x.w}`, s: `${plural(Math.max(1, Math.round(x.sec / 60)), 'minute')}${x.done ? '' : ', stopped early'}` })));
   A.addTodayCard(() => {
     const r = R();
     if (!r) return '';

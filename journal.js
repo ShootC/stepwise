@@ -291,6 +291,12 @@
   });
   A.onReset(forget);
 
+  // The day sheet: entries written that day. While the journal is locked, just say so.
+  if (A.addDayInfo) A.addDayInfo(k => {
+    if (isLocked()) return [{ icon: '🔒', t: 'Journal is locked', s: 'Unlock it in Journal to see entries from this day' }];
+    return (entries || []).filter(e => e && isFinite(e.t) && dayKey(e.t) === k).sort((a, b) => a.t - b.t)
+      .map(e => ({ icon: '📓', t: `${fmtTime(e.t)} · ${e.title || KIND[e.kind] || 'Entry'}`, s: String(e.text || (Array.isArray(e.answers) ? e.answers.map(a => a.a).join(' · ') : '')).replace(/s+/g, ' ').slice(0, 90), act: 'jOpen', data: { id: e.id } }));
+  });
   A.journal = { add: addEntry, write: editor, isLocked, hasPass, prompt: todaysPrompt, count: () => (entries ? entries.length : null),
     // When each entry was written (milestones in progress.js); null while the journal is locked.
     times: () => (entries ? entries.map(e => e.t).filter(t => isFinite(t)).sort((a, b) => a - b) : null) };

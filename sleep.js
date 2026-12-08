@@ -385,6 +385,17 @@
       return x.ok ? { ok: true, text: '✓' } : { ok: false, text: '✗' };
     },
     fix: editNight,
+    // For the day sheet: the night that starts on day k, like the list on the sleep page.
+    day(h, k) {
+      const x = night(h, k), t = today();
+      if (!x.plan) return null;
+      const times = `Night: ${x.bed != null ? fmtTime(x.bed) : '?'} – ${x.wake != null ? fmtTime(x.wake) : '?'}${x.tib != null ? ` · ${dur(x.tib)}` : ''}`;
+      if (x.ok) return { sub: times, tag: 'On schedule', cls: 'good' };
+      if (x.bed != null && x.wake != null) return { sub: times, tag: 'Off schedule', cls: 'bad' };
+      if (x.any) return { sub: times, tag: k >= t ? 'In bed' : 'Part', cls: '' };
+      const b = bedFor(h, k);
+      return { sub: k >= t ? (b != null ? `Bed by ${fmtMin(b)} tonight` : 'Tonight') : 'Night not logged', tag: '', cls: '' };
+    },
     week(h, ws) {
       const w = week(h, ws);
       if (!w.target || !w.past) return null;

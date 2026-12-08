@@ -278,6 +278,8 @@
   };
 
   /* Today, right under the check-in */
+  // The day sheet: small steps done that day.
+  if (A.addDayInfo) A.addDayInfo(k => LF().log.filter(e => e && e.day === k && e.done).map(e => ({ icon: '👣', t: e.text, s: e.before && e.after ? `Small step · mood ${e.before} → ${e.after}` : 'Small step' })));
   A.addCheckinExtra(k => {
     const l = LF(), ci = A.S.checkins[k] || {}, mine = l.log.filter(e => e && e.day === k);
     const open = mine.find(e => !e.done), done = mine.filter(e => e.done);

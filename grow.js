@@ -392,6 +392,21 @@
   });
 
   /* ---------- Today ---------- */
+  // The day sheet: lessons finished that day. Titles show once that path's lessons have loaded.
+  const dayTried = new Set(); // paths already asked to load, so a failed load is not retried in a loop
+  if (A.addDayInfo) A.addDayInfo(k => {
+    const done = (A.S.grow && A.S.grow.done) || {}, out = [];
+    Object.keys(done).filter(id => isFinite(done[id]) && dayKey(done[id]) === k).sort((a, b) => done[a] - done[b]).forEach(id => {
+      const a = AREAS.find(x => id.startsWith(x.id + '-')), c = a && A.content.get(a.id), l = c && (c.lessons || []).find(x => x.id === id);
+      if (a && !c && A.content.files[a.id] && !dayTried.has(a.id)) {
+        dayTried.add(a.id);
+        A.content.load(a.id).then(() => A.refreshDay && A.refreshDay()).catch(() => {});
+      }
+      out.push(l ? { icon: a.icon, t: l.title, s: `Lesson · ${a.title}`, act: 'growLesson', data: { area: a.id, lesson: id } }
+        : { icon: a ? a.icon : '🌱', t: 'Lesson done', s: a ? a.title : 'Grow' });
+    });
+    return out;
+  });
   A.addTodayCard(() => {
     const g = G();
     if (!g.seen && A.S.news < 2) return '';

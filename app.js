@@ -1422,7 +1422,8 @@
     const cells = WD.map((w, i) => {
       const d = addDays(ws, i), fut = d > k, du = fut ? [] : dueOn(builds, d), n = du.length, dn = du.filter(h => hitOn(h, d)).length;
       const say = `${fmtDay(d)}: ${fut ? 'still to come' : n ? `${dn} of ${n} done` : 'nothing due'}`;
-      return `<div class="wd${d === k ? ' today' : ''}${fut ? ' fut' : ''}${n && dn === n ? ' full' : ''}" role="img" aria-label="${esc(say)}"><span class="wl">${w[1]}</span><span class="wn">${Number(d.slice(8))}</span>${arcRing(n ? dn / n : 0, 24, 4, `wd:${d}`)}</div>`;
+      const tag = fut ? 'div' : 'button', how = fut ? `role="img" aria-label="${esc(say)}"` : `data-act="dayOpen" data-k="${d}" aria-label="${esc(say)}. Show this day"`;
+      return `<${tag} class="wd${d === k ? ' today' : ''}${fut ? ' fut' : ''}${n && dn === n ? ' full' : ''}" ${how}><span class="wl">${w[1]}</span><span class="wn">${Number(d.slice(8))}</span>${arcRing(n ? dn / n : 0, 24, 4, `wd:${d}`)}</${tag}>`;
     }).join('');
     const all = done === due.length;
     return `<div class="card sumcard" data-k="sum" data-done="${all ? 1 : 0}"><div class="sum-top"><div class="sum-ring">${arcRing(done / due.length, 64, 7, 'sumring')}<span class="sum-n">${all ? `<span class="sum-ok"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="All done"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>` : `<b>${done}</b>/${due.length}`}</span></div>
@@ -1596,7 +1597,7 @@
       }
       if (d === k) cls += ' today';
       const click = d <= k && d >= ts;
-      cells += `<${click ? 'button' : 'div'} class="c ${cls}" ${click ? `data-act="fixDay" data-h="${h.id}" data-k="${d}" aria-label="${esc(fmtDay(d))}: ${esc(label)}"` : ''}>${parseKey(d).getDate()}</${click ? 'button' : 'div'}>`;
+      cells += `<${click ? 'button' : 'div'} class="c ${cls}" ${click ? `data-act="habitDay" data-h="${h.id}" data-k="${d}" aria-label="${esc(fmtDay(d))}: ${esc(label)}"` : ''}>${parseKey(d).getDate()}</${click ? 'button' : 'div'}>`;
     }
     return `<div class="cal">${cells}</div>`;
   }
@@ -1727,7 +1728,7 @@
         <div class="card"><div class="lbl">Normal withdrawal</div><p class="small">Irritability, restlessness, trouble focusing, poor sleep and a bigger appetite are common in the first few weeks and fade with time.</p></div>` : ''}
       <div class="card"><div class="lbl">Last ${plural(days.length, 'day')}</div>${days.length ? barsSVG(days) : '<p class="muted">No data yet.</p>'}
         <div class="legend"><span><i style="background:var(--accent)"></i>Under</span><span><i style="background:var(--bad)"></i>Over</span><span><i style="background:var(--text);height:2px"></i>Limit</span></div></div>
-      <div class="card"><div class="lbl">Calendar · tap a day to fix its count</div>${calendarHTML(h)}</div>
+      <div class="card"><div class="lbl">Calendar · tap a day to see it</div>${calendarHTML(h)}</div>
       <div class="card"><div class="lbl">Top triggers · last 14 days</div>
         ${tr.list.length ? tr.list.slice(0, 6).map(([t, n]) => `<div class="hb"><span>${esc(t)}</span><span class="trk"><i style="width:${((n / trMax) * 100).toFixed(0)}%"></i></span><span class="n">${n}</span></div>`).join('') + `<p class="muted small">${tr.tagged} of ${tr.total} tagged.</p>`
           : '<p class="muted small">After you log one, tap what triggered it. Patterns show up here.</p>'}</div>
@@ -1778,7 +1779,7 @@
       <div class="card"><div class="lbl">Your goal</div><p><b>${esc(check ? word(g.perWeek) : word(g.goal))}</b>${!check && g.perWeek < 7 ? `, ${plural(g.perWeek, 'day')} a week` : ''}${growing ? `, growing to ${esc(sWord(p.to))}` : ''}.</p>${steps}
         <button class="ghost block" data-act="editPlan" data-h="${h.id}">✎ Change goal</button></div>
       ${days.length ? `<div class="card"><div class="lbl">Last ${plural(days.length, 'day')}</div>${barsSVG(days, true)}<div class="legend"><span><i style="background:var(--accent)"></i>Goal hit</span><span><i style="background:var(--muted)"></i>Under goal</span><span><i style="background:var(--text);height:2px"></i>Goal</span></div></div>` : ''}
-      <div class="card"><div class="lbl">Calendar · tap a day to fix it</div>${calendarHTML(h)}</div>
+      <div class="card"><div class="lbl">Calendar · tap a day to see it</div>${calendarHTML(h)}</div>
       ${ifThenCard(h)}
       ${settingsCard(h)}`;
   }
@@ -1803,7 +1804,7 @@
       <div class="card"><div class="lbl">Your stop time</div><p>Clock out by <b>${fmtMin(cut)}</b> on ${h.workdays.length === 5 && !h.workdays.includes(0) && !h.workdays.includes(6) ? 'weekdays' : 'work days'}.</p>${steps}
         <p class="small muted">Days off count as wins when you don't work. Working on a day off counts against you.</p>
         <button class="ghost block" data-act="editPlan" data-h="${h.id}">✎ Change stop time</button></div>
-      <div class="card"><div class="lbl">Calendar · tap a day to fix it</div>${calendarHTML(h)}</div>
+      <div class="card"><div class="lbl">Calendar · tap a day to see it</div>${calendarHTML(h)}</div>
       ${ifThenCard(h)}
       ${settingsCard(h)}`;
   }
@@ -2113,7 +2114,7 @@
   }
 
   /* ---------- render ---------- */
-  const EXT = { views: {}, tabs: {}, acts: {}, ticks: [], sos: [], backups: [], resets: [], today: [], after: [], habit: [], habitsTop: [], boot: [], store: [], more: [], saved: [], dos: [], welcome: [], ci: [], sosCards: [], why: [], tiles: [], slip: null, kinds: {} };
+  const EXT = { views: {}, tabs: {}, acts: {}, ticks: [], sos: [], backups: [], resets: [], today: [], dayInfo: [], after: [], habit: [], habitsTop: [], boot: [], store: [], more: [], saved: [], dos: [], welcome: [], ci: [], sosCards: [], why: [], tiles: [], slip: null, kinds: {} };
   /* ---------- appearance ---------- */
   // Light, Dark, or Match phone (no saved value). Mirrored to localStorage so index.html can apply it before the first paint.
   const THEME_KEY = 'stepwise:theme', BAR = { dark: '#0b0f0d', light: '#f3f5f4' };
@@ -2244,6 +2245,129 @@
   // A reload keeps the extra entry. Start clean.
   if (inTrap()) { try { history.replaceState(null, ''); } catch (e) { /* ignore */ } }
 
+  /* ---------- a day up close ---------- */
+  // Tap a day on Today's week strip, or on a habit's calendar, to see that day in a sheet. It only shows what
+  // happened; on a habit's day, Fix opens the same editors as before. ‹ › step a day at a time.
+  // One habit on day k, for a row: { sub, tag, cls }, where cls is 'good', 'bad' or '' (nothing to judge).
+  function dayOf(h, k) {
+    if (k < h.created) return null;
+    if (!BASE[h.kind]) return kcall(h, 'day', k) || null;
+    const now = k === today();
+    if (h.kind === 'cut') {
+      const c = countOn(h, k), L = limitFor(h, k), sf = now ? ' so far' : '';
+      if (L == null) return { sub: `${c} ${uWord(h, c)}${sf}`, tag: 'Measuring', cls: '' };
+      if (L === 0) return { sub: c ? `${c} ${uWord(h, c)}${sf}` : `No ${h.units}${sf}`, tag: c ? 'Slipped' : 'Free', cls: c ? 'bad' : 'good' };
+      return { sub: `${c} of ${L} ${uWord(h, L)}${sf}`, tag: c <= L ? 'Under limit' : 'Over limit', cls: c <= L ? 'good' : 'bad' };
+    }
+    if (h.kind === 'clock') {
+      const st = clockStatus(h, k), m = outMin(h, k), cut = cutoffFor(h, k), at = m != null ? `Stopped at ${fmtMin(m)}` : '';
+      return ({
+        ok: { sub: at, tag: 'On time', cls: 'good' },
+        late: { sub: `${at}, ${durTxt(Math.round(m - cut))} late`, tag: 'Late', cls: 'bad' },
+        off: { sub: 'Day off', tag: '', cls: '' },
+        worked: { sub: `${at} on a day off`, tag: 'Worked', cls: 'bad' },
+        none: { sub: 'Not logged', tag: '', cls: '' },
+        open: { sub: `Stop by ${fmtMin(cut)}`, tag: '', cls: '' }
+      })[st] || null;
+    }
+    if (h.kind === 'spend') {
+      const es = h.ents.filter(e => dayKey(e.t) === k), sum = es.reduce((n, e) => n + e.amt, 0), cats = [...new Set(es.map(e => e.cat).filter(Boolean))];
+      return { sub: es.length ? `${money(sum)}${cats.length ? ` · ${cats.join(', ')}` : ''}` : 'Nothing spent', tag: '', cls: '' };
+    }
+    const g = goalFor(h, k), v = valOn(h, k);
+    if (h.type === 'check') return { sub: '', tag: v >= 1 ? 'Done' : now ? 'Not yet' : 'Not done', cls: v >= 1 ? 'good' : '' };
+    if (!g) return { sub: amtText(h, v), tag: '', cls: '' };
+    return { sub: `${v} of ${g.goal} ${bUnit(h, g.goal)}${now && v < g.goal ? ' so far' : ''}`, tag: v >= g.goal ? 'Goal met' : '', cls: v >= g.goal ? 'good' : '' };
+  }
+  function dayHead(k, first, h) {
+    const t = today(), prev = addDays(k, -1), next = addDays(k, 1), hd = h ? ` data-h="${h.id}"` : '';
+    const nav = (to, ok, label, ch) => `<button class="dnav" data-act="dayGo" data-k="${to}"${hd} aria-label="${label}"${ok ? '' : ' disabled'}>${ch}</button>`;
+    const name = k === t ? 'Today' : k === addDays(t, -1) ? 'Yesterday' : fmtDate(k, { weekday: 'long' });
+    const date = fmtDate(k, k.slice(0, 4) === t.slice(0, 4) ? { month: 'long', day: 'numeric' } : { month: 'long', day: 'numeric', year: 'numeric' });
+    return `<div class="dayhd">${nav(prev, prev >= first, 'Day before', '‹')}<div class="grow"><div class="eyebrow">${h ? `${esc(h.name)} · ` : ''}${esc(name)}</div><h2>${esc(date)}</h2></div>${nav(next, next <= t, 'Day after', '›')}</div>`;
+  }
+  const dayTag = x => (x && x.tag ? `<span class="tag ${x.cls}">${esc(x.tag)}</span>` : '');
+  function infoRow(x) {
+    const el = x.act ? 'button' : 'div', data = x.act ? ` data-act="dayLink" data-go="${esc(x.act)}"${Object.entries(x.data || {}).map(([a, b]) => ` data-${a}="${esc(b)}"`).join('')}` : '';
+    return `<${el} class="hrow${x.act ? ' go' : ''}"${data}>${ico(x.icon)}<span class="grow"><b>${esc(x.t)}</b>${x.s ? `<small>${esc(x.s)}</small>` : ''}</span></${el}>`;
+  }
+  // The whole day: every habit, the check-in, then what the other screens add (urges beaten, lessons, journal...).
+  function dayHTML(k) {
+    const t = today(), hs = active().filter(h => h.created <= k), first = active().reduce((m, h) => (h.created < m ? h.created : m), t);
+    const due = dueOn(hs.filter(h => h.kind === 'build'), k), dn = due.filter(h => hitOn(h, k)).length;
+    const rows = hs.map(h => { const x = dayOf(h, k); return x ? `<button class="hrow" data-act="dayHabit" data-h="${h.id}">${ico(h.icon)}<span class="grow"><b>${esc(h.name)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${dayTag(x)}</button>` : ''; }).join('');
+    const ci = S.checkins[k] || {}, cis = CI_ROWS.filter(r => ci[r.f] >= 1 && ci[r.f] <= 5);
+    const ciHTML = cis.length
+      ? `<div class="ci-sum">${cis.map(r => (r.emoji ? `<span class="cim">${esc(r.name)} <span class="em" role="img" aria-label="${ci[r.f]} of 5">${glyph(r.opts[ci[r.f] - 1])}</span></span>` : `<span>${esc(r.short || r.name)} <b>${esc(r.opts[ci[r.f] - 1].toLowerCase())}</b></span>`)).join('')}</div>`
+      : `<p class="muted small" style="margin:0">${k === t ? 'No check-in yet today.' : 'No check-in that day.'}</p>`;
+    const more = [];
+    EXT.dayInfo.forEach(f => { try { more.push(...(f(k) || [])); } catch (e) { console.error(e); } });
+    return `${dayHead(k, first)}
+      ${due.length ? `<div class="dsum">${arcRing(dn / due.length, 44, 6)}<div><b>${dn} of ${due.length}</b> good habits done${k === t && dn < due.length ? ' so far' : ''}</div></div>` : ''}
+      ${rows ? `<div class="dlist">${rows}</div>` : '<p class="muted">No habits yet on this day.</p>'}
+      <h3 class="gh">Check-in</h3>${ciHTML}
+      ${more.length ? `<h3 class="gh">Also that day</h3><div class="dlist">${more.map(infoRow).join('')}</div>` : ''}
+      <button class="ghost block dclose" data-act="closeModal">Close</button>`;
+  }
+  // One habit's day: the amount or time, how it compares with that day's goal or limit, the details, and Fix.
+  function habitDayHTML(h, k) {
+    const x = dayOf(h, k), t = today();
+    let big = '', line = '', body = '', fix = 'Fix this day';
+    if (h.kind === 'cut') {
+      const c = countOn(h, k), L = limitFor(h, k), ts = h.ts.filter(v => dayKey(v) === k), tg = {};
+      big = `${c}<small> ${esc(uWord(h, c))}</small>`;
+      line = L == null ? 'No limit yet: you were measuring your usual amount.' : L === 0 ? 'Your quit day had passed, so the goal was none.' : `The limit that day was ${L} ${esc(uWord(h, L))}.`;
+      ts.forEach(v => { const g = h.tags[v]; if (g) tg[g] = (tg[g] || 0) + 1; });
+      const tgs = Object.entries(tg).sort((p, q) => q[1] - p[1]);
+      if (ts.length) {
+        body = `<h3 class="gh">${ts.length <= 24 ? 'Logged at' : 'Through the day'}</h3>${ts.length <= 24
+          ? `<div class="dtimes">${ts.map(v => `<span>${esc(fmtTime(v))}${h.tags[v] ? ` <i>${esc(h.tags[v])}</i>` : ''}</span>`).join('')}</div>`
+          : `<p class="small" style="margin:0">First at <b>${esc(fmtTime(ts[0]))}</b>, last at <b>${esc(fmtTime(ts[ts.length - 1]))}</b>.</p>`}
+          ${tgs.length ? `<h3 class="gh">Triggers</h3><p class="small" style="margin:0">${tgs.map(([g, n]) => `${esc(g)} <b>×${n}</b>`).join(' · ')}</p>` : ''}`;
+      }
+      fix = 'Fix the count';
+    } else if (h.kind === 'clock') {
+      const m = outMin(h, k), wd = isWorkday(h, k);
+      big = m != null ? esc(fmtMin(m)) : wd ? (k === t ? 'Not yet' : 'Not logged') : 'Day off';
+      line = wd ? `${m != null ? 'When you stopped work. ' : ''}Your stop time was ${esc(fmtMin(cutoffFor(h, k)))}.` : m != null ? 'You worked on a day off.' : 'A day off.';
+    } else if (h.kind === 'spend') {
+      const es = h.ents.filter(e => dayKey(e.t) === k);
+      big = esc(money(es.reduce((n, e) => n + e.amt, 0)));
+      body = es.length ? `<div class="dlist">${es.map(e => `<div class="hrow"><span class="grow"><b>${esc(money(e.amt))}</b>${e.cat ? ` · ${esc(e.cat)}` : ''}<small>${esc(fmtTime(e.t))}${e.note ? ` · ${esc(e.note)}` : ''}</small></span></div>`).join('')}</div>` : '';
+      fix = '';
+    } else {
+      const v = valOn(h, k), g = goalFor(h, k);
+      big = h.type === 'check' ? (v >= 1 ? 'Done' : k === t ? 'Not yet' : 'Not done') : `${v}<small> ${esc(bUnit(h, v))}</small>`;
+      if (g) line = h.type === 'check' ? (g.perWeek >= 7 ? 'The goal is every day.' : `The goal is ${g.perWeek} days a week.`) : `The goal that day was ${g.goal} ${esc(bUnit(h, g.goal))}.`;
+      if (g && g.perWeek < 7) { const w = weekInfo(h, k); line += ` That week: ${w.hits} of ${w.perWeek} days.`; }
+    }
+    const done = h.type === 'check' && valOn(h, k) >= 1, act = `data-act="fixDay" data-from="day" data-h="${h.id}" data-k="${k}"`;
+    const btn = h.kind === 'build' && h.type === 'check' ? `<button class="${done ? 'ghost' : 'primary'}" ${act}>${done ? 'Mark as not done' : 'Mark as done'}</button>`
+      : fix ? `<button class="ghost" ${act}>${fix}</button>` : '';
+    return `${dayHead(k, h.created, h)}
+      <div class="dbig"><div class="dv${/^[A-Z]/.test(big) ? ' txt' : ''}">${big}</div>${x && x.tag && !(h.type === 'check' && h.kind === 'build') ? dayTag(x) : ''}</div>
+      ${line ? `<p class="muted small" style="margin-top:0">${line}</p>` : ''}${body}
+      <div class="setup-nav"><button class="ghost" data-act="closeModal">Close</button>${btn}</div>`;
+  }
+  // Opens the day (or one habit's day). If a day sheet is already open, swap its contents so it doesn't slide again.
+  let dayAt = null; // the day on screen: { k, hid }
+  function openDay(k, hid) {
+    const h = hid ? H(hid) : null, t = today();
+    if (hid && !h) return;
+    if (!k || k > t) k = t;
+    if (h && k < h.created) k = h.created;
+    dayAt = { k, hid: h ? h.id : null };
+    const html = h ? habitDayHTML(h, k) : dayHTML(k), sh = modalOpen() && $('#modal-root .sheet.daysheet');
+    if (sh) { sh.innerHTML = html; sh.scrollTop = 0; } else modal(html).querySelector('.sheet').classList.add('daysheet');
+  }
+  // Urges beaten on SOS that day.
+  EXT.dayInfo.push(k => {
+    const ws = (S.wins || []).filter(w => w && dayKey(w.t) === k);
+    if (!ws.length) return null;
+    const names = [...new Set(ws.map(w => (H(w.h) || {}).name).filter(Boolean))];
+    return [{ icon: '💪', t: `${plural(ws.length, 'urge')} beaten`, s: names.join(', ') }];
+  });
+
   /* ---------- actions ---------- */
   function addUnitsOn(h, k, n) {
     if (k === today()) { const now = Date.now(); for (let i = 0; i < n; i++) h.ts.push(now - i * 1000); }
@@ -2310,6 +2434,11 @@
       toast(`Deleted ${money(e.amt)}`, 'Undo', () => { h.ents.push(e); h.ents.sort((a, b) => a.t - b.t); save(); render(); });
     },
     openHabit: el => { curH = el.dataset.h; go('habit'); },
+    dayOpen: el => openDay(el.dataset.k),
+    habitDay: el => openDay(el.dataset.k, el.dataset.h),
+    dayGo: el => openDay(el.dataset.k, el.dataset.h),
+    dayLink: el => { const f = ACT[el.dataset.go] || EXT.acts[el.dataset.go]; if (!f) return; closeModal(); f(el); },
+    dayHabit: el => { if (!H(el.dataset.h)) return; closeModal(); curH = el.dataset.h; go('habit'); },
     goSOS: () => go('sos'),
     closeModal: () => closeModal(),
     toastAct: () => { const f = toastFn; toastFn = null; $('#toast').classList.remove('show', 'act'); if (f) f(); },
@@ -2533,28 +2662,29 @@
     fixDay: el => {
       const h = hOf(el), k = el.dataset.k;
       if (!h) return;
+      const back = () => { if (el.dataset.from === 'day') openDay(k, h.id); };
       if (!BASE[h.kind]) { kcall(h, 'fix', k); return; }
       if (h.kind === 'cut') {
         const c = countOn(h, k), L = limitFor(h, k);
         numberModal(`Fix ${fmtDay(k)}`, `Logged: <b>${c}</b> ${esc(uWord(h, c))}${L != null ? ` · limit was ${L}` : ''}. Enter the correct total.`, c, v => {
           if (v > c) addUnitsOn(h, k, v - c); else if (v < c) removeUnitsOn(h, k, c - v);
-          toast('Day updated'); render();
+          toast('Day updated'); render(); back();
         });
       } else if (h.kind === 'clock') {
         const m = outMin(h, k);
         timeModal(`Fix ${fmtDay(k)}`, `When did you stop working? ${isWorkday(h, k) ? `Stop time was ${fmtMin(cutoffFor(h, k))}.` : 'This was a day off.'}`, m != null ? toHHMM(m) : toHHMM(cutoffFor(h, k)), mins => {
           let rel = mins - RH() * 60;
           if (rel < 0) rel += 1440;
-          h.days[k] = { out: dayStartTs(k) + rel * 6e4 }; save(); toast('Day updated'); render();
-        }, "Didn't work", () => { delete h.days[k]; save(); toast('Day updated'); render(); });
+          h.days[k] = { out: dayStartTs(k) + rel * 6e4 }; save(); toast('Day updated'); render(); back();
+        }, "Didn't work", () => { delete h.days[k]; save(); toast('Day updated'); render(); back(); });
       } else if (h.type === 'check') {
         if (valOn(h, k) >= 1) delete h.days[k]; else h.days[k] = 1;
-        save(); toast(`${fmtDay(k)}: ${valOn(h, k) ? 'done' : 'not done'}`); render();
+        save(); toast(`${fmtDay(k)}: ${valOn(h, k) ? 'done' : 'not done'}`); render(); back();
       } else {
         const v = valOn(h, k), g = goalFor(h, k);
         numberModal(`Fix ${fmtDay(k)}`, `Logged: <b>${esc(amtText(h, v))}</b>${g ? ` · goal was ${g.goal}` : ''}. Enter the correct total.`, v, nv => {
           if (nv > 0) h.days[k] = nv; else delete h.days[k];
-          save(); toast('Day updated'); render();
+          save(); toast('Day updated'); render(); back();
         });
       }
     },
@@ -2725,7 +2855,7 @@
   }
   // The first time a new version opens, save a copy of the data exactly as the last version left it, before
   // anything new runs. Bump VERSION with CACHE in sw.js on every release.
-  const VERSION = 18, VER_KEY = 'stepwise:version';
+  const VERSION = 19, VER_KEY = 'stepwise:version';
   function updateSnap() {
     let seen = 0;
     try { seen = num(localStorage.getItem(VER_KEY), 0); } catch (e) { /* ignore */ }
@@ -2898,6 +3028,10 @@
     addBackup(o) { EXT.backups.push(o); },
     onReset(f) { EXT.resets.push(f); },
     addTodayCard(f) { EXT.today.push(f); },
+    // More lines for the day sheet: f(day) returns a list of { icon, t, s, act, data } or nothing.
+    addDayInfo(f) { EXT.dayInfo.push(f); },
+    // Redraws the day sheet if it is open (when something it shows has just loaded).
+    refreshDay() { if (dayAt && modalOpen() && $('#modal-root .sheet.daysheet')) openDay(dayAt.k, dayAt.hid); },
     onRender(f) { EXT.after.push(f); },
     addHabitCard(f) { EXT.habit.push(f); },
     addHabitsTop(f) { EXT.habitsTop.push(f); },
