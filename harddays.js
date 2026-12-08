@@ -49,7 +49,7 @@
 
   function slipHTML() {
     const h = sl && A.H(sl.h);
-    if (!h) return '<div class="empty"><button class="primary" data-act="tab" data-tab="today">Back to Today</button></div>';
+    if (!h) return A.emptyHTML('🌱', 'Nothing open here', 'This page closed. Your habits are on the Today screen.', '<button class="primary" data-act="tab" data-tab="today">Back to Today</button>');
     const f = A.slipFacts(h), n = sl.step;
     const head = `<button class="back" data-act="slipBack">‹ ${n ? 'Back' : 'Close'}</button><div class="eyebrow" style="margin-top:10px">${A.glyph(h.icon)} ${esc(h.name)} · step ${n + 1} of ${STEPS}</div><div class="tprog"><i style="width:${((n + 1) / STEPS * 100).toFixed(1)}%"></i></div>`;
     return head + [perspective, trigger, nextTime, backOnTrack][n](h, f);

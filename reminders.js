@@ -269,7 +269,7 @@
     }
     const r0 = rec(), on = !!r0, err = on ? errText(r0.err) : '';
     return `<div class="card" id="remcard"><h2>Reminders</h2>
-      <div class="kvrow solo"><span><b>Reminders on this phone</b><small>Nudges for your habits, even when Stepwise is closed.</small></span><button class="ghost sm" data-act="remToggle" aria-pressed="${on}"${busy ? ' disabled' : ''}>${busy ? '…' : on ? 'On' : 'Off'}</button></div>
+      <div class="kvrow solo"><span><b>Reminders on this phone</b><small>Nudges for your habits, even when Stepwise is closed.</small></span><button class="ghost sm" data-act="remToggle" aria-label="Reminders on this phone" aria-pressed="${on}"${busy ? ' disabled' : ''}>${busy ? '…' : on ? 'On' : 'Off'}</button></div>
       ${on ? `<div class="remlist">${rows()}</div>${err ? `<p class="small warnc">${esc(err)}</p>` : ''}
         <div class="row-btns" style="justify-content:flex-start"><button class="ghost sm" data-act="remTest">Send a test</button></div>`
         : blocked() ? '<p class="small warnc">Notifications are blocked for Stepwise. Allow them in your phone or browser settings, then turn reminders on.</p>' : ''}

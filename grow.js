@@ -109,7 +109,7 @@
   const pathCards = [];
   function pathHTML() {
     const back = '<button class="back" data-act="tab" data-tab="grow">‹ Grow</button>';
-    if (!A.content.get(cur.area) && A.content.failed(cur.area)) return `${back}<div class="empty"><h2>Couldn't load this path</h2><p class="muted">Check your connection and try again.</p></div>`;
+    if (!A.content.get(cur.area) && A.content.failed(cur.area)) return `${back}${A.emptyHTML('🌐', "Couldn't load this path", 'Its lessons show up here once they load. Check your connection and try again.', '<button class="primary" data-act="growRetry">Try again</button>')}`;
     const c = need(cur.area);
     if (!c) return back + loading;
     const g = G(), n = c.lessons.length, d = doneCount(c);
@@ -293,6 +293,7 @@
   A.addView('tool', toolHTML, 'grow');
   A.addTick(toolTick);
   A.addActs({
+    growRetry: () => A.content.load(cur.area).then(() => A.render(), () => A.toast("Still can't load it. Check your connection.")),
     growPath: el => { cur.area = el.dataset.area; A.go('path'); },
     growLesson: el => { cur.area = el.dataset.area; cur.lesson = el.dataset.lesson; A.go('lesson'); },
     growActive: el => { G().active = el.dataset.area; A.save(); toast('Path set. Your next lesson shows on Today.'); A.render(); },

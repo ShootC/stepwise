@@ -29,7 +29,9 @@
   const one = n => (Math.round(n * 10) / 10).toFixed(1);
   const isDay = k => /^\d{4}-\d{2}-\d{2}$/.test(k);
   const ciDays = () => Object.keys(CI()).filter(k => isDay(k) && MET.some(m => val(k, m.f) != null)).sort();
-  const word = (m, v) => (m.emoji ? m.words[v - 1] : String(m.words[v - 1]).toLowerCase());
+  // The mood faces, in words, for text and screen readers (the faces themselves are drawn).
+  const FACE = ['very low', 'low', 'okay', 'good', 'great'];
+  const word = (m, v) => (m.emoji ? FACE[v - 1] : String(m.words[v - 1]).toLowerCase());
 
   /* ---------- what goes with better days ---------- */
   // A difference shows once each side has at least MIN_N days and the averages differ by MIN_DIFF on the 1 to 5 scale.
@@ -126,7 +128,7 @@
     const X = i => L + (n === 1 ? pw / 2 : (i * pw) / (n - 1)), Y = v => T + ((o.max - v) / (o.max - o.min)) * ph;
     const id = 'lc' + ++chartN;
     charts[id] = { xs: pts.map((p, i) => X(i)), tips: pts.map(p => p.tip), W, def: o.def || '' };
-    const grid = o.ticks.map(t => `<line class="lc-grid" x1="${L}" x2="${W - R}" y1="${Y(t.v)}" y2="${Y(t.v)}"/><text class="lc-y" x="${L - 6}" y="${Y(t.v) + 4}">${esc(t.label)}</text>`).join('');
+    const grid = o.ticks.map(t => `<line class="lc-grid" x1="${L}" x2="${W - R}" y1="${Y(t.v)}" y2="${Y(t.v)}"/>${t.icon ? A.glyphAt(t.icon, L - 24, Y(t.v) - 9, 18, 'lc-face') : `<text class="lc-y" x="${L - 6}" y="${Y(t.v) + 4}">${esc(t.label)}</text>`}`).join('');
     // A reference line (a baseline or a goal): o.ref = { v, label }. The label goes in a key under the chart.
     const ref = o.ref ? `<line class="lc-ref${o.ref.label ? ' dash' : ''}" x1="${L}" x2="${W - R}" y1="${Y(o.ref.v)}" y2="${Y(o.ref.v)}"/>` : '';
     let d = '', pen = false, last = -1;
@@ -138,7 +140,11 @@
     const dots = pts.map((p, i) => (p.v == null ? '' : `<circle class="lc-dot" cx="${X(i).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="4"/>`)).join('');
     const xl = (o.xLabels || [0, n - 1]).filter((i, j, a) => i >= 0 && i < n && a.indexOf(i) === j)
       .map(i => `<text class="lc-x" x="${X(i)}" y="${H - 6}" text-anchor="${n > 1 && i === 0 ? 'start' : n > 1 && i === n - 1 ? 'end' : 'middle'}">${esc(pts[i].x)}</text>`).join('');
-    const end = last >= 0 ? `<text class="lc-end" x="${X(last)}" y="${Y(pts[last].v) - 9}" text-anchor="${n > 1 && last === n - 1 ? 'end' : 'middle'}">${esc(o.fmt(pts[last].v))}</text>` : '';
+    // The last value, above its dot, or below it when the line comes down into it (or there's no room above).
+    let prev = last - 1;
+    while (prev >= 0 && pts[prev].v == null) prev--;
+    const ly = last >= 0 ? Y(pts[last].v) : 0, under = last >= 0 && ((prev >= 0 && Y(pts[prev].v) < ly - 2) || ly - 9 < T) && ly + 18 <= T + ph + 4;
+    const end = last >= 0 ? `<text class="lc-end" x="${X(last)}" y="${under ? ly + 18 : ly - 9}" text-anchor="${n > 1 && last === n - 1 ? 'end' : 'middle'}">${esc(o.fmt(pts[last].v))}</text>` : '';
     return `<div class="lc" data-id="${id}"><div class="lc-read" aria-live="polite">${esc(o.def || '')}</div>
       <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria)}" tabindex="0">${grid}${ref}<path class="lc-line" d="${d}"/>${dots}${xl}${end}
       <line class="lc-xh" x1="0" x2="0" y1="${T - 6}" y2="${T + ph}" visibility="hidden"/></svg>${o.ref && o.ref.label ? `<div class="lc-key"><i aria-hidden="true"></i>${esc(o.ref.label)}</div>` : ''}</div>`;
@@ -199,12 +205,12 @@
       x: i === wk.length - 1 ? 'This week' : fmtDate(w.ws),
       v: w.v,
       tip: {
-        v: w.v == null ? 'No check-ins' : m.emoji ? `${one(w.v)} ${m.words[Math.round(w.v) - 1]}` : `${one(w.v)} (${word(m, Math.round(w.v))})`,
+        v: w.v == null ? 'No check-ins' : `${one(w.v)} (${word(m, Math.round(w.v))})`,
         t: `${i === wk.length - 1 ? 'This week' : `Week of ${fmtDate(w.ws)}`} · ${plural(w.n, 'check-in')}`
       }
     }));
     const chart = lineChart(pts, {
-      min: 1, max: 5, padL: m.emoji ? 30 : 58, ticks: [1, 3, 5].map(v => ({ v, label: m.words[v - 1] })), xLabels: [0, 5, 11],
+      min: 1, max: 5, padL: m.emoji ? 30 : 58, ticks: [1, 3, 5].map(v => (m.emoji ? { v, icon: m.words[v - 1], label: word(m, v) } : { v, label: m.words[v - 1] })), xLabels: [0, 5, 11],
       fmt: v => one(v), def: 'Tap the chart to see a week', aria: `${m.name}, weekly average over the last 12 weeks, on a 1 to 5 scale`
     });
     return `<div class="card"><div class="lbl">Week by week</div>
@@ -239,7 +245,7 @@
     const dayCol = `<div class="pxdays" aria-hidden="true"><span class="pxm"></span>${Array.from({ length: 31 }, (_, i) => `<i>${[1, 10, 20, 31].includes(i + 1) ? i + 1 : ''}</i>`).join('')}</div>`;
     const yi = years.indexOf(y);
     const nav = years.length > 1 ? `<div class="pxnav"><button class="ghost sm" data-act="pxYear" data-y="${years[yi - 1]}"${yi > 0 ? '' : ' disabled'} aria-label="Previous year">‹</button><b>${y}</b><button class="ghost sm" data-act="pxYear" data-y="${years[yi + 1]}"${yi < years.length - 1 ? '' : ' disabled'} aria-label="Next year">›</button></div>` : '';
-    const legend = `<div class="pxleg">${MET_BY.mood.words.map((e, i) => `<span><i class="px m${i + 1}"></i>${e}</span>`).join('')}<span><i class="px e"></i>None</span></div>`;
+    const legend = `<div class="pxleg">${MET_BY.mood.words.map((e, i) => `<span><i class="px m${i + 1}"></i>${A.glyph(e)}<span class="vh">${FACE[i]}</span></span>`).join('')}<span><i class="px e"></i>None</span></div>`;
     return `<div class="card"><div class="steprow" style="align-items:center"><div class="lbl" style="margin:0">Mood calendar${years.length > 1 ? '' : ` · ${y}`}</div>${nav}</div>
       <p class="muted small" style="margin:6px 0 12px">One square per day. Tap a month to see its days.</p>
       <div class="pxgrid">${dayCol}${cols}</div>${legend}</div>`;
@@ -358,8 +364,7 @@
     const n = ciDays().length;
     const back = `<button class="back" data-act="tab" data-tab="${from}">‹ ${from === 'today' ? 'Today' : 'Habits'}</button>`;
     return `${back}<div class="hdr"><div><div class="eyebrow">${n ? `From ${plural(n, 'check-in')}` : 'From your daily check-in'}</div><h1>Your patterns</h1></div></div>
-      ${n ? '' : '<div class="card"><p class="small">Check in on the Today screen each day: mood, energy, stress, sleep and urges, about 15 seconds. Your patterns build up here.</p></div>'}
-      ${findingsCard()}${extraCards()}${weeklyCard()}${calendarCard()}${wbCard()}`;
+      ${n ? `${findingsCard()}${extraCards()}${weeklyCard()}${calendarCard()}` : A.emptyHTML('📈', 'Your patterns build up here', 'Check in on the Today screen each day: mood, energy, stress, sleep and urges, about 15 seconds. After two weeks, what goes with your better days shows up here.', `<button class="primary" data-act="tab" data-tab="today">Check in on Today</button>`)}${wbCard()}`;
   }
 
   A.addView('patterns', patternsHTML, 'habits');

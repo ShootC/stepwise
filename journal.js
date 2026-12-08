@@ -240,7 +240,7 @@
       <h2 class="gh">Guided</h2>
       <div class="chips">${tools.map(([id, l]) => `<button class="chip" data-act="growTool" data-tool="${id}" data-from="journal">${A.lab(l)}</button>`).join('')}</div>
       ${entries.length ? `<input class="jsearch" id="j-search" type="search" placeholder="Search your entries" value="${esc(query)}">` : ''}
-      ${list.length ? groups : entries.length ? '<p class="muted center">Nothing matches that search.</p>' : `<div class="empty" style="padding:24px 10px"><h2>Your first entry</h2><p class="muted">Pick the prompt above or just write. A few lines is plenty.</p></div>`}
+      ${list.length ? groups : entries.length ? '<p class="muted center">Nothing matches that search.</p>' : A.emptyHTML('📓', 'Your first entry', 'Your entries show up here, newest first. A few lines is plenty.', '<button class="primary" data-act="jFree">Start writing</button>')}
       ${list.length > 60 ? `<p class="muted small center">Showing the latest 60. Search to find older entries.</p>` : ''}
       <h2 class="gh">Privacy</h2><div class="card">
         <p class="small">Entries stay on this phone and are never uploaded. ${hasPass() ? 'They are encrypted with your passcode.' : 'Add a passcode to encrypt them.'}</p>

@@ -246,7 +246,7 @@
       <p class="muted small center" style="margin:6px 0 0">${esc(next)}</p>
       <div class="row-btns"><button class="ghost" data-act="runStop">Stop</button><button class="primary run-pp" data-act="runPause">${paused ? A.glyph('▶') + ' Resume' : A.glyph('⏸') + ' Pause'}</button></div>
       <div class="card">${timeline(c.w, p)}
-        <div class="kvrow solo" style="margin-top:10px"><span><b>Sound</b><small>A beep at each change${navigator.vibrate ? ', plus a buzz' : ''}.</small></span><button class="ghost sm" data-act="runSound" aria-pressed="${r.sound !== false}">${r.sound !== false ? 'On' : 'Off'}</button></div>
+        <div class="kvrow solo" style="margin-top:10px"><span><b>Sound</b><small>A beep at each change${navigator.vibrate ? ', plus a buzz' : ''}.</small></span><button class="ghost sm" data-act="runSound" aria-label="Sound" aria-pressed="${r.sound !== false}">${r.sound !== false ? 'On' : 'Off'}</button></div>
         <p class="muted small" style="margin:10px 0 0">${canLock() ? 'Your screen stays on while the timer runs.' : 'Keep your screen on to hear the changes.'} Leaving Stepwise doesn't stop the clock, so you can always come back to it.</p></div>
       <p class="muted small center">Stop right away if you feel chest pain, faint or very short of breath.</p>`;
   }
@@ -301,7 +301,7 @@
       <div class="sec">All weeks · tap one to switch to it</div>
       <div class="card list-card">${weeks}</div>
       ${hist.length ? `<div class="sec">Your sessions</div><div class="card list-card">${hist.map(x => `<div class="hrow"><span class="grow"><b>Week ${x.w}</b><small>${esc(fmtDay(dayKey(x.t)))} · ${Math.max(1, Math.round(x.sec / 60))} min</small></span>${x.done ? '<span class="tag good">Done</span>' : '<span class="tag">Stopped early</span>'}</div>`).join('')}</div>` : ''}
-      ${r ? `<div class="card"><div class="kvrow solo"><span><b>Sound</b><small>A beep when it's time to run or walk.</small></span><button class="ghost sm" data-act="runSound" aria-pressed="${r.sound !== false}">${r.sound !== false ? 'On' : 'Off'}</button></div></div>` : ''}
+      ${r ? `<div class="card"><div class="kvrow solo"><span><b>Sound</b><small>A beep when it's time to run or walk.</small></span><button class="ghost sm" data-act="runSound" aria-label="Sound" aria-pressed="${r.sound !== false}">${r.sound !== false ? 'On' : 'Off'}</button></div></div>` : ''}
       ${lessons ? `<button class="ghost block" data-act="growPath" data-area="run">${A.glyph('📖')} Walk to run lessons</button>` : ''}`;
   }
 

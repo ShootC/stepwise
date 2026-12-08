@@ -86,7 +86,7 @@
     A.go(to || 'life'); window.scrollTo(0, 0);
   }
   function valuesHTML() {
-    if (!ex) return '<div class="empty"><button class="primary" data-act="tab" data-tab="habits">Back</button></div>';
+    if (!ex) return A.emptyHTML('🧭', 'Nothing open here', 'This exercise closed. Your values are on the Habits screen.', '<button class="primary" data-act="tab" data-tab="habits">Back to Habits</button>');
     const head = `<button class="back" data-act="valBack">‹ ${ex.step ? 'Back' : 'Cancel'}</button><div class="eyebrow" style="margin-top:10px">My values · step ${ex.step + 1} of 2</div><div class="tprog"><i style="width:${ex.step ? 100 : 50}%"></i></div>`;
     if (ex.step === 0) {
       const opts = OPTIONS.concat(ex.sel.filter(n => !OPTIONS.includes(n)));

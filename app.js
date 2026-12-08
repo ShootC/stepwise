@@ -15,6 +15,10 @@
   const ICONS = window.StepwiseIcons || { P: {}, E: {} };
   const iconOf = e => ICONS.E[String(e == null ? '' : e).replace(/\uFE0F/g, '')] || null;
   const svgI = (name, tone) => `<svg class="i${tone ? ' t-' + tone : ''}" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS.P[name]}</svg>`;
+  // A drawn icon placed inside a chart's SVG at (x, y), s units square, in the class's colour. Unknown emoji stay text.
+  const glyphAt = (e, x, y, s, cls) => { const m = iconOf(e); return m ? `<svg class="${cls || 'gx'}" x="${x}" y="${y}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS.P[m[0]]}</svg>` : `<text x="${x + s / 2}" y="${y + s * 0.8}" text-anchor="middle" font-size="${s}">${esc(e)}</text>`; };
+  // An empty screen, always the same way: an icon, what will show up here, and at most one button.
+  const emptyHTML = (e, title, text, btn) => `<div class="empty">${ico(e, 'xl')}<h2>${title}</h2>${text ? `<p class="muted">${text}</p>` : ''}${btn || ''}</div>`;
   // A tinted tile holding the icon of a habit, path, tool or area. cls: '' (36px), 'lg' or 'xl'.
   const ico = (e, cls) => { const m = iconOf(e); return `<span class="ic ict ${m ? 't-' + m[1] : 't-emoji'}${cls ? ' ' + cls : ''}" aria-hidden="true">${m ? svgI(m[0]) : esc(e)}</span>`; };
   // An icon in a line of text, a heading or a button.
@@ -807,7 +811,7 @@
   function modal(html) {
     const root = $('#modal-root');
     clearTimeout(modalShut); root.classList.remove('closing');
-    root.innerHTML = `<div class="backdrop" data-act="closeModal"></div><div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+    root.innerHTML = `<div class="backdrop" data-act="closeModal" aria-hidden="true"></div><div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
     root.classList.add('open');
     syncBack();
     return root;
@@ -1286,7 +1290,7 @@
         <button class="ghost sm" data-act="slip" data-h="${h.id}">Log a slip</button></div>${tagChipsHTML(h)}</div>`;
     }
     const over = c > L, pct = c / L;
-    const color = over ? 'var(--bad)' : pct >= 0.85 ? 'var(--warn)' : 'var(--accent)';
+    const color = over ? 'var(--c-over)' : pct >= 0.85 ? 'var(--warn)' : 'var(--accent)';
     let line, cls = '';
     if (over) { cls = 'badc'; line = `<b>${c - L} over</b> today's limit. Keep logging honestly.`; }
     else if (c === L) { cls = 'warnc'; line = "That's today's limit. Urge? Tap SOS."; }
@@ -1395,7 +1399,7 @@
     const head = n => `<div class="hc-t">${ico(h.icon)}<span class="nm">${esc(h.name)}</span>${n ? `<span class="hc-n">${n}</span>` : ''}</div>`;
     if (w.budget == null) return `<div class="hc"><div class="hc-row"><button class="hc-main" data-act="openHabit" data-h="${h.id}">${head('')}<div class="hc-s">No budget yet</div></button><button class="ghost sm" data-act="editPlan" data-h="${h.id}">Set a budget</button></div></div>`;
     const over = w.spent > w.budget, pct = w.budget > 0 ? w.spent / w.budget : 1;
-    const color = over ? 'var(--bad)' : pct >= 0.85 ? 'var(--warn)' : 'var(--accent)';
+    const color = over ? 'var(--c-over)' : pct >= 0.85 ? 'var(--warn)' : 'var(--accent)';
     const daysLeft = 7 - daysBetween(w.ws, k);
     const line = over ? `<b>${cash(w.spent - w.budget)} over</b> this week's budget. Log it anyway.` : `<b>${cash(w.left)}</b> left · ${plural(daysLeft, 'day')} to go this week`;
     return `<div class="hc${over ? ' over' : ''}"><div class="hc-row"><button class="hc-main" data-act="openHabit" data-h="${h.id}">${head(`${cash(w.spent)} of ${cash(w.budget)}`)}
@@ -1435,7 +1439,7 @@
     const others = active().filter(kx), oc = others.map(h => kcall(h, 'card') || '').join('');
     if (!active().length) {
       return `${installBanner()}<div class="hdr"><div><div class="eyebrow">${esc(fmtDay(k))}</div><h1>Today</h1></div><div class="hdr-r">${gearBtn()}</div></div>
-        <div class="empty"><h2>No habits yet</h2><p class="muted">Add one habit to cut down and one or two easy ones to build.</p><button class="primary" data-act="openAdd">Add a habit</button></div>`;
+        ${emptyHTML('🪜', 'No habits yet', "Your habits and today's steps show up here. Start with one to cut down and one or two easy ones to build.", '<button class="primary" data-act="openAdd">Add a habit</button>')}`;
     }
     const saved = totalSaved();
     let best = { n: 0, unit: 'day' };
@@ -1490,7 +1494,7 @@
       ${top ? `<div class="card list-card navlist">${top}</div>` : ''}
       ${progressHTML()}
       ${groups.map(([is, label]) => { const g = list.filter(is); return g.length ? `<h2 class="gh">${label}</h2><div class="card list-card">${g.map(h => `<button class="hrow" data-act="openHabit" data-h="${h.id}">${ico(h.icon)}<span class="grow"><b>${esc(h.name)}</b><small>${esc(habitStatus(h))}</small></span><span class="chev">›</span></button>`).join('')}</div>` : ''; }).join('')}
-      ${list.length ? '' : '<div class="empty"><h2>No habits yet</h2></div>'}
+      ${list.length ? '' : emptyHTML('🌱', 'No habits yet', 'Every habit you cut down or build up shows up here, with its plan and progress.')}
       <button class="primary block" data-act="openAdd">+ Add a habit</button>
       <div class="card"><div class="lbl">One at a time</div><p class="small">Trying to change everything at once is the most common way people stall. Add a new habit once your current ones have felt steady for about two weeks.</p></div>
       ${accountabilityHTML()}
@@ -1523,6 +1527,22 @@
     return `<button class="back" data-act="tab" data-tab="habits">‹ Habits</button>
       <div class="phead">${ico(h.icon, 'lg')}<div class="grow"><div class="eyebrow">${eyebrow}</div><h1>${esc(h.name)}</h1>${chip ? `<div class="phead-c">${chip}</div>` : ''}</div></div>`;
   }
+  // A bar from the baseline: 4px rounded data-end, square at the baseline (top < bot, in SVG units).
+  function barD(x, w, top, bot) {
+    const r = Math.max(0, Math.min(4, w / 2, bot - top)), f = v => v.toFixed(1);
+    return `M${f(x)} ${f(bot)}V${f(top + r)}Q${f(x)} ${f(top)} ${f(x + r)} ${f(top)}H${f(x + w - r)}Q${f(x + w)} ${f(top)} ${f(x + w)} ${f(top + r)}V${f(bot)}Z`;
+  }
+  // One day's (or week's) bar against its limit: up to the limit in green, any part over it in coral above a
+  // 2px gap, so "over" shows by where it sits as well as by colour. more: a goal to reach instead of a limit.
+  function limitBar(x, w, c, L, y, more, cls) {
+    if (!c) return '';
+    const b = y(0), t = y(c), ex = cls ? ' ' + cls : '';
+    if (L == null) return `<path class="b-n${ex}" d="${barD(x, w, t, b)}"/>`;
+    if (more || c <= L) return `<path class="${!more || c >= L ? 'b-ok' : 'b-n'}${ex}" d="${barD(x, w, t, b)}"/>`;
+    if (L <= 0) return `<path class="b-over${ex}" d="${barD(x, w, t, b)}"/>`;
+    const yl = y(L), gap = Math.min(2, (yl - t) / 2), f = v => v.toFixed(1);
+    return `<path class="b-ok${ex}" d="M${f(x)} ${f(b)}V${f(yl)}H${f(x + w)}V${f(b)}Z"/><path class="b-over${ex}" d="${barD(x, w, t, yl - gap)}"/>`;
+  }
   function stairSVG(h, p, withActual) {
     const sc = sched(p);
     const W = 340, H2 = 160, pl = 30, pb = 22, pt = 12, pr = 8;
@@ -1547,13 +1567,10 @@
     const area = `${d} L${f(x(total))},${f(y(0))} L${f(x(0))},${f(y(0))} Z`;
     const slot = (W - pl - pr) / total, bw = Math.max(1.5, slot * 0.62);
     let bars = '';
-    acts.forEach(a => {
-      if (!a.c) return;
-      const cls = a.L == null ? 'b-n' : a.c <= a.L ? 'b-ok' : 'b-bad';
-      bars += `<rect class="${cls}${a.i === ti ? ' b-today' : ''}" x="${f(x(a.i) + (slot - bw) / 2)}" y="${f(y(a.c))}" width="${f(bw)}" height="${f(y(0) - y(a.c))}" rx="1"/>`;
-    });
+    acts.forEach(a => { bars += limitBar(x(a.i) + (slot - bw) / 2, bw, a.c, a.L, y, false, a.i === ti ? 'b-today' : ''); });
+    const over = acts.filter(a => a.L != null && a.c > a.L).length, under = acts.filter(a => a.L != null && a.c <= a.L).length;
     const top = Math.round(maxY / 1.08), qx = x(sc.quitIdx);
-    return `<svg class="chart" viewBox="0 0 ${W} ${H2}" role="img" aria-label="Step-down schedule">
+    return `<svg class="chart" viewBox="0 0 ${W} ${H2}" role="img" aria-label="Step-down schedule${acts.length ? `, with ${plural(under, 'day')} under the limit and ${over} over so far` : ''}">
       <line class="base" x1="${pl}" x2="${W - pr}" y1="${f(y(0))}" y2="${f(y(0))}"/>
       <path class="stair-area" d="${area}"/>${bars}<path class="stair" d="${d}"/>
       ${withActual && ti >= 0 && ti < total ? `<line class="todayline" x1="${f(x(ti + 0.5))}" x2="${f(x(ti + 0.5))}" y1="${pt}" y2="${f(y(0))}"/>` : ''}
@@ -1563,24 +1580,25 @@
       <text class="ax" x="${f(Math.min(qx, W - pr - 20))}" y="${H2 - 5}" text-anchor="${qx > W - 60 ? 'end' : 'middle'}">${sc.T ? 'Goal' : 'Quit'} ${esc(fmtDate(quitKey(p)))}</text>
     </svg>`;
   }
-  function barsSVG(days, more) {
+  function barsSVG(days, more, unit) {
     const W = 340, H2 = 150, pl = 30, pb = 20, pt = 10, pr = 4, n = days.length;
     const maxY = Math.max(more ? 1 : 10, ...days.map(d => Math.max(d.c, d.L || 0))) * 1.1;
     const slot = (W - pl - pr) / n, bw = Math.min(22, Math.max(4, slot * 0.62));
     const y = v => pt + (1 - v / maxY) * (H2 - pt - pb);
     const f = v => v.toFixed(1), t = today();
     let g = `<line class="base" x1="${pl}" x2="${W - pr}" y1="${f(y(0))}" y2="${f(y(0))}"/>`;
+    let hit = 0, judged = 0;
     days.forEach((d, j) => {
       const x = pl + j * slot + (slot - bw) / 2;
-      const ok = more ? d.c >= d.L : d.c <= d.L;
-      const cls = d.L == null ? 'b-n' : ok ? 'b-ok' : more ? 'b-n' : 'b-bad';
-      if (d.c) g += `<rect class="${cls}${d.k === t ? ' b-today' : ''}" x="${f(x)}" y="${f(y(d.c))}" width="${f(bw)}" height="${f(y(0) - y(d.c))}" rx="2"/>`;
+      if (d.L != null) { judged++; if (more ? d.c >= d.L : d.c <= d.L) hit++; }
+      g += limitBar(x, bw, d.c, d.L, y, more, d.k === t ? 'b-today' : '');
       if (d.L != null) g += `<line class="lim" x1="${f(x - 2)}" x2="${f(x + bw + 2)}" y1="${f(y(d.L))}" y2="${f(y(d.L))}"/>`;
       if (n <= 14 || j % 2 === 0) g += `<text class="ax" x="${f(x + bw / 2)}" y="${H2 - 5}" text-anchor="middle">${parseKey(d.k).getDate()}</text>`;
     });
     const top = Math.round(maxY / 1.1);
     g += `<text class="ax" x="${pl - 5}" y="${f(y(top) + 3)}" text-anchor="end">${top}</text><text class="ax" x="${pl - 5}" y="${f(y(0) + 3)}" text-anchor="end">0</text>`;
-    return `<svg viewBox="0 0 ${W} ${H2}" class="chart" role="img" aria-label="Last ${n} days">${g}</svg>`;
+    const say = `Last ${plural(n, unit || 'day')}${judged ? `: ${hit} ${more ? 'reached the goal' : unit === 'week' ? 'on budget' : 'under the limit'}, ${judged - hit} ${more ? 'did not' : 'over'}` : ''}`;
+    return `<svg viewBox="0 0 ${W} ${H2}" class="chart" role="img" aria-label="${esc(say)}">${g}</svg>`;
   }
   function calendarHTML(h) {
     const k = today(), ts = h.created;
@@ -1622,7 +1640,7 @@
     let g = '';
     hr.forEach((v, i) => {
       const bh = (v / max) * (H2 - pb - 4);
-      if (v) g += `<rect class="b-ok" x="${(i * slot + 1.5).toFixed(1)}" y="${(H2 - pb - bh).toFixed(1)}" width="${(slot - 3).toFixed(1)}" height="${bh.toFixed(1)}" rx="2"/>`;
+      if (v) g += `<path class="b-n" d="${barD(i * slot + 1.5, slot - 3, H2 - pb - bh, H2 - pb)}"/>`;
     });
     [[0, '12a'], [6, '6a'], [12, '12p'], [18, '6p']].forEach(([i, l]) => { g += `<text class="ax" x="${(i * slot + 2).toFixed(1)}" y="${H2 - 3}">${l}</text>`; });
     return `<svg viewBox="0 0 ${W} ${H2}" class="chart" role="img" aria-label="By hour, last 7 days"><line class="base" x1="0" x2="${W}" y1="${H2 - pb}" y2="${H2 - pb}"/>${g}</svg>`;
@@ -1684,7 +1702,7 @@
         ${settingsCard(h)}`;
     }
     const p = curPlan(h);
-    if (!p) return `${pageHead(h, 'Cutting down')}<div class="empty"><h2>No plan yet</h2><button class="primary" data-act="editPlan" data-h="${h.id}">Make a plan</button></div>${settingsCard(h)}`;
+    if (!p) return `${pageHead(h, 'Cutting down')}${emptyHTML('🪜', 'No plan yet', 'A plan gives you a daily limit that steps down to your goal. Your steps and progress show up here.', `<button class="primary" data-act="editPlan" data-h="${h.id}">Make a plan</button>`)}${settingsCard(h)}`;
     const sc = sched(p), q = quitKey(p), i = daysBetween(p.start, k), toQ = daysBetween(k, q), T = sc.T;
     const curIdx = sc.segs.findIndex(s => i >= s.start && i < s.end);
     const L = limitFor(h, k), c = countOn(h, k), sv = savings(h), st = cutStreak(h);
@@ -1717,8 +1735,8 @@
       </div>
       <div class="card"><div class="steprow"><div>${L === 0 ? `Slips today: <b>${c}</b>` : `Today: <b>${c}</b> of ${L} ${esc(uWord(h, L))}`}</div></div>
         <div class="row-btns" style="justify-content:flex-start"><button class="ghost sm" data-act="undoCut" data-h="${h.id}">↶ Undo last</button><button class="ghost sm" data-act="addSeveral" data-h="${h.id}">+ Add several</button></div></div>
-      <div class="card">${stairSVG(h, p, true)}
-        <div class="legend"><span><i style="background:var(--accent)"></i>Under limit</span><span><i style="background:var(--bad)"></i>Over limit</span><span><i style="background:transparent;border:2px solid var(--accent);height:3px;border-width:2px 0 0;border-radius:0"></i>Daily limit</span></div></div>
+      <div class="card"><div class="lbl">Each day against your limit</div>${stairSVG(h, p, true)}
+        <div class="legend"><span><i style="background:var(--c-ok)"></i>Under limit</span><span><i style="background:var(--c-over)"></i>Over limit</span><span><i class="lg-line"></i>Daily limit</span></div></div>
       ${curIdx >= 0 ? `<div class="row-btns"><button class="ghost" data-act="hold" data-h="${h.id}">${glyph('⏸')} Hold this step</button><button class="ghost" data-act="editPlan" data-h="${h.id}">✎ Change plan</button></div>`
         : `<div class="row-btns"><button class="ghost" data-act="editPlan" data-h="${h.id}">${T ? 'Change my goal' : 'Start a new taper'}</button></div>`}
       ${holds ? `<p class="muted small center">You've held ${plural(holds, 'step')}. Your ${T ? 'goal' : 'quit'} date moved back ${plural(holds * sc.n, 'day')}.</p>` : ''}
@@ -1727,7 +1745,7 @@
       ${L === 0 && isNicotine(h) ? `<div class="card"><div class="lbl">Milestones</div>${MILESTONES.map(([hh, t, txt]) => `<div class="ms ${hrs >= hh ? 'done' : ''}">${ico(hrs >= hh ? '✓' : '')}<div><b>${t}</b>${esc(txt)}</div></div>`).join('')}</div>
         <div class="card"><div class="lbl">Normal withdrawal</div><p class="small">Irritability, restlessness, trouble focusing, poor sleep and a bigger appetite are common in the first few weeks and fade with time.</p></div>` : ''}
       <div class="card"><div class="lbl">Last ${plural(days.length, 'day')}</div>${days.length ? barsSVG(days) : '<p class="muted">No data yet.</p>'}
-        <div class="legend"><span><i style="background:var(--accent)"></i>Under</span><span><i style="background:var(--bad)"></i>Over</span><span><i style="background:var(--text);height:2px"></i>Limit</span></div></div>
+        <div class="legend"><span><i style="background:var(--c-ok)"></i>Under</span><span><i style="background:var(--c-over)"></i>Over</span><span><i class="lg-tick"></i>Limit</span></div></div>
       <div class="card"><div class="lbl">Calendar · tap a day to see it</div>${calendarHTML(h)}</div>
       <div class="card"><div class="lbl">Top triggers · last 14 days</div>
         ${tr.list.length ? tr.list.slice(0, 6).map(([t, n]) => `<div class="hb"><span>${esc(t)}</span><span class="trk"><i style="width:${((n / trMax) * 100).toFixed(0)}%"></i></span><span class="n">${n}</span></div>`).join('') + `<p class="muted small">${tr.tagged} of ${tr.total} tagged.</p>`
@@ -1778,7 +1796,7 @@
         ${weekHistoryHTML(h)}</div>
       <div class="card"><div class="lbl">Your goal</div><p><b>${esc(check ? word(g.perWeek) : word(g.goal))}</b>${!check && g.perWeek < 7 ? `, ${plural(g.perWeek, 'day')} a week` : ''}${growing ? `, growing to ${esc(sWord(p.to))}` : ''}.</p>${steps}
         <button class="ghost block" data-act="editPlan" data-h="${h.id}">✎ Change goal</button></div>
-      ${days.length ? `<div class="card"><div class="lbl">Last ${plural(days.length, 'day')}</div>${barsSVG(days, true)}<div class="legend"><span><i style="background:var(--accent)"></i>Goal hit</span><span><i style="background:var(--muted)"></i>Under goal</span><span><i style="background:var(--text);height:2px"></i>Goal</span></div></div>` : ''}
+      ${days.length ? `<div class="card"><div class="lbl">Last ${plural(days.length, 'day')}</div>${barsSVG(days, true)}<div class="legend"><span><i style="background:var(--c-ok)"></i>Goal hit</span><span><i style="background:var(--c-n)"></i>Under goal</span><span><i class="lg-tick"></i>Goal</span></div></div>` : ''}
       <div class="card"><div class="lbl">Calendar · tap a day to see it</div>${calendarHTML(h)}</div>
       ${ifThenCard(h)}
       ${settingsCard(h)}`;
@@ -1838,7 +1856,7 @@
       <button class="primary block" data-act="spendAdd" data-h="${h.id}">+ Log spending</button>
       <div class="card"><div class="lbl">Your budget</div><p><b>${cash(b)}</b> a week${p.step > 0 && p.to < b ? `, dropping to ${cash(p.to)}` : ''}.${h.baseline > 0 ? ` You used to spend about ${cash(h.baseline)}.` : ''}</p>${steps}
         <button class="ghost block" data-act="editPlan" data-h="${h.id}">✎ Change budget</button></div>
-      ${weeks.length ? `<div class="card"><div class="lbl">By week (starting Monday)</div>${barsSVG(weeks)}<div class="legend"><span><i style="background:var(--accent)"></i>On budget</span><span><i style="background:var(--bad)"></i>Over</span><span><i style="background:var(--text);height:2px"></i>Budget</span></div></div>` : ''}
+      ${weeks.length ? `<div class="card"><div class="lbl">By week (starting Monday)</div>${barsSVG(weeks, false, 'week')}<div class="legend"><span><i style="background:var(--c-ok)"></i>On budget</span><span><i style="background:var(--c-over)"></i>Over</span><span><i class="lg-tick"></i>Budget</span></div></div>` : ''}
       <div class="card"><div class="lbl">Where it goes · last 30 days</div>${cats.length ? cats.map(([c, v]) => `<div class="hb"><span>${esc(c)}</span><span class="trk"><i style="width:${(v / cmax * 100).toFixed(0)}%"></i></span><span class="n">${cash(Math.round(v))}</span></div>`).join('') : '<p class="muted small">Nothing logged yet.</p>'}</div>
       <div class="card list-card"><div class="lbl" style="padding-top:4px">Recent</div>${recent.length ? recent.map(e => `<div class="hrow"><span class="grow"><b>${money(e.amt)}</b> · ${esc(e.cat)}<small>${esc(fmtDay(dayKey(e.t)))}${e.note ? ` · ${esc(e.note)}` : ''}</small></span><button class="x" data-act="spendDel" data-h="${h.id}" data-t="${e.t}" aria-label="Delete this entry">✕</button></div>`).join('') : '<p class="muted small">Nothing logged yet.</p>'}</div>
       ${ifThenCard(h)}
@@ -1987,7 +2005,7 @@
       ${isStandalone() ? '' : `<div class="card"><h2>Install on your home screen</h2>${installCardHTML()}</div>`}
       <div class="card"><h2>Look and feel</h2>
         <div class="seg" role="group" aria-label="Appearance" style="margin:0">${[['', 'Match phone'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button class="${(S.theme || '') === v ? 'on' : ''}" data-act="theme" data-v="${v}" aria-pressed="${(S.theme || '') === v}">${l}</button>`).join('')}</div>
-        ${navigator.vibrate ? `<div class="kvrow solo" style="margin-top:14px"><span><b>Vibrate when you log</b><small>A short buzz on each tap, a longer one when you hit a goal.</small></span><button class="ghost sm" data-act="hapt" aria-pressed="${S.haptics}">${S.haptics ? 'On' : 'Off'}</button></div>` : ''}</div>
+        ${navigator.vibrate ? `<div class="kvrow solo" style="margin-top:14px"><span><b>Vibrate when you log</b><small>A short buzz on each tap, a longer one when you hit a goal.</small></span><button class="ghost sm" data-act="hapt" aria-label="Vibrate when you log" aria-pressed="${S.haptics}">${S.haptics ? 'On' : 'Off'}</button></div>` : ''}</div>
       ${EXT.more.map(f => { try { return f() || ''; } catch (e) { return ''; } }).join('')}
       ${dataCard()}
       <div class="card"><h2>Your why</h2>
@@ -2049,13 +2067,20 @@
     const steps = setupSteps(), id = steps[setup.step] || 'welcome';
     const dots = setup.step > 0 ? `<div class="dots">${steps.map((_, i) => `<i class="${i === setup.step ? 'on' : ''}"></i>`).join('')}</div>` : '';
     if (id === 'welcome') {
+      const back = (act, e, t, s) => `<button class="hrow" data-act="${act}">${ico(e)}<span class="grow"><b>${t}</b><small>${s}</small></span><span class="chev" aria-hidden="true">›</span></button>`;
       return `<div class="setup-hero"><img src="icons/icon.svg" alt=""><h1>Stepwise</h1><p class="lead">Step down the bad. Step up the good.</p></div>
-        <div class="card"><p>Pick the habits you want to change. Habits you're cutting get a daily limit that steps down to your goal. Habits you're building start small and grow.</p>
-        <ul class="checks"><li>One tap to log anything</li><li>Plans that step down or up on a schedule</li><li>Urge help with breathing and healthy swaps</li><li>If-then plans, and streaks that forgive a day off</li><li>Money saved, and a partner you report to</li></ul>
-        <p class="muted small">Everything stays on this phone. No account, no tracking.</p></div>${setupNav("Let's do this")}
-        <button class="ghost block" style="margin-top:10px" data-act="import">I have a backup. Restore it</button><input type="file" id="importFile" accept="application/json,.json" hidden>
-        ${EXT.welcome.map(f => { try { return f() || ''; } catch (e) { return ''; } }).join('')}
-        ${DB.snaps().length ? '<button class="ghost block" style="margin-top:10px" data-act="snapList">Go back to an earlier day</button>' : ''}`;
+        <div class="card wcard"><p>Pick a few habits to change. The ones you're cutting step down to a goal. The ones you're building start small and grow.</p>
+        <ul class="wfeat">
+          <li>${ico('🪜')}<span><b>Plans that move in steps</b><small>A daily limit that steps down, or a goal that steps up.</small></span></li>
+          <li>${ico('✅')}<span><b>One tap to log</b><small>Streaks that forgive a day off, and money saved.</small></span></li>
+          <li>${ico('🌊')}<span><b>Help in hard moments</b><small>Breathing, healthy swaps and if-then plans.</small></span></li>
+          <li>${ico('🔒')}<span><b>Yours alone</b><small>Everything stays on this phone. No account, no tracking.</small></span></li>
+        </ul></div>${setupNav("Let's get started")}
+        <h2 class="gh">Already use Stepwise?</h2><div class="card list-card">
+          ${back('import', '💾', 'Restore a backup file', 'A file you saved from Stepwise')}
+          ${EXT.welcome.map(f => { try { return f() || ''; } catch (e) { return ''; } }).join('')}
+          ${DB.snaps().length ? back('snapList', '🗓', 'Go back to an earlier day', 'Copies kept on this phone') : ''}
+        </div><input type="file" id="importFile" accept="application/json,.json" hidden>`;
     }
     if (id === 'pick') {
       const n = setup.picks.length;
@@ -2855,7 +2880,7 @@
   }
   // The first time a new version opens, save a copy of the data exactly as the last version left it, before
   // anything new runs. Bump VERSION with CACHE in sw.js on every release.
-  const VERSION = 19, VER_KEY = 'stepwise:version';
+  const VERSION = 20, VER_KEY = 'stepwise:version';
   function updateSnap() {
     let seen = 0;
     try { seen = num(localStorage.getItem(VER_KEY), 0); } catch (e) { /* ignore */ }
@@ -3011,7 +3036,7 @@
     today, dayKey, addDays, daysBetween, dayStartTs, weekStart, fmtDate, fmtDay, fmtTime,
     H, active, valOn, hitOn, goalFor, weekInfo, cutoffFor, clockStatus, countOn, limitFor, spentOn,
     ciRows: CI_ROWS,
-    ico, glyph, lab, iconOf,
+    ico, glyph, lab, iconOf, glyphAt, emptyHTML,
     hm, toHHMM, fmtMin, isStandalone, isIOS, WD, WDN,
     markDone(tpl) {
       const h = S.habits.find(x => x.tpl === tpl && !x.archived && x.kind === 'build');

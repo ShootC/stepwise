@@ -284,7 +284,7 @@
     const foot = '<p class="muted small">Locked on this phone before it\'s uploaded, so nobody else can read it, not even Stepwise. Copies from your last 14 days are kept. A backup that isn\'t updated for 12 months is deleted.</p>';
     if (!r) {
       return `<div class="card" id="cloudcard"><h2>Cloud backup</h2>
-        <div class="kvrow solo"><span><b>Back up automatically</b><small>An encrypted copy of everything, updated automatically. Only your recovery code unlocks it.</small></span><button class="ghost sm" data-act="cloudToggle" aria-pressed="false"${busy ? ' disabled' : ''}>Off</button></div>
+        <div class="kvrow solo"><span><b>Back up automatically</b><small>An encrypted copy of everything, updated automatically. Only your recovery code unlocks it.</small></span><button class="ghost sm" data-act="cloudToggle" aria-label="Back up automatically" aria-pressed="false"${busy ? ' disabled' : ''}>Off</button></div>
         <div class="row-btns" style="justify-content:flex-start"><button class="ghost sm" data-act="cloudRestore">Restore from cloud</button></div>${foot}</div>`;
     }
     if (r.err === 'moved') {
@@ -295,14 +295,14 @@
     const last = r.last ? when(r.last) : 'Not yet';
     const err = errText(r);
     return `<div class="card" id="cloudcard"><h2>Cloud backup</h2>
-      <div class="kvrow solo"><span><b>Back up automatically</b><small>Updates a couple of minutes after each change.</small></span><button class="ghost sm" data-act="cloudToggle" aria-pressed="true"${busy ? ' disabled' : ''}>${busy ? '…' : 'On'}</button></div>
+      <div class="kvrow solo"><span><b>Back up automatically</b><small>Updates a couple of minutes after each change.</small></span><button class="ghost sm" data-act="cloudToggle" aria-label="Back up automatically" aria-pressed="true"${busy ? ' disabled' : ''}>${busy ? '…' : 'On'}</button></div>
       <div class="kvrow" style="margin-top:12px"><span>Last backup</span><b>${esc(last)}</b></div>
       ${r.size ? `<div class="kvrow"><span>Size</span><b>${esc(fmtBytes(r.size))}</b></div>` : ''}
       ${err ? `<p class="small warnc">${esc(err)}</p>` : ''}
       <div class="row-btns" style="justify-content:flex-start;flex-wrap:wrap"><button class="ghost sm" data-act="cloudNow">Back up now</button><button class="ghost sm" data-act="cloudCode">Show recovery code</button><button class="ghost sm" data-act="cloudRestore">Restore</button></div>
       ${foot}</div>`;
   });
-  A.addWelcome(() => supported() ? '<button class="ghost block" style="margin-top:10px" data-act="cloudRestore">Restore from cloud backup</button>' : '');
+  A.addWelcome(() => supported() ? `<button class="hrow" data-act="cloudRestore">${A.ico('☁️')}<span class="grow"><b>Restore from cloud backup</b><small>With your recovery code</small></span><span class="chev" aria-hidden="true">›</span></button>` : '');
 
   A.addActs({
     cloudToggle: () => {
