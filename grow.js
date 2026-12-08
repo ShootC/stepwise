@@ -274,7 +274,7 @@
         const bt = $('#tool-btxt');
         if (bt) bt.textContent = ['Breathe in', 'Hold', 'Breathe out', 'Hold'][ph];
       }
-      if (rem === 0) { tm.elapsed = tm.dur; tm.start = 0; if (navigator.vibrate) navigator.vibrate([90, 60, 90]); A.render(); }
+      if (rem === 0) { tm.elapsed = tm.dur; tm.start = 0; A.buzz('alarm'); A.render(); }
     }
   }
 

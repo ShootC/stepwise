@@ -1,4 +1,4 @@
-/* Stepwise journal. Entries stay on this device, in their own storage key.
+/* Stepwise journal. Entries stay on this device, under their own key in the app's database (store.js).
    With a passcode they are encrypted with AES-GCM using a key derived from the passcode (PBKDF2, SHA-256).
    Also hosts the shared content loader used by Grow. */
 'use strict';
@@ -38,12 +38,15 @@
   /* ---------- storage + crypto ---------- */
   let store, entries, key = null, hiddenAt = 0, query = '', promptBump = 0, jdraft = null;
   function readStore() {
-    try { const raw = localStorage.getItem(JKEY); store = raw ? JSON.parse(raw) : null; } catch (e) { store = null; }
+    store = A.db ? A.db.get('journal') : null;
     if (!store || typeof store !== 'object') store = { v: 1, enc: false, entries: [] };
     entries = store.enc ? null : (Array.isArray(store.entries) ? store.entries : []);
     key = null;
   }
   readStore();
+  A.onBoot(readStore); // the database has loaded by then
+  A.onStore(k => { if (k === 'journal') { readStore(); if (A.view === 'journal' && !A.modalOpen() && !A.isTyping()) A.render(); } });
+  const forget = () => { A.db.del('journal'); try { localStorage.removeItem(JKEY); } catch (e) { /* ignore */ } readStore(); };
   const isLocked = () => !!store.enc && !entries;
   const hasPass = () => !!store.enc;
   const canCrypto = () => !!(window.crypto && crypto.subtle && window.isSecureContext !== false);
@@ -60,7 +63,7 @@
       const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(entries))));
       store = { v: 1, enc: true, it: store.it || ITER, salt: store.salt, iv: b64(iv), data: b64(data) };
     } else store = { v: 1, enc: false, entries };
-    try { localStorage.setItem(JKEY, JSON.stringify(store)); } catch (e) { toast('Could not save the journal. Is storage full?'); }
+    A.db.set('journal', store);
   }
   let chain = Promise.resolve();
   const persist = () => (chain = chain.then(writeNow).catch(e => { console.error(e); toast('Could not save the journal'); }));
@@ -262,7 +265,7 @@
       A.render();
     },
     jForgot: () => confirmModal('Forgot your passcode?', '<p>There is no way to recover it. The only option is to delete the locked journal and start a new one. Your habits and everything else stay.</p>', 'Delete journal', () => {
-      localStorage.removeItem(JKEY); readStore(); A.render(); toast('Journal deleted. You can start fresh.');
+      forget(); A.render(); toast('Journal deleted. You can start fresh.');
     }, true),
     jPassSet: () => passModal(false),
     jPassChange: () => withUnlocked(() => passModal(true)),
@@ -286,9 +289,9 @@
   A.addBackup({
     key: 'journal',
     get: () => (store.enc ? store : { v: 1, enc: false, entries: entries || [] }),
-    set: v => { if (v && typeof v === 'object') { localStorage.setItem(JKEY, JSON.stringify(v)); readStore(); } }
+    set: v => { if (v && typeof v === 'object') { A.db.set('journal', v); readStore(); } }
   });
-  A.onReset(() => { localStorage.removeItem(JKEY); readStore(); });
+  A.onReset(forget);
 
   A.journal = { add: addEntry, write: editor, isLocked, hasPass, prompt: todaysPrompt, count: () => (entries ? entries.length : null) };
 })();

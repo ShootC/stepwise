@@ -4,7 +4,7 @@ A phone web app for getting your life back on track. Habits you're cutting get a
 
 **Open it:** https://shootc.github.io/stepwise/ (then add it to your home screen, see below).
 
-It runs fully in the browser and works offline once installed. All data stays in the phone's local storage. There are no accounts, servers or tracking.
+It runs fully in the browser and works offline once installed. All data stays on the phone, in the browser's built-in database (IndexedDB). There are no accounts, servers or tracking.
 
 ## Habit types
 
@@ -30,11 +30,15 @@ It runs fully in the browser and works offline once installed. All data stays in
 - **Life plan ("where I want to be").** Rate six areas of your life (health, mind, money, relationships, work and rest, growth) on a life wheel, pick one to three to focus on, describe where you want to be in a year, and set goals with small steps. Habits and lessons link to their area, and the wheel shows how your ratings change.
 - **Weekly review.** About five minutes, nudged on Sundays: a scorecard for every habit, what went well and what got in the way, one-tap suggestions to raise a goal you hit two weeks running or ease one you keep missing, a check-in on your life plan, one focus for next week, and a summary you can text to your partner. It saves to your journal.
 - **Accountability.** Text a daily report covering every habit to a partner in one tap, plus a reward you save toward.
-- **Backup and restore.** Saves everything, including the journal (still encrypted if it has a passcode), as a JSON file.
+- **Backup and restore.** Saves everything, including the journal (still encrypted if it has a passcode), as a JSON file. Today shows a reminder when a backup is due (weekly by default, adjustable under More).
+- **Daily copies.** The app keeps a copy of everything from the start of each of the last 14 days, plus one from just before any restore or reset. **More → Your data → Go back to an earlier day** undoes a mistake, and the welcome screen offers it after a reset.
+- **Home-screen shortcuts.** On Android, press and hold the app icon for **Quick log**, **Urge SOS** and **Journal**. Quick log lists every habit with its one-tap button.
+- **Haptics.** A short buzz on each log and a longer one when you hit a goal, where the phone supports it. Turn it off under More.
 
 ## Code layout
 
-- `app.js`: habits, plans, Today, Habits, SOS, settings, and the `window.Stepwise` hooks the other modules use.
+- `store.js`: storage. Keeps the data in IndexedDB with an in-memory copy, so reads are instant and saves happen in the background. Also keeps the daily copies. Falls back to localStorage where IndexedDB is unavailable. On the first start after the move from localStorage, `app.js` copies the data over and leaves the old copy in place for 30 days.
+- `app.js`: habits, plans, Today, Habits, SOS, settings, backups, quick log, and the `window.Stepwise` hooks the other modules use.
 - `journal.js`: the Journal tab, encryption, and the content loader.
 - `grow.js`: the Grow tab, lesson reader, step-by-step exercise engine, and the SOS anger, anxious and low options.
 - `life.js`: the life plan, life wheel, goals, and the weekly review.

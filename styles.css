@@ -537,3 +537,29 @@ button.ychip { font: inherit; font-size: 13px; color: var(--text); }
 .wkr .wl { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .wkr .wn { font-size: 12px; font-weight: 750; text-align: right; color: var(--muted); white-space: nowrap; }
 .wkr .wn.on { color: var(--accent); }
+
+/* ---------- your data: backups, daily copies, quick log ---------- */
+.kvrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); font-size: 14.5px; }
+.kvrow + .kvrow { margin-top: 0; }
+.kvrow > span { color: var(--muted); }
+.kvrow b { font-weight: 750; text-align: right; }
+.kvrow.solo { border-top: 0; padding: 0; }
+.kvrow.solo > span { color: var(--text); }
+.kvrow.solo small { display: block; color: var(--muted); font-size: 13px; margin-top: 3px; }
+.kvrow.solo .ghost { min-width: 64px; }
+.kvrow.solo .ghost[aria-pressed="true"] { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.bkcard .bk-t { display: flex; gap: 12px; align-items: flex-start; }
+.bkcard .ic { width: 38px; height: 38px; border-radius: 12px; background: var(--accent-soft); display: grid; place-items: center; font-size: 18px; flex: none; }
+.bkcard p { margin: 4px 0 0; }
+.bkcard .row-btns { justify-content: flex-start; margin: 12px 0 0 50px; }
+.snaps { margin: 12px 0 4px; max-height: 52vh; overflow-y: auto; border-top: 1px solid var(--line); }
+.snaprow { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; text-align: left; padding: 12px 2px; border-bottom: 1px solid var(--line); color: var(--text); }
+.snaprow small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; font-weight: 500; }
+.snaprow .chev { color: var(--muted); font-size: 24px; line-height: 1; }
+.qlrow { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.qlrow:last-child { border-bottom: 0; }
+.qlrow .ic { font-size: 22px; width: 30px; text-align: center; flex: none; }
+.ql-t { flex: 1; min-width: 0; }
+.ql-t b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ql-t small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.qlrow .plus, .qlrow .chk { width: 50px; height: 50px; font-size: 17px; }

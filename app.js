@@ -1,5 +1,5 @@
 /* Stepwise — step down the bad habits, step up the good ones.
-   Everything is stored in localStorage on this device. No servers, no accounts. */
+   Everything is stored on this device, in IndexedDB through store.js. No servers, no accounts. */
 'use strict';
 (function () {
   const KEY = 'stepwise:v2';
@@ -282,7 +282,8 @@
     reasons: [], pledge: '', stakes: '',
     partnerName: '', partnerPhone: '', rewardName: '', rewardCost: 0,
     habits: [], wins: [], ifThen: [], checkins: {}, stakesSeen: {}, timers: {},
-    installDismissed: false
+    installDismissed: false, haptics: true,
+    backup: { last: null, every: 7, snooze: 0 }
   };
   const fresh = () => clone(DEFAULTS);
   function normHabit(h) {
@@ -325,6 +326,8 @@
     ['reasons', 'wins', 'ifThen', 'habits'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
     ['checkins', 'stakesSeen', 'timers'].forEach(k => { if (!isObj(s[k])) s[k] = {}; });
     s.resetHour = clamp(Math.round(num(s.resetHour, 4)), 0, 6);
+    s.backup = Object.assign({ last: null, every: 7, snooze: 0 }, isObj(s.backup) ? s.backup : {});
+    s.haptics = s.haptics !== false;
     S = s;
     s.habits = s.habits.filter(isObj).map(normHabit);
     s.wins = s.wins.map(w => (typeof w === 'number' ? { t: w, h: '' } : w)).filter(w => w && isFinite(w.t));
@@ -351,17 +354,20 @@
     }
     return normalize(s);
   }
-  function load() {
-    try { const raw = localStorage.getItem(KEY); if (raw) return normalize(JSON.parse(raw)); } catch (e) { /* fall through */ }
-    try {
-      const old = localStorage.getItem(OLD_KEY);
-      if (old) { const s = migrateV1(JSON.parse(old)); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* ignore */ } return s; }
-    } catch (e) { /* fall through */ }
-    return normalize(fresh());
-  }
-  S = load();
+  /* Data lives in IndexedDB through store.js, and boot() at the bottom loads it. Until then S is an empty
+     placeholder and save() does nothing, so a slow start can never write over real data. */
+  const DB = window.StepwiseDB;
+  const MOVED = 'stepwise:movedToIDB', JKEY_OLD = 'stepwise:journal';
+  let booted = false, persisted = null;
+  S = normalize(fresh());
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Could not save. Is storage full?'); }
+    if (booted) DB.set('state', S);
+  }
+  const lsJSON = k => { try { const raw = localStorage.getItem(k); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } };
+  const BUZZ = { tap: 12, done: 20, goal: [18, 70, 28], warn: [40, 60, 40], big: 30, alarm: [90, 60, 90] };
+  function buzz(kind) {
+    if (!S.haptics || !navigator.vibrate) return;
+    try { navigator.vibrate(BUZZ[kind] || 12); } catch (e) { /* ignore */ }
   }
 
   /* ---------- habits ---------- */
@@ -1041,7 +1047,7 @@
       if (!(amt > 0)) return toast('Enter an amount');
       const day = $('#sp-day').value || today();
       const e = { t: day >= today() ? Date.now() : dayStartTs(day) + 8 * 36e5, amt, cat, note: $('#sp-note').value.trim() };
-      h.ents.push(e); h.ents.sort((a, b) => a.t - b.t); save(); closeModal(); render();
+      h.ents.push(e); h.ents.sort((a, b) => a.t - b.t); save(); buzz('tap'); closeModal(); render();
       const w = spendWeek(h, today());
       toast(`${money(amt)} logged${w.budget != null ? ` · ${w.left >= 0 ? `${cash(w.left)} left` : `${cash(-w.left)} over`} this week` : ''}`, 'Undo', () => { h.ents = h.ents.filter(x => x !== e); save(); render(); });
     };
@@ -1335,6 +1341,7 @@
         <button class="sosbtn" data-act="goSOS">🌊 Urge? Ride it out with SOS</button>` : ''}
       ${builds.length ? `<div class="sec">Building</div>${builds.map(buildCard).join('')}` : ''}
       <button class="ghost block addrow" data-act="openAdd">+ Add a habit</button>
+      ${backupCard()}
       ${extra}
       <div class="tiles${tiles.length}">${tiles.join('')}</div>
       ${yesterdayCard()}
@@ -1774,7 +1781,7 @@
   function sosTick() {
     if (!sos || sos.done || view !== 'sos') return;
     const el = (Date.now() - sos.start) / 1000, rem = sos.dur - el;
-    if (rem <= 0) { sos.done = true; if (navigator.vibrate) navigator.vibrate([90, 60, 90]); render(); return; }
+    if (rem <= 0) { sos.done = true; buzz('alarm'); render(); return; }
     const prog = $('#sos-ring .prog');
     if (prog) prog.style.strokeDasharray = `${((rem / sos.dur) * C).toFixed(1)} ${C.toFixed(1)}`;
     const ph = Math.floor(el / 4) % 4;
@@ -1865,9 +1872,8 @@
         ${hasDrink ? `<a class="res" href="tel:18006624357"><span class="ic">📞</span><span><b>SAMHSA Helpline 1-800-662-4357</b><small>Free, confidential, 24/7 treatment referral and information.</small></span></a>
         <a class="res" href="https://rethinkingdrinking.niaaa.nih.gov/" target="_blank" rel="noopener"><span class="ic">🌐</span><span><b>Rethinking Drinking</b><small>NIH tools for cutting back or quitting.</small></span></a>` : ''}
         <a class="res" href="tel:988"><span class="ic">💚</span><span><b>988 Suicide and Crisis Lifeline</b><small>Call or text 988 any time you're struggling.</small></span></a></div>
-      <div class="card"><h2>Your data</h2><p class="muted small">Everything is stored only on this phone. Nothing is uploaded anywhere. Back it up once in a while.</p>
-        <div class="row-btns"><button class="ghost sm" data-act="export">Back up</button><button class="ghost sm" data-act="import">Restore</button><button class="ghost sm danger" data-act="reset">Reset everything</button></div>
-        <input type="file" id="importFile" accept="application/json,.json" hidden></div>
+      ${navigator.vibrate ? `<div class="card"><div class="kvrow solo"><span><b>Vibrate when you log</b><small>A short buzz on each tap, a longer one when you hit a goal.</small></span><button class="ghost sm" data-act="hapt" aria-pressed="${S.haptics}">${S.haptics ? 'On' : 'Off'}</button></div></div>` : ''}
+      ${dataCard()}
       <p class="muted small center" style="margin:20px 8px">Stepwise is a self-help tracker, not medical advice. If you are pregnant or have a health condition, talk with a doctor about the safest way to change.</p>`;
   }
   function ifThenModal(hid, trigger) {
@@ -1909,7 +1915,8 @@
         <div class="card"><p>Pick the habits you want to change. Habits you're cutting get a daily limit that steps down to your goal. Habits you're building start small and grow.</p>
         <ul class="checks"><li>One tap to log anything</li><li>Plans that step down or up on a schedule</li><li>Urge help with breathing and healthy swaps</li><li>If-then plans, and streaks that forgive a day off</li><li>Money saved, and a partner you report to</li></ul>
         <p class="muted small">Everything stays on this phone. No account, no tracking.</p></div>${setupNav("Let's do this")}
-        <button class="ghost block" style="margin-top:10px" data-act="import">I have a backup. Restore it</button><input type="file" id="importFile" accept="application/json,.json" hidden>`;
+        <button class="ghost block" style="margin-top:10px" data-act="import">I have a backup. Restore it</button><input type="file" id="importFile" accept="application/json,.json" hidden>
+        ${DB.snaps().length ? '<button class="ghost block" style="margin-top:10px" data-act="snapList">Go back to an earlier day</button>' : ''}`;
     }
     if (id === 'pick') {
       const n = setup.picks.length;
@@ -1958,15 +1965,17 @@
     setup.drafts.forEach(d => createHabit(d));
     S.setupDone = true; S.news = 2;
     save();
-    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(p => { persisted = !!p; }).catch(() => {});
+    dailySnap();
     view = 'today';
     render();
     window.scrollTo(0, 0);
   }
 
   /* ---------- render ---------- */
-  const EXT = { views: {}, tabs: {}, acts: {}, ticks: [], sos: [], backups: [], resets: [], today: [], after: [], habit: [], habitsTop: [] };
+  const EXT = { views: {}, tabs: {}, acts: {}, ticks: [], sos: [], backups: [], resets: [], today: [], after: [], habit: [], habitsTop: [], boot: [], store: [] };
   function render() {
+    if (!booted) return;
     const root = $('#view');
     document.body.classList.toggle('setup', !S.setupDone);
     if (!S.setupDone) { $('#tabs').hidden = true; root.innerHTML = setupHTML(); return; }
@@ -1978,6 +1987,9 @@
     const tab = view === 'habit' ? 'habits' : EXT.tabs[view] || view;
     $$('#tabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     if (view === 'sos') sosTick();
+    if (view === 'more') fillStorage();
+    const ql = $('#ql-body');
+    if (ql) ql.innerHTML = quickLogRows();
     EXT.after.forEach(f => { try { f(view); } catch (e) { console.error(e); } });
   }
   const go = v => { view = v; render(); window.scrollTo(0, 0); };
@@ -2000,7 +2012,7 @@
     h.ts.push(now);
     dirty(); save();
     tagFor = { h: h.id, until: now + 120000 }; tagMsg = null;
-    if (navigator.vibrate) navigator.vibrate(12);
+    buzz('tap');
     return now;
   }
   const hOf = el => H(el.dataset.h);
@@ -2023,9 +2035,9 @@
       lastTap = now;
       const t = logCut(h);
       render();
-      const b = $(`.plus[data-h="${h.id}"]`);
-      if (b) { b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); }
+      $$(`.plus[data-h="${h.id}"]`).forEach(b => { b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); });
       const k = today(), L = limitFor(h, k), c = countOn(h, k);
+      if (L && c > L) buzz('warn');
       const undo = () => { const i = h.ts.lastIndexOf(t); if (i >= 0) { h.ts.splice(i, 1); delete h.tags[t]; dirty(); save(); render(); } };
       if (L && c === L) toast("That's your limit for today. You've got this.", 'Undo', undo);
       else if (L && c === L + 1) toast('Over the limit. Log it honestly and keep going.', 'Undo', undo);
@@ -2058,7 +2070,7 @@
       const h = hOf(el), k = today(), n = h.type === 'min' || h.type === 'count' ? Math.max(1, Math.round(num(h.quick, 1))) : 1;
       const wasHit = hitOn(h, k);
       addVal(h, k, n); save();
-      if (navigator.vibrate) navigator.vibrate(12);
+      buzz(!wasHit && hitOn(h, k) ? 'goal' : 'tap');
       render();
       const g = goalFor(h, k);
       toast(!wasHit && hitOn(h, k) ? `${h.name} goal hit for today 🎉` : `${h.name}: ${amtText(h, valOn(h, k))}${g ? ` of ${g.goal}` : ''}`, 'Undo', () => { addVal(h, k, -n); save(); render(); });
@@ -2067,7 +2079,7 @@
       const h = hOf(el), k = today(), was = valOn(h, k) >= 1;
       if (was) delete h.days[k]; else h.days[k] = 1;
       save();
-      if (!was && navigator.vibrate) navigator.vibrate(20);
+      if (!was) { const w0 = weekInfo(h, k); buzz(w0.on && w0.hits === w0.perWeek ? 'goal' : 'done'); }
       render();
       if (!was) { const w = weekInfo(h, k); toast(w.on && w.hits === w.perWeek ? `${h.name}: weekly goal hit 🎉` : `${h.name} done. ${w.hits} of ${w.perWeek} this week`); }
     },
@@ -2079,6 +2091,7 @@
     },
     timerStop: el => {
       const h = hOf(el), m = stopTimer(h);
+      if (m) buzz(hitOn(h, today()) ? 'goal' : 'done');
       render();
       if (m) toast(`Logged ${m} min of ${h.name.toLowerCase()}`, 'Undo', () => { addVal(h, today(), -m); save(); render(); });
     },
@@ -2087,6 +2100,7 @@
       h.days[k] = { out: Date.now() }; save();
       const s = clockStatus(h, k);
       const mt = h.link && H(h.link);
+      buzz(s === 'ok' ? 'goal' : 'tap');
       render();
       toast(s === 'ok' ? `Clocked out on time.${mt && !mt.archived ? ` ${mt.name} starts now.` : ''}` : 'Clocked out. Done for today.');
     },
@@ -2205,7 +2219,7 @@
       });
       S.wins.push({ t: Date.now(), h: urge.h || '', sw: urge.sw.slice() });
       save(); sos = null; urge.sw = [];
-      if (navigator.vibrate) navigator.vibrate(30);
+      buzz('big');
       toast(`Urge beaten! That's ${S.wins.length} 💪${done.length ? ` · ${done.join(', ')}` : ''}`);
       render();
     },
@@ -2261,18 +2275,37 @@
       const blob = new Blob([JSON.stringify(backupData())], { type: 'application/json' });
       try {
         const file = new File([blob], name, { type: 'application/json' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Stepwise backup' }); return; }
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Stepwise backup' }); backedUp(); return; }
       } catch (e) { if (e && e.name === 'AbortError') return; }
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = name;
       document.body.appendChild(a); a.click();
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+      backedUp();
     },
     import: () => { const f = $('#importFile'); if (f) f.click(); },
-    reset: () => confirmModal('Reset everything?', '<p>This deletes every habit, plan, log, journal entry and setting on this phone. It cannot be undone. Back up first if you might want it.</p>', 'Delete all', () => {
-      localStorage.removeItem(KEY); localStorage.removeItem(OLD_KEY); EXT.resets.forEach(f => { try { f(); } catch (e) { /* ignore */ } });
+    reset: () => confirmModal('Reset everything?', `<p>This deletes every habit, plan, log, journal entry and setting on this phone.${S.setupDone && DB.mode() === 'idb' ? ' A copy is kept on this phone for a while, so you can still undo it from the welcome screen.' : ' It cannot be undone.'} Back up first if you might want it.</p>`, 'Delete all', async () => {
+      await takeSnap('reset');
+      DB.del('state');
+      [KEY, OLD_KEY, MOVED].forEach(k => { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } });
+      EXT.resets.forEach(f => { try { f(); } catch (e) { /* ignore */ } });
       S = normalize(fresh()); dirty(); _sc.clear(); view = 'today'; curH = null; setup = { step: 0, picks: [], drafts: [] }; render(); window.scrollTo(0, 0);
     }, true),
+    backupLater: () => { S.backup.snooze = Date.now() + 2 * DAY; save(); render(); toast("Okay. I'll remind you in 2 days"); },
+    hapt: () => { S.haptics = !S.haptics; save(); buzz('tap'); render(); },
+    snapList: () => snapModal(),
+    snapPick: el => {
+      const s = DB.snaps().find(x => x.id === el.dataset.id);
+      if (!s) return;
+      const l = snapLabel(s);
+      confirmModal('Go back to this copy?', `<p>Everything goes back to how it was ${esc(l.when)}. Anything newer is replaced.${S.setupDone ? ' A copy of how things are right now is saved first, so you can undo this.' : ''}</p>`, 'Go back', async () => {
+        const data = await DB.snapGet(s.id).catch(() => null);
+        if (!data) return toast("Couldn't open that copy");
+        await takeSnap('restore');
+        restoreData(data, `Back to how things were ${l.when}`);
+      });
+    },
+    snapClear: () => confirmModal('Delete the saved copies?', '<p>This deletes the copies kept on this phone. Your habits and journal are not touched. A new daily copy is saved the next time you open the app.</p>', 'Delete copies', async () => { await DB.snapClear(); toast('Copies deleted'); render(); }, true),
     pickT: el => {
       const t = el.dataset.t, i = setup.picks.indexOf(t);
       if (i >= 0) setup.picks.splice(i, 1); else setup.picks.push(t);
@@ -2316,6 +2349,115 @@
     EXT.backups.forEach(b => { try { const v = b.get(); if (v != null) ex[b.key] = v; } catch (e) { /* ignore */ } });
     if (Object.keys(ex).length) o.extras = ex;
     return o;
+  }
+  // Replaces everything with a backup file or a saved copy. Takes v2 data, or v1 data from the first version.
+  function restoreData(src, msg, fromFile) {
+    const data = Object.assign({}, src), extras = data.extras;
+    delete data.extras;
+    S = Array.isArray(data.habits) ? normalize(data) : migrateV1(data); dirty(); _sc.clear();
+    if (fromFile) S.backup.last = Date.now(); // the file just restored is itself an up-to-date backup
+    save();
+    if (extras) EXT.backups.forEach(b => { if (extras[b.key] !== undefined) { try { b.set(extras[b.key]); } catch (e) { /* ignore */ } } });
+    view = 'today'; curH = null; closeModal(); toast(msg); render(); window.scrollTo(0, 0);
+  }
+
+  /* ---------- backups ---------- */
+  function backedUp() { S.backup.last = Date.now(); S.backup.snooze = 0; save(); if (!modalOpen()) render(); }
+  function backupDue() {
+    const b = S.backup, now = Date.now();
+    if (!S.setupDone || !(b.every > 0) || now < (b.snooze || 0)) return false;
+    if (b.last) return now - b.last >= b.every * DAY;
+    // Never backed up: wait until there are a few days of progress worth keeping.
+    const first = S.habits.map(h => h.created).filter(Boolean).sort()[0];
+    return !!first && daysBetween(first, today()) >= 3;
+  }
+  function backupCard() {
+    if (!backupDue()) return '';
+    const last = S.backup.last, d = last ? Math.floor((Date.now() - last) / DAY) : 0;
+    return `<div class="card bkcard"><div class="bk-t"><span class="ic">💾</span><div><b>Time for a backup</b>
+      <p class="muted small">${last ? `Your last backup was ${plural(d, 'day')} ago.` : "You haven't saved a backup yet."} A backup file keeps your progress safe if this phone is lost or reset.</p></div></div>
+      <div class="row-btns"><button class="primary sm" data-act="export">Back up now</button><button class="ghost sm" data-act="backupLater">Later</button></div></div>`;
+  }
+  const fmtBytes = b => (b < 1048576 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1048576).toFixed(1)} MB`);
+  function dataCard() {
+    const b = S.backup, idb = DB.mode() === 'idb';
+    const ago = b.last ? Math.floor((Date.now() - b.last) / DAY) : 0;
+    const last = b.last ? `${new Date(b.last).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · ${ago ? `${plural(ago, 'day')} ago` : 'today'}` : 'Not yet';
+    const opts = [[7, 'Every week'], [14, 'Every 2 weeks'], [30, 'Every month'], [0, 'Never']];
+    const keep = persisted == null ? '' : `<div class="kvrow"><span>Protected from browser clean-up</span><b>${persisted ? 'Yes' : 'No'}</b></div>${persisted ? '' : `<p class="muted small">${isStandalone() ? 'If the phone runs very low on space, the browser may clear app data. Regular backups keep you safe.' : 'Install Stepwise on your home screen so the browser keeps your data safe.'}</p>`}`;
+    return `<div class="card"><h2>Your data</h2><p class="muted small">Everything is stored only on this phone. Nothing is uploaded anywhere.</p>
+      <div class="kvrow"><span>Last backup</span><b>${last}</b></div>
+      <label class="fld"><span>Remind me to back up</span><select data-bind="backup.every" data-type="num">${opts.map(([v, l]) => `<option value="${v}" ${b.every === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <div class="row-btns"><button class="ghost sm" data-act="export">Back up now</button><button class="ghost sm" data-act="import">Restore a backup</button></div>
+      ${idb ? `<div class="lbl" style="margin-top:18px">Daily copies</div><p class="muted small">Stepwise also keeps a copy of everything from each of the last 14 days, on this phone. Made a mistake? Go back to one.</p>
+      <div class="row-btns"><button class="ghost sm" data-act="snapList">Go back to an earlier day</button></div>` : ''}
+      <div class="kvrow"><span>Space used</span><b id="st-size">…</b></div>
+      ${keep}
+      <div class="row-btns" style="margin-top:16px"><button class="ghost sm danger" data-act="reset">Reset everything</button></div>
+      <input type="file" id="importFile" accept="application/json,.json" hidden></div>`;
+  }
+  function fillStorage() {
+    if (!$('#st-size')) return;
+    DB.estimate().then(e => { const n = $('#st-size'); if (n) n.textContent = e && e.usage != null ? fmtBytes(e.usage) : 'Unknown'; });
+  }
+
+  /* ---------- daily copies (snapshots) ---------- */
+  function snapInfo() {
+    let n = 0;
+    S.habits.forEach(h => { n += h.kind === 'cut' ? h.ts.length : h.kind === 'spend' ? h.ents.length : Object.keys(h.days || {}).length; });
+    return { h: active().length, n };
+  }
+  function takeSnap(kind) {
+    if (!booted || DB.mode() !== 'idb' || !S.setupDone) return Promise.resolve(false);
+    return DB.snap(kind, today(), backupData(), snapInfo());
+  }
+  function dailySnap() {
+    if (!booted || DB.mode() !== 'idb' || !S.setupDone) return;
+    const id = `daily:${today()}`;
+    if (!DB.snaps().some(s => s.id === id)) takeSnap('daily');
+  }
+  function snapLabel(s) {
+    const k = today();
+    if (s.kind === 'daily') {
+      const day = s.day === k ? 'today' : s.day === addDays(k, -1) ? 'yesterday' : fmtDate(s.day, { weekday: 'short', month: 'short', day: 'numeric' });
+      return { t: `Start of ${day}`, when: `at the start of ${day}`, sub: `Saved at ${fmtTime(s.t)}` };
+    }
+    const at = `${new Date(s.t).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}, ${fmtTime(s.t)}`;
+    return { t: `Just before ${s.kind === 'reset' ? 'a reset' : 'a restore'}`, when: `just before the ${s.kind === 'reset' ? 'reset' : 'restore'} on ${at}`, sub: at };
+  }
+  function snapModal() {
+    const list = DB.snaps();
+    const info = s => (s.info && s.info.h != null ? ` · ${plural(s.info.h, 'habit')} · ${(s.info.n || 0).toLocaleString()} ${s.info.n === 1 ? 'log' : 'logs'}` : '');
+    modal(`<h2>Go back to an earlier day</h2><p class="muted small">Stepwise keeps a copy of everything from the start of each of the last 14 days, and one from just before any restore or reset. They stay on this phone. Pick one to go back to it.</p>
+      ${list.length ? `<div class="snaps">${list.map(s => { const l = snapLabel(s); return `<button class="snaprow" data-act="snapPick" data-id="${esc(s.id)}"><span><b>${esc(l.t)}</b><small>${esc(l.sub + info(s))}</small></span><span class="chev" aria-hidden="true">›</span></button>`; }).join('')}</div>` : '<p class="muted">No copies yet. One is saved each day you open the app.</p>'}
+      <div class="setup-nav">${list.length ? '<button class="ghost" data-act="snapClear">Delete copies</button>' : ''}<button class="primary" data-act="closeModal">Close</button></div>`);
+  }
+
+  /* ---------- quick log (home-screen shortcut) ---------- */
+  function quickLogRows() {
+    const k = today(), rows = [];
+    const row = (h, sub, btn) => `<div class="qlrow"><span class="ic">${esc(h.icon)}</span><span class="ql-t"><b>${esc(h.name)}</b><small>${sub}</small></span>${btn}</div>`;
+    active().forEach(h => {
+      if (h.kind === 'cut') {
+        const c = countOn(h, k), L = h.phase === 'measure' ? null : limitFor(h, k);
+        if (L === 0) rows.push(row(h, `Free${c ? ` · ${plural(c, 'slip')} today` : ''}`, `<button class="ghost sm" data-act="slip" data-h="${h.id}">Log a slip</button>`));
+        else rows.push(row(h, L != null ? `${c} of ${L} ${esc(uWord(h, L))} today` : `${c} ${esc(uWord(h, c))} today`, `<button class="plus cut${L != null && c > L ? ' over' : ''}" data-act="log" data-h="${h.id}" aria-label="Log one ${esc(h.unit)}">+1</button>`));
+      } else if (h.kind === 'build') {
+        const g = goalFor(h, k);
+        if (!g) return;
+        const v = valOn(h, k), run = timerOn(h);
+        if (h.type === 'check') rows.push(row(h, v >= 1 ? 'Done today ✓' : 'Not done yet today', `<button class="chk${v >= 1 ? ' on' : ''}" data-act="bCheck" data-h="${h.id}" aria-label="${v >= 1 ? 'Mark not done' : 'Mark done'}">✓</button>`));
+        else rows.push(row(h, `${v} of ${g.goal} ${esc(bUnit(h, g.goal))} today${v >= g.goal ? ' ✓' : ''}`, run
+          ? `<button class="qbtn stop" data-act="timerStop" data-h="${h.id}" aria-label="Stop timer"><span class="tm" data-tm="${h.id}">${mmss(Date.now() - run)}</span> ■</button>`
+          : `<button class="plus good" data-act="bAdd" data-h="${h.id}" aria-label="Add ${h.quick} ${esc(bUnit(h, h.quick))}">+${h.quick}</button>`));
+      } else if (h.kind === 'clock') {
+        if (clockStatus(h, k) === 'open') rows.push(row(h, `Clock out by ${fmtMin(cutoffFor(h, k))}`, `<button class="primary sm" data-act="clockOut" data-h="${h.id}">Clock out</button>`));
+      } else if (h.kind === 'spend') rows.push(row(h, `${cash(spentOn(h, k))} today`, `<button class="plus cut" data-act="spendAdd" data-h="${h.id}" aria-label="Log spending">+$</button>`));
+    });
+    return rows.length ? rows.join('') : '<p class="muted">Nothing to log right now.</p>';
+  }
+  function openQuickLog() {
+    modal(`<h2>Quick log</h2><div id="ql-body">${quickLogRows()}</div><div class="setup-nav"><button class="primary" data-act="closeModal">Done</button></div>`);
   }
   function setPath(obj, path, v) {
     const parts = path.split('.');
@@ -2367,11 +2509,9 @@
         const v2 = data && Array.isArray(data.habits), v1 = data && Array.isArray(data.puffs);
         if (!v2 && !v1) throw new Error('bad');
         const desc = v2 ? `It has ${plural(data.habits.length, 'habit')}${data.extras && data.extras.journal ? ' and your journal' : ''}.` : `It's a backup from the first version of the app, with ${data.puffs.length.toLocaleString()} puffs logged.`;
-        confirmModal('Restore this backup?', `<p>${desc} This replaces everything currently on this phone.</p>`, 'Restore', () => {
-          const extras = data.extras; delete data.extras;
-          S = v2 ? normalize(data) : migrateV1(data); dirty(); _sc.clear(); save();
-          if (extras) EXT.backups.forEach(b => { if (extras[b.key] !== undefined) { try { b.set(extras[b.key]); } catch (e) { /* ignore */ } } });
-          view = 'today'; curH = null; toast('Backup restored'); render();
+        confirmModal('Restore this backup?', `<p>${desc} This replaces everything currently on this phone.${S.setupDone && DB.mode() === 'idb' ? ' A copy of what is here now is saved first, so you can undo it.' : ''}</p>`, 'Restore', async () => {
+          await takeSnap('restore');
+          restoreData(data, 'Backup restored', true);
         });
       } catch (err) { toast("That file isn't a Stepwise backup"); }
     };
@@ -2390,13 +2530,14 @@
     const k = today();
     const rolled = k !== lastDay;
     lastDay = k;
+    if (rolled) dailySnap();
     if (!S.setupDone || modalOpen() || isTyping()) return;
     if (rolled || view === 'today') render();
   }, 30000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && S.setupDone && !modalOpen() && !isTyping()) render(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; dailySnap(); if (S.setupDone && !modalOpen() && !isTyping()) render(); });
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (!modalOpen() && !isTyping()) render(); });
   window.addEventListener('appinstalled', () => { installEvt = null; render(); });
-  window.addEventListener('storage', e => { if (e.key === KEY) { S = load(); dirty(); render(); } });
+  // Other open tabs: store.js says when they save something (see DB.onChange in boot below).
 
   if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
@@ -2427,8 +2568,92 @@
     addHabitCard(f) { EXT.habit.push(f); },
     addHabitsTop(f) { EXT.habitsTop.push(f); },
     weekSummary, suggestFor, smsLink, totalSaved, cash,
-    setGoal(id, v) { setGoal(H(id), v); }
+    setGoal(id, v) { setGoal(H(id), v); },
+    db: DB, buzz,
+    onBoot(f) { if (booted) f(); else EXT.boot.push(f); },
+    onStore(f) { EXT.store.push(f); }
   };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => render());
-  else setTimeout(render, 0);
+
+  /* ---------- start-up ---------- */
+  // Opening the database starts right away. boot() waits for the page and the other scripts too.
+  const dbReady = DB ? DB.init(['state', 'journal', 'snapIndex']) : Promise.reject(new Error('store.js did not load'));
+  dbReady.catch(() => {});
+  async function boot() {
+    try {
+      await dbReady;
+      const st = DB.get('state');
+      if (st != null) S = normalize(st);
+      else {
+        // First start since the move to IndexedDB: copy everything over from localStorage.
+        // The old copy stays as a fallback and is removed 30 days later.
+        const v2 = lsJSON(KEY), v1 = v2 ? null : lsJSON(OLD_KEY);
+        if (v2 || v1) {
+          S = v2 ? normalize(v2) : migrateV1(v1);
+          let ok = await DB.set('state', S);
+          if (DB.mode() === 'idb') {
+            const j = lsJSON(JKEY_OLD);
+            if (j && DB.get('journal') == null) ok = (await DB.set('journal', j)) && ok;
+            if (ok) { try { localStorage.setItem(MOVED, String(Date.now())); } catch (e) { /* ignore */ } }
+          }
+        } else S = normalize(fresh());
+      }
+    } catch (e) {
+      console.error(e);
+      bootFailed(e);
+      return;
+    }
+    try {
+      const at = num(localStorage.getItem(MOVED), 0);
+      if (DB.mode() === 'idb' && DB.has('state') && at && Date.now() - at > 30 * DAY) [KEY, OLD_KEY, JKEY_OLD, MOVED].forEach(k => localStorage.removeItem(k));
+    } catch (e) { /* ignore */ }
+    booted = true;
+    lastDay = today();
+    EXT.boot.forEach(f => { try { f(); } catch (e) { console.error(e); } });
+    let errAt = 0;
+    DB.onError(e => { console.error(e); if (Date.now() - errAt > 15000) { errAt = Date.now(); toast('Could not save. Is storage full?'); } });
+    DB.onChange(k => {
+      // Another tab saved. Pick up its copy.
+      if (k === 'state') {
+        S = normalize(DB.get('state') || fresh()); dirty(); _sc.clear();
+        if (!modalOpen() && !isTyping()) render();
+      }
+      EXT.store.forEach(f => { try { f(k); } catch (e) { console.error(e); } });
+    });
+    if (S.setupDone && navigator.storage && navigator.storage.persisted) {
+      navigator.storage.persisted().then(p => p || (navigator.storage.persist ? navigator.storage.persist() : false))
+        .then(p => { persisted = !!p; if (view === 'more' && !modalOpen() && !isTyping()) render(); }).catch(() => {});
+    }
+    render();
+    dailySnap();
+    // Home-screen shortcuts open ./?do=log, ./?do=sos or ./?do=journal
+    const want = new URLSearchParams(location.search).get('do');
+    if (want) {
+      history.replaceState(null, '', location.pathname + location.hash);
+      if (S.setupDone) {
+        if (want === 'log') openQuickLog();
+        else if (want === 'sos') go('sos');
+        else if (want === 'journal' && EXT.views.journal) go('journal');
+      }
+    }
+  }
+  function bootFailed(e) {
+    $('#view').innerHTML = `<div class="card" style="margin-top:40px"><h2>Stepwise couldn't open your data</h2>
+      <p class="muted">Nothing has been changed or deleted. Close the app completely and open it again. If this keeps happening, save a copy of your data so it's safe.</p>
+      <div class="row-btns"><button class="primary sm" id="bf-retry">Try again</button><button class="ghost sm" id="bf-save">Save a copy</button></div>
+      <p class="muted small">${esc(String((e && e.message) || e))}</p></div>`;
+    $('#bf-retry').onclick = () => location.reload();
+    $('#bf-save').onclick = () => {
+      let st = null, j = null;
+      try { st = DB && DB.get('state'); j = DB && DB.get('journal'); } catch (err) { /* ignore */ }
+      const data = Object.assign({}, st || lsJSON(KEY) || lsJSON(OLD_KEY) || {});
+      const jj = j || lsJSON(JKEY_OLD);
+      if (jj) data.extras = { journal: jj };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+      a.download = `stepwise-rescue-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+    };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else setTimeout(boot, 0);
 })();

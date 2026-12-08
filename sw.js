@@ -1,10 +1,11 @@
 /* Stepwise service worker: makes the app work offline.
    Network first (so updates show up), falling back to the cache when offline or slow. */
-const CACHE = 'stepwise-v7';
+const CACHE = 'stepwise-v8';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './store.js',
   './app.js',
   './journal.js',
   './grow.js',
@@ -21,7 +22,10 @@ const ASSETS = [
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './icons/apple-touch-icon.png'
+  './icons/apple-touch-icon.png',
+  './icons/sc-log.png',
+  './icons/sc-sos.png',
+  './icons/sc-journal.png'
 ];
 
 self.addEventListener('install', e => {
@@ -46,7 +50,8 @@ self.addEventListener('fetch', e => {
         fetch(req),
         new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000))
       ]);
-      if (res && res.ok) cache.put(req, res.clone());
+      // Pages opened with ?do=... (home-screen shortcuts) are the same page, so only the plain URL is cached.
+      if (res && res.ok && !new URL(req.url).search) cache.put(req, res.clone());
       return res;
     } catch (err) {
       const hit = await cache.match(req, { ignoreSearch: true });

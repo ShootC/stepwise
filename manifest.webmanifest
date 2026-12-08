@@ -12,5 +12,10 @@
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Quick log", "short_name": "Log", "description": "Log a habit in one tap", "url": "./?do=log", "icons": [{ "src": "icons/sc-log.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Urge SOS", "short_name": "SOS", "description": "Ride out an urge", "url": "./?do=sos", "icons": [{ "src": "icons/sc-sos.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Journal", "short_name": "Journal", "description": "Write in your journal", "url": "./?do=journal", "icons": [{ "src": "icons/sc-journal.png", "sizes": "96x96", "type": "image/png" }] }
   ]
 }
