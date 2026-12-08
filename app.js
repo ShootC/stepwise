@@ -809,11 +809,13 @@
     clearTimeout(modalShut); root.classList.remove('closing');
     root.innerHTML = `<div class="backdrop" data-act="closeModal"></div><div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
     root.classList.add('open');
+    syncBack();
     return root;
   }
   function closeModal() {
     const r = $('#modal-root');
     clearTimeout(modalShut);
+    syncBack();
     if (!r.classList.contains('open') || calm()) { r.classList.remove('open', 'closing'); r.innerHTML = ''; return; }
     r.classList.remove('open'); r.classList.add('closing'); // the sheet slides down, then it's gone
     modalShut = setTimeout(() => { r.classList.remove('closing'); r.innerHTML = ''; }, 220);
@@ -2172,6 +2174,7 @@
   function render() {
     applyTheme();
     if (!booted) return;
+    syncBack();
     const root = $('#view');
     document.body.classList.toggle('setup', !S.setupDone);
     if (!S.setupDone) { $('#tabs').hidden = true; root.innerHTML = setupHTML(); return; }
@@ -2191,6 +2194,55 @@
     EXT.after.forEach(f => { try { f(view); } catch (e) { console.error(e); } });
   }
   const go = v => { view = v; render(); window.scrollTo(0, 0); };
+
+  /* ---------- the phone's Back button ---------- */
+  // Anywhere but Today, Back takes one step back in the app instead of leaving it: it closes the open sheet,
+  // stops the SOS timer, goes back a step in a step-by-step screen, or goes back a screen. On Today with
+  // nothing open, Back leaves as usual. Two ways in, so it works everywhere: a close watcher, which Chrome on
+  // Android asks before going back in history, and one extra history entry on top for other browsers.
+  const TRAP = 'stepwiseBack';
+  const inTrap = () => !!(history.state && history.state[TRAP]);
+  const atRoot = () => !modalOpen() && (S.setupDone ? view === 'today' : !setup.step);
+  // The step-by-step screens: their own Back (or Cancel, Close) button, in the order to try them.
+  const STEPS_BACK = ['setupBack', 'toolBack', 'slipBack', 'valBack', 'wizBack', 'wizExit', 'rvBack', 'rvExit', 'mrBack', 'mrExit'];
+  let backQ = 0, dropAt = 0, watcher = null;
+  function syncBack() {
+    clearTimeout(backQ);
+    backQ = setTimeout(() => {
+      if (!booted) return;
+      const want = !atRoot();
+      if (want && !watcher && window.CloseWatcher) {
+        try {
+          watcher = new CloseWatcher();
+          watcher.addEventListener('close', () => { watcher = null; stepBack(); syncBack(); });
+        } catch (e) { watcher = null; }
+      } else if (!want && watcher) { const w = watcher; watcher = null; w.destroy(); }
+      if (Date.now() - dropAt < 1000) return; // still taking the history entry off
+      try {
+        if (want && !inTrap()) history.pushState({ [TRAP]: 1 }, '');
+        else if (!want && inTrap()) { dropAt = Date.now(); history.back(); }
+      } catch (e) { /* ignore */ }
+    }, 0);
+  }
+  function stepBack() {
+    if (modalOpen()) return closeModal();
+    if (view === 'sos' && sos) return ACT.sosStop();
+    const v = $('#view');
+    for (const a of STEPS_BACK) { const b = v.querySelector(`[data-act="${a}"]`); if (b) return b.click(); }
+    const b = v.querySelector('.back');
+    if (b) return b.click();
+    if (S.setupDone && view !== 'today') { const t = EXT.tabs[view]; go(t && t !== view ? t : 'today'); }
+  }
+  window.addEventListener('popstate', () => {
+    if (!booted) return;
+    const mine = Date.now() - dropAt < 1000; // the app took the entry off itself
+    dropAt = 0;
+    if (mine) return syncBack();
+    if (!inTrap()) stepBack();
+    syncBack();
+  });
+  // A reload keeps the extra entry. Start clean.
+  if (inTrap()) { try { history.replaceState(null, ''); } catch (e) { /* ignore */ } }
 
   /* ---------- actions ---------- */
   function addUnitsOn(h, k, n) {
@@ -2673,7 +2725,7 @@
   }
   // The first time a new version opens, save a copy of the data exactly as the last version left it, before
   // anything new runs. Bump VERSION with CACHE in sw.js on every release.
-  const VERSION = 17, VER_KEY = 'stepwise:version';
+  const VERSION = 18, VER_KEY = 'stepwise:version';
   function updateSnap() {
     let seen = 0;
     try { seen = num(localStorage.getItem(VER_KEY), 0); } catch (e) { /* ignore */ }
