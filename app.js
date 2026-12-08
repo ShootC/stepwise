@@ -1,5 +1,6 @@
 /* Stepwise — step down the bad habits, step up the good ones.
-   Everything is stored on this device, in IndexedDB through store.js. No servers, no accounts. */
+   Everything is stored on this device, in IndexedDB through store.js. No accounts. The only server is the optional
+   reminder server, which knows reminder times and nothing else (see reminders.js). */
 'use strict';
 (function () {
   const KEY = 'stepwise:v2';
@@ -361,7 +362,9 @@
   let booted = false, persisted = null;
   S = normalize(fresh());
   function save() {
-    if (booted) DB.set('state', S);
+    if (!booted) return;
+    DB.set('state', S);
+    EXT.saved.forEach(f => { try { f(); } catch (e) { console.error(e); } });
   }
   const lsJSON = k => { try { const raw = localStorage.getItem(k); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } };
   const BUZZ = { tap: 12, done: 20, goal: [18, 70, 28], warn: [40, 60, 40], big: 30, alarm: [90, 60, 90] };
@@ -1872,6 +1875,7 @@
         ${hasDrink ? `<a class="res" href="tel:18006624357"><span class="ic">📞</span><span><b>SAMHSA Helpline 1-800-662-4357</b><small>Free, confidential, 24/7 treatment referral and information.</small></span></a>
         <a class="res" href="https://rethinkingdrinking.niaaa.nih.gov/" target="_blank" rel="noopener"><span class="ic">🌐</span><span><b>Rethinking Drinking</b><small>NIH tools for cutting back or quitting.</small></span></a>` : ''}
         <a class="res" href="tel:988"><span class="ic">💚</span><span><b>988 Suicide and Crisis Lifeline</b><small>Call or text 988 any time you're struggling.</small></span></a></div>
+      ${EXT.more.map(f => { try { return f() || ''; } catch (e) { return ''; } }).join('')}
       ${navigator.vibrate ? `<div class="card"><div class="kvrow solo"><span><b>Vibrate when you log</b><small>A short buzz on each tap, a longer one when you hit a goal.</small></span><button class="ghost sm" data-act="hapt" aria-pressed="${S.haptics}">${S.haptics ? 'On' : 'Off'}</button></div></div>` : ''}
       ${dataCard()}
       <p class="muted small center" style="margin:20px 8px">Stepwise is a self-help tracker, not medical advice. If you are pregnant or have a health condition, talk with a doctor about the safest way to change.</p>`;
@@ -1973,7 +1977,7 @@
   }
 
   /* ---------- render ---------- */
-  const EXT = { views: {}, tabs: {}, acts: {}, ticks: [], sos: [], backups: [], resets: [], today: [], after: [], habit: [], habitsTop: [], boot: [], store: [] };
+  const EXT = { views: {}, tabs: {}, acts: {}, ticks: [], sos: [], backups: [], resets: [], today: [], after: [], habit: [], habitsTop: [], boot: [], store: [], more: [], saved: [], dos: [] };
   function render() {
     if (!booted) return;
     const root = $('#view');
@@ -2385,7 +2389,7 @@
     const last = b.last ? `${new Date(b.last).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · ${ago ? `${plural(ago, 'day')} ago` : 'today'}` : 'Not yet';
     const opts = [[7, 'Every week'], [14, 'Every 2 weeks'], [30, 'Every month'], [0, 'Never']];
     const keep = persisted == null ? '' : `<div class="kvrow"><span>Protected from browser clean-up</span><b>${persisted ? 'Yes' : 'No'}</b></div>${persisted ? '' : `<p class="muted small">${isStandalone() ? 'If the phone runs very low on space, the browser may clear app data. Regular backups keep you safe.' : 'Install Stepwise on your home screen so the browser keeps your data safe.'}</p>`}`;
-    return `<div class="card"><h2>Your data</h2><p class="muted small">Everything is stored only on this phone. Nothing is uploaded anywhere.</p>
+    return `<div class="card"><h2>Your data</h2><p class="muted small">Everything is stored only on this phone. ${DB.get('push') ? 'With reminders on, only reminder times are sent to the reminder server.' : 'Nothing is uploaded anywhere.'}</p>
       <div class="kvrow"><span>Last backup</span><b>${last}</b></div>
       <label class="fld"><span>Remind me to back up</span><select data-bind="backup.every" data-type="num">${opts.map(([v, l]) => `<option value="${v}" ${b.every === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="row-btns"><button class="ghost sm" data-act="export">Back up now</button><button class="ghost sm" data-act="import">Restore a backup</button></div>
@@ -2548,7 +2552,8 @@
     save, render, go, toast, modal, closeModal, confirmModal, modalOpen, isTyping,
     esc, pad, clamp, num, plural, money, mmss, ringSVG, C, uid,
     today, dayKey, addDays, daysBetween, dayStartTs, weekStart, fmtDate, fmtDay, fmtTime,
-    H, active, valOn, hitOn, goalFor,
+    H, active, valOn, hitOn, goalFor, weekInfo, cutoffFor, clockStatus,
+    hm, toHHMM, fmtMin, isStandalone, isIOS, WD, WDN,
     markDone(tpl) {
       const h = S.habits.find(x => x.tpl === tpl && !x.archived && x.kind === 'build');
       if (!h || !goalFor(h, today())) return null;
@@ -2571,12 +2576,24 @@
     setGoal(id, v) { setGoal(H(id), v); },
     db: DB, buzz,
     onBoot(f) { if (booted) f(); else EXT.boot.push(f); },
-    onStore(f) { EXT.store.push(f); }
+    onStore(f) { EXT.store.push(f); },
+    addMoreCard(f) { EXT.more.push(f); },
+    onSave(f) { EXT.saved.push(f); },
+    // Handles ./?do=<name> links that the built-in ones don't (home-screen shortcuts, notification taps).
+    onDo(f) { EXT.dos.push(f); },
+    openLink(url) {
+      const q = new URL(url, location.href).searchParams, want = q.get('do');
+      if (!want || !booted || !S.setupDone) return;
+      if (modalOpen()) closeModal();
+      doLink(want, q);
+    },
+    // Runs a data-act action from code, as if a button with these data- attributes was tapped.
+    run(act, data) { const f = ACT[act] || EXT.acts[act]; if (f) f({ dataset: data || {} }); }
   };
 
   /* ---------- start-up ---------- */
   // Opening the database starts right away. boot() waits for the page and the other scripts too.
-  const dbReady = DB ? DB.init(['state', 'journal', 'snapIndex']) : Promise.reject(new Error('store.js did not load'));
+  const dbReady = DB ? DB.init(['state', 'journal', 'snapIndex', 'push']) : Promise.reject(new Error('store.js did not load'));
   dbReady.catch(() => {});
   async function boot() {
     try {
@@ -2625,16 +2642,19 @@
     }
     render();
     dailySnap();
-    // Home-screen shortcuts open ./?do=log, ./?do=sos or ./?do=journal
-    const want = new URLSearchParams(location.search).get('do');
+    // Home-screen shortcuts open ./?do=log, ./?do=sos or ./?do=journal. Reminders add their own (see reminders.js).
+    const q = new URLSearchParams(location.search), want = q.get('do');
     if (want) {
       history.replaceState(null, '', location.pathname + location.hash);
-      if (S.setupDone) {
-        if (want === 'log') openQuickLog();
-        else if (want === 'sos') go('sos');
-        else if (want === 'journal' && EXT.views.journal) go('journal');
-      }
+      if (S.setupDone) doLink(want, q);
     }
+  }
+  function doLink(want, q) {
+    if (want === 'log') openQuickLog();
+    else if (want === 'sos') go('sos');
+    else if (want === 'journal' && EXT.views.journal) go('journal');
+    else if (want === 'habit' && H(q.get('h'))) { curH = q.get('h'); go('habit'); }
+    else EXT.dos.forEach(f => { try { f(want, q); } catch (e) { console.error(e); } });
   }
   function bootFailed(e) {
     $('#view').innerHTML = `<div class="card" style="margin-top:40px"><h2>Stepwise couldn't open your data</h2>

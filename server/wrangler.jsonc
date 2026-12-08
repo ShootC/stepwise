@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Stepwise push reminders. Kept separate from every other Worker in the account.
+  "name": "stepwise-reminders",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Checks for due reminders once a minute.
+  "triggers": { "crons": ["* * * * *"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "stepwise-reminders", "database_id": "bb5a0fdb-3531-4b4a-99d6-2846a2803837" }
+  ],
+  // Sign-ups: at most 10 a minute from one address.
+  "ratelimits": [
+    { "name": "LIMIT", "namespace_id": "48213", "simple": { "limit": 10, "period": 60 } }
+  ],
+  "vars": {
+    "ALLOWED_ORIGINS": "https://shootc.github.io",
+    "VAPID_SUBJECT": "https://shootc.github.io/stepwise/",
+    "VAPID_PUBLIC": "BORhqlOk1eumOCLdDm-P6fcZ4z_szLAZzA0MiEIBZ6Tyvpk0E-WcYIqxHCyR2c-aU7csb72hyLp8kNurV5aVDwg"
+  },
+  // No stored request logs: the server keeps nothing beyond what's in the database.
+  "observability": { "enabled": false }
+}

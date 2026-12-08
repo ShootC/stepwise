@@ -1,6 +1,6 @@
-/* Stepwise service worker: makes the app work offline.
+/* Stepwise service worker: makes the app work offline, and shows reminders.
    Network first (so updates show up), falling back to the cache when offline or slow. */
-const CACHE = 'stepwise-v8';
+const CACHE = 'stepwise-v9';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const ASSETS = [
   './journal.js',
   './grow.js',
   './life.js',
+  './reminders.js',
   './content/anger.json',
   './content/journal.json',
   './content/mind.json',
@@ -25,7 +26,8 @@ const ASSETS = [
   './icons/apple-touch-icon.png',
   './icons/sc-log.png',
   './icons/sc-sos.png',
-  './icons/sc-journal.png'
+  './icons/sc-journal.png',
+  './icons/badge.png'
 ];
 
 self.addEventListener('install', e => {
@@ -63,4 +65,175 @@ self.addEventListener('fetch', e => {
       return Response.error();
     }
   })());
+});
+
+/* ---------- reminders (see reminders.js and server/) ----------
+   A push message carries only which reminder it is and when it was due, like { r: 'h:abc123', at: 1765... }.
+   The words come from the data on this phone, read here from IndexedDB. */
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('stepwise');
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
+      if (!d.objectStoreNames.contains('snaps')) d.createObjectStore('snaps', { keyPath: 'id' });
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+// Reads a key. With fn, changes it in the same transaction: fn returns 'changed' to save, anything else to leave it.
+async function kv(key, fn) {
+  const db = await openDB();
+  try {
+    return await new Promise((res, rej) => {
+      const t = db.transaction('kv', fn ? 'readwrite' : 'readonly'), st = t.objectStore('kv');
+      let out = null;
+      const g = st.get(key);
+      g.onsuccess = () => {
+        const v = g.result === undefined ? null : g.result;
+        if (!fn) { out = v; return; }
+        out = v == null ? 'none' : fn(v);
+        if (out === 'changed') st.put(v, key);
+      };
+      t.oncomplete = () => res(out);
+      t.onerror = t.onabort = () => rej(t.error);
+    });
+  } finally { db.close(); }
+}
+function told(key) {
+  // The same channel store.js listens on, so an open Stepwise tab reloads the change.
+  try { const c = new BroadcastChannel('stepwise-store'); c.postMessage({ k: key }); c.close(); } catch (e) { /* ignore */ }
+}
+const pad2 = n => String(n).padStart(2, '0');
+const resetHour = S => (S && isFinite(S.resetHour) ? S.resetHour : 4);
+const dayKeyOf = (ts, rh) => { const d = new Date(ts - rh * 36e5); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+const clockText = ts => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const habitOf = (S, id) => (S && Array.isArray(S.habits) ? S.habits.find(x => x && x.id === id && !x.archived) : null);
+
+function reminderNote(rid, S, P, at) {
+  const k = dayKeyOf(Date.now(), resetHour(S)), later = { action: 'later', title: 'Later' };
+  if (rid === 'test') return { title: 'Reminders are working', body: "You'll get reminders like this one, even when Stepwise is closed.", url: './?do=reminders' };
+  if (rid === 'ci') {
+    const c = S && S.checkins && S.checkins[k];
+    return c && c.mood ? { title: '🌙 Evening check-in', body: "You've already checked in today. Nice.", url: './' }
+      : { title: '🌙 Evening check-in', body: 'How did today go? Ten seconds to log your mood.', url: './?do=checkin', actions: [later] };
+  }
+  if (rid === 'rv') return { title: '🗓️ Weekly review', body: 'Five minutes to look back at your week and set up the next one.', url: './?do=review', actions: [later] };
+  const m = /^([hc]):(.+)$/.exec(rid), h = m && habitOf(S, m[2]);
+  if (!h) return { title: 'Stepwise', body: 'Time to check in on your habits.', url: './' };
+  const icon = h.icon ? h.icon + ' ' : '', name = String(h.name || 'Habit');
+  if (m[1] === 'c') {
+    if (h.days && h.days[k]) return { title: `${icon}${name}`, body: "You've already clocked out today ✓", url: './' };
+    const lead = h.remind && h.remind.lead > 0 ? h.remind.lead : 0;
+    return {
+      title: `${icon}Time to wrap up`,
+      body: lead && at ? `Clock out by ${clockText(at + lead * 6e4)}. ${lead} minutes to go.` : "It's your stop time. Clock out and enjoy the rest of your day.",
+      url: './?do=today', actions: [{ action: 'clockout', title: 'Clock out' }, later]
+    };
+  }
+  const url = `./?do=habit&h=${encodeURIComponent(h.id)}`;
+  const v = Number(h.days && h.days[k]) || 0, goal = P && P.goals ? Number(P.goals[h.id]) || 0 : 0, check = h.type === 'check';
+  if (check ? v >= 1 : goal && v >= goal) return { title: icon + name, body: 'Done for today ✓ Nice work.', url };
+  const plan = Array.isArray(S.ifThen) ? S.ifThen.find(x => x && x.h === h.id && x.when && x.action) : null;
+  const tip = plan ? `${plan.when}, ${plan.action}.` : '';
+  const units = n => (h.type === 'min' ? 'min' : (n === 1 ? h.unit || h.units : h.units) || '');
+  let body;
+  if (check) body = tip || `Time for ${name.toLowerCase()}. Tap Done when you have.`;
+  else body = (v ? `${v}${goal ? ` of ${goal}` : ''} ${units(goal || v)} so far today.` : `Nothing logged yet today.${goal ? ` Goal: ${goal} ${units(goal)}.` : ''}`) + (tip ? ` ${tip}` : '');
+  const q = Math.max(1, Math.round(Number(h.quick) || 1));
+  const log = check ? { action: 'done', title: 'Done ✓' } : { action: 'add', title: h.type === 'min' ? `Log ${q} min` : `+${q} ${units(q)}`.trim() };
+  return { title: icon + name, body, url, actions: [log, later] };
+}
+
+async function showReminder(msg) {
+  const rid = String(msg.r || ''), at = Number(msg.at) || 0;
+  let S = null, P = null, n;
+  try { S = await kv('state'); P = await kv('push'); } catch (e) { /* show a plain one below */ }
+  try { n = reminderNote(rid, S, P, at); } catch (e) { n = { title: 'Stepwise', body: 'Time to check in on your habits.', url: './' }; }
+  return self.registration.showNotification(n.title, {
+    body: n.body, tag: rid || 'stepwise', renotify: true, timestamp: at || Date.now(),
+    icon: './icons/icon-192.png', badge: './icons/badge.png',
+    actions: n.actions || [], data: { r: rid, url: n.url || './' }
+  });
+}
+self.addEventListener('push', e => {
+  let msg = {};
+  try { msg = (e.data && e.data.json()) || {}; } catch (err) { msg = {}; }
+  // Every push has to show a notification, or the browser shows its own generic one instead.
+  e.waitUntil(showReminder(msg));
+});
+
+// "Done", "+1" or "Clock out" from the notification: log it without opening the app.
+async function logFromNote(rid, action) {
+  const m = /^([hc]):(.+)$/.exec(rid || '');
+  if (!m) return false;
+  const now = Date.now();
+  const out = await kv('state', S => {
+    const h = habitOf(S, m[2]);
+    if (!h || !h.days || typeof h.days !== 'object') return 'none';
+    const k = dayKeyOf(now, resetHour(S));
+    if (action === 'clockout') {
+      if (h.kind !== 'clock') return 'none';
+      if (h.days[k]) return 'same';
+      h.days[k] = { out: now };
+      return 'changed';
+    }
+    if (h.kind !== 'build') return 'none';
+    if (action === 'done') {
+      if (Number(h.days[k]) >= 1) return 'same';
+      h.days[k] = 1;
+      return 'changed';
+    }
+    h.days[k] = (Number(h.days[k]) || 0) + Math.max(1, Math.round(Number(h.quick) || 1));
+    return 'changed';
+  });
+  if (out === 'changed') told('state');
+  return out === 'changed' || out === 'same';
+}
+async function snooze(rid) {
+  const P = await kv('push');
+  if (!P || !P.id || !P.server || !rid || rid === 'test') return;
+  const min = /^[hc]:/.test(rid) ? 10 : 30;
+  try {
+    await fetch(P.server + '/snooze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: P.id, token: P.token, r: rid, min }) });
+  } catch (e) { /* offline: nothing more to do */ }
+}
+async function openApp(url) {
+  const target = new URL(url || './', self.registration.scope).href;
+  const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const w = wins.find(c => c.url.startsWith(self.registration.scope));
+  if (w) {
+    try { await w.focus(); } catch (e) { /* ignore */ }
+    w.postMessage({ type: 'stepwise-open', url: target });
+    return;
+  }
+  if (self.clients.openWindow) await self.clients.openWindow(target);
+}
+self.addEventListener('notificationclick', e => {
+  const n = e.notification, d = n.data || {};
+  n.close();
+  e.waitUntil((async () => {
+    if (e.action === 'later') return snooze(d.r);
+    if (['done', 'add', 'clockout'].includes(e.action)) {
+      try { if (await logFromNote(d.r, e.action)) return; } catch (err) { /* open the app instead */ }
+    }
+    return openApp(d.url);
+  })());
+});
+
+// The browser can swap the push address. Tell the server the new one.
+self.addEventListener('pushsubscriptionchange', e => {
+  e.waitUntil((async () => {
+    const P = await kv('push');
+    if (!P || !P.id || !P.server) return;
+    let sub = e.newSubscription;
+    if (!sub) {
+      const t = String(P.key || '').replace(/-/g, '+').replace(/_/g, '/');
+      const key = Uint8Array.from(atob(t + '==='.slice((t.length + 3) % 4)), c => c.charCodeAt(0));
+      sub = await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    }
+    const res = await fetch(P.server + '/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: P.id, token: P.token, sub: sub.toJSON() }) });
+    if (res.ok && await kv('push', p => { p.endpoint = sub.endpoint; return 'changed'; }) === 'changed') told('push');
+  })().catch(() => {}));
 });

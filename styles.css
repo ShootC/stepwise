@@ -548,6 +548,10 @@ button.ychip { font: inherit; font-size: 13px; color: var(--text); }
 .kvrow.solo small { display: block; color: var(--muted); font-size: 13px; margin-top: 3px; }
 .kvrow.solo .ghost { min-width: 64px; }
 .kvrow.solo .ghost[aria-pressed="true"] { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+/* reminders */
+.remlist { margin-top: 12px; border-top: 1px solid var(--line); }
+.remlist .hrow { padding: 11px 0; }
+.kvrow.solo .ghost:disabled { opacity: .6; }
 .bkcard .bk-t { display: flex; gap: 12px; align-items: flex-start; }
 .bkcard .ic { width: 38px; height: 38px; border-radius: 12px; background: var(--accent-soft); display: grid; place-items: center; font-size: 18px; flex: none; }
 .bkcard p { margin: 4px 0 0; }

@@ -4,7 +4,7 @@ A phone web app for getting your life back on track. Habits you're cutting get a
 
 **Open it:** https://shootc.github.io/stepwise/ (then add it to your home screen, see below).
 
-It runs fully in the browser and works offline once installed. All data stays on the phone, in the browser's built-in database (IndexedDB). There are no accounts, servers or tracking.
+It runs fully in the browser and works offline once installed. All data stays on the phone, in the browser's built-in database (IndexedDB). There are no accounts or tracking. The one server is for optional reminders, and it only knows reminder times (see below).
 
 ## Habit types
 
@@ -34,6 +34,7 @@ It runs fully in the browser and works offline once installed. All data stays on
 - **Daily copies.** The app keeps a copy of everything from the start of each of the last 14 days, plus one from just before any restore or reset. **More → Your data → Go back to an earlier day** undoes a mistake, and the welcome screen offers it after a reset.
 - **Home-screen shortcuts.** On Android, press and hold the app icon for **Quick log**, **Urge SOS** and **Journal**. Quick log lists every habit with its one-tap button.
 - **Haptics.** A short buzz on each log and a longer one when you hit a goal, where the phone supports it. Turn it off under More.
+- **Reminders.** Optional notifications that arrive even when the app is closed: a reminder for any good habit (pick a time and days), a nudge at or before your work stop time, an evening check-in and the Sunday weekly review. A reminder is skipped when you have already done it, and for the rest of the week once a weekly goal is hit. Notifications have buttons to log it (Done, +1, Clock out) or to be reminded again later. Turn them on under **More → Reminders**. On iPhone they need iOS 16.4 or later and the app on the home screen.
 
 ## Code layout
 
@@ -42,6 +43,9 @@ It runs fully in the browser and works offline once installed. All data stays on
 - `journal.js`: the Journal tab, encryption, and the content loader.
 - `grow.js`: the Grow tab, lesson reader, step-by-step exercise engine, and the SOS anger, anxious and low options.
 - `life.js`: the life plan, life wheel, goals, and the weekly review.
+- `reminders.js`: reminder settings, and keeping the reminder server up to date with reminder times and which ones are already done today.
+- `sw.js`: the service worker. Caches the app for offline use, shows reminders when they arrive (writing the words from the data on the phone), and handles the notification buttons.
+- `server/`: the reminder server, a Cloudflare Worker with a D1 database. It stores a push address, time zone, reminder times and random ids, never habit names or notes. Messages are encrypted for the phone (RFC 8291) and signed (VAPID, RFC 8292) using only WebCrypto. A cron trigger checks for due reminders every minute. See [server/README.md](server/README.md).
 - `old-address/`: the page that keeps the old address (shootc.github.io/puffdown) forwarding here. It is published from the separate [ShootC/puffdown](https://github.com/ShootC/puffdown) repo.
 - `scripts/serve.js`: local dev server. Run `node scripts/serve.js` and open http://localhost:8765/stepwise/ (the old address is at /puffdown/).
 - `content/*.json`: lesson content, one file per area. The format is in [content/README.md](content/README.md). Check a file with `node scripts/validate-content.js content/<file>.json`.
