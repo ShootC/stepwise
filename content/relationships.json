@@ -1,0 +1,500 @@
+{
+  "id": "relationships",
+  "title": "Closer relationships",
+  "icon": "❤️",
+  "summary": "Small, everyday ways to feel closer to the people who matter to you",
+  "intro": "Close relationships are one of the biggest sources of health and happiness. They're built less by grand gestures than by small moments: noticing, thanking, celebrating and making up. These 8 short lessons cover those everyday habits, with partners, family and friends. For talking through problems and speaking up for yourself, see the Communication and Assertiveness paths.",
+  "safety": "If a relationship involves threats, violence, control or fear, your safety comes first, and these skills are not the fix. Call the National Domestic Violence Hotline at 1-800-799-7233 or text START to 88788. You can call or text 988 (the 988 Suicide & Crisis Lifeline) at any time, and call 911 if you are in danger right now.",
+  "lessons": [
+    {
+      "id": "relationships-01",
+      "title": "Why connection matters",
+      "minutes": 3,
+      "blocks": [
+        { "p": "When people look back on what mattered most in their lives, they rarely start with work or money. They talk about the people they loved." },
+        { "p": "Connection isn't just nice to have. It's one of the strongest links to health that researchers have found." },
+        { "h": "What the research shows" },
+        { "p": "A 2010 review pooled 148 studies with more than 300,000 people. People with stronger social relationships were about 50% more likely to survive over the course of the studies than people with weaker ones. The authors found the effect was in the same range as well-known health risks." },
+        { "p": "These studies show a link, and many things can play a part. But the pattern held across ages, for men and women, and for people who started out healthy or sick." },
+        { "h": "How close you feel matters" },
+        { "p": "In that review, measures of how involved people were in their relationships predicted survival more strongly than simple ones, like whether someone lived alone. One or two people you can really talk to can count for more than a crowd of casual friends." },
+        { "h": "Small things, often" },
+        { "p": "Closeness is built mostly from small moments repeated over time: a text, a laugh, real attention at dinner, a thank-you. This path focuses on those everyday habits:" },
+        { "list": [
+          "Noticing when someone reaches out for your attention (lesson 2).",
+          "Saying specific thanks (lesson 3) and celebrating good news (lesson 4).",
+          "Putting the phone down (lesson 5) and going a little deeper (lesson 6).",
+          "Making up after a fight (lesson 7) and keeping friendships going (lesson 8)."
+        ] },
+        { "example": "Since his divorce, Marcus mostly talks to people at work. He decides to start small: one text a day to a friend or family member. Two weeks in, he's had coffee with an old friend and a long call with his brother. He still feels lonely some nights, but less often." },
+        { "tip": "This path is about feeling closer. For working through problems and saying what you need, the Communication and Assertiveness paths go deeper." }
+      ],
+      "practice": "Send one message today to someone you've been meaning to reach out to. Keep it simple: \"Thinking of you. How are you doing?\"",
+      "reflect": "Who do you feel closest to right now? Who would you like to feel closer to?",
+      "sources": [
+        { "label": "Holt-Lunstad, Smith and Layton (2010): Social relationships and mortality risk, a meta-analytic review", "url": "https://doi.org/10.1371/journal.pmed.1000316" }
+      ]
+    },
+    {
+      "id": "relationships-02",
+      "title": "Notice when someone reaches for you",
+      "minutes": 3,
+      "blocks": [
+        { "p": "Your partner says, \"Look at that bird.\" A friend texts you a meme. Your kid holds up a drawing. These moments are easy to miss, but each one is a small reach for your attention." },
+        { "p": "Relationship researcher John Gottman calls these **bids**. A bid is any attempt to connect: a question, a comment, a touch, a joke, even a sigh." },
+        { "h": "Three ways to respond" },
+        { "list": [
+          "**Turning toward.** You notice and respond, even briefly. \"Oh, it's a cardinal.\"",
+          "**Turning away.** You miss it or ignore it. You keep scrolling, or you don't look up.",
+          "**Turning against.** You respond with irritation. \"Can't you see I'm busy?\""
+        ] },
+        { "p": "Turning away is usually not on purpose. You're tired, distracted or busy. But over time, missed bids can leave people feeling unseen, and they may stop reaching out." },
+        { "h": "Everyday moments add up" },
+        { "p": "In one study, Gottman's team watched 49 newlywed couples during an ordinary dinnertime chat, then during a talk about a disagreement. Couples who were more playful and engaged with each other over dinner showed more humor and affection during the disagreement. The study shows a link, not proof of cause, but it fits the idea that small moments matter." },
+        { "h": "How to turn toward more" },
+        { "list": [
+          "**Listen for the hidden ask.** \"Long day\" may mean \"ask me about it.\"",
+          "**Respond small.** A nod, a \"huh, really?\" or a hand on the arm. It doesn't have to be big.",
+          "**Look up from the screen** when someone starts talking, even for 30 seconds.",
+          "**If now is bad, say when.** \"I want to hear this. Give me five minutes to finish this email.\""
+        ] },
+        { "example": "Tanya's husband says, \"My back is killing me,\" while she's reading. Old Tanya would murmur \"mm\" without looking up. Today she puts the book down and asks, \"Again? Was it all the lifting at work?\" They talk for two minutes. It's a small thing, and he goes to bed in a better mood." },
+        { "p": "Bids go both ways. Notice your own too. If yours often get missed, it can help to say plainly what you'd like, which the Communication path covers." },
+        { "tip": "You don't have to catch every bid. Catching a few more than you do now is enough to make a difference you can feel." }
+      ],
+      "practice": "Today, catch three bids from people around you and turn toward each one.",
+      "reflect": "Think of someone close to you. How do they usually reach out for your attention, and how do you tend to respond?",
+      "sources": [
+        { "label": "Driver and Gottman (2004): Daily marital interactions and positive affect during marital conflict among newlywed couples", "url": "https://doi.org/10.1111/j.1545-5300.2004.00024.x" },
+        { "label": "Gottman Institute: Turn towards instead of away", "url": "https://www.gottman.com/blog/turn-toward-instead-of-away/" }
+      ]
+    },
+    {
+      "id": "relationships-03",
+      "title": "Say thank you, specifically",
+      "minutes": 3,
+      "blocks": [
+        { "p": "\"Thanks\" is easy to say on autopilot. \"Thank you for picking up the kids so I could finish my shift. That was really thoughtful\" lands very differently." },
+        { "h": "Gratitude brings people closer" },
+        { "p": "Psychologist Sara Algoe studies how gratitude works in relationships. She describes it as a way to find, remind and bind: it helps you notice good people, reminds you of good relationships, and brings you closer." },
+        { "p": "In one study, couples kept a daily diary for two weeks. On days when people felt more grateful toward their partner, they tended to feel more connected and more satisfied with the relationship the next day." },
+        { "h": "Make it about them" },
+        { "p": "Later work looked at how people say thank you. Couples were filmed while one partner thanked the other for something. When the thanks praised the other person, like \"you're so thoughtful,\" the person being thanked felt more understood and cared for, and more loving toward their partner." },
+        { "h": "A three-part thank-you" },
+        { "steps": [
+          "**What they did.** Be specific. \"You stayed up to help me with my resume.\"",
+          "**What it says about them.** \"You're so generous with your time.\"",
+          "**What it meant to you.** \"I felt a lot less alone in this job search.\""
+        ] },
+        { "example": "Darnell's coworker covered his phones for an hour when his daughter got sick at school. The next day he tells her, \"Thanks for jumping in yesterday without even asking what happened. You're a great teammate. I could just go and not worry.\" She smiles all morning." },
+        { "h": "It means more than you think" },
+        { "p": "People often hold back because they worry a thank-you will feel awkward. In a set of experiments, people who wrote thank-you letters underestimated how happy and surprised the people who got them would feel, and overestimated how awkward it would be." },
+        { "h": "Make it a habit" },
+        { "p": "You don't need a big moment. Look for the small things people do every day: making coffee, sending a quick text, remembering something you said. Thank them for one of those things." },
+        { "tip": "A written thank-you, in a note or a text, can be easier to give than a spoken one, and they get to keep it." }
+      ],
+      "tool": "appreciation-note",
+      "practice": "Thank one person today using all three parts: what they did, what it says about them, and what it meant to you.",
+      "reflect": "Who has done something for you lately that you haven't fully thanked them for?",
+      "sources": [
+        { "label": "Algoe, Gable and Maisel (2010): It's the little things, everyday gratitude as a booster shot for romantic relationships", "url": "https://doi.org/10.1111/j.1475-6811.2010.01273.x" },
+        { "label": "Algoe, Kurtz and Hilaire (2016): Putting the \"you\" in \"thank you\"", "url": "https://doi.org/10.1177/1948550616651681" },
+        { "label": "Kumar and Epley (2018): Undervaluing gratitude", "url": "https://doi.org/10.1177/0956797618772506" }
+      ]
+    },
+    {
+      "id": "relationships-04",
+      "title": "Celebrate their good news",
+      "minutes": 3,
+      "blocks": [
+        { "p": "When something good happens, most of us want to tell someone. How that person responds can make the good news feel bigger, or smaller." },
+        { "p": "Psychologist Shelly Gable and her colleagues studied what happens when people share good news. Sharing good events was linked to feeling better, over and above the good event itself. And people whose partners usually responded with enthusiasm felt closer and more satisfied in their relationships." },
+        { "h": "Four ways to respond" },
+        { "p": "Say your friend tells you, \"I got the job!\" You could respond in one of four ways:" },
+        { "list": [
+          "**Active and constructive:** \"That's amazing! You worked so hard for this. What did they say? When do you start?\"",
+          "**Passive and constructive:** \"Oh, nice.\" Then back to your phone.",
+          "**Active and destructive:** \"Are you sure? That commute is going to be awful.\"",
+          "**Passive and destructive:** \"Did you see my text about dinner?\""
+        ] },
+        { "p": "In the research, only the first kind added to the benefits of sharing. A quiet \"nice\" may feel kind, but it doesn't do the same work." },
+        { "h": "How to do it" },
+        { "list": [
+          "**Show real interest.** Ask questions. \"How did you find out? What was the best part?\"",
+          "**Let them relive it.** People enjoy telling the story. Give them room.",
+          "**Match their energy.** Smile, lean in, put the phone down.",
+          "**Save the worries for later.** If you have real concerns, raise them another day. Today is for celebrating."
+        ] },
+        { "example": "Kim's teenage son says he made the varsity team. She's tired, and her first thought is the cost of the gear. She sets that aside and says, \"Varsity! Tell me everything. What did the coach say?\" He talks for ten minutes, which hasn't happened in weeks." },
+        { "h": "Small news counts too" },
+        { "p": "Good news doesn't have to be big. A great parking spot, a compliment from a boss, a recipe that worked. Every small share is a chance to connect." },
+        { "tip": "Notice who in your life responds to your good news with real enthusiasm. Share more with them, and thank them for it." }
+      ],
+      "tool": "connection-plan",
+      "practice": "The next time someone shares something good today, ask at least two questions about it.",
+      "reflect": "When you share good news, who responds in a way that makes you feel great? What do they do?",
+      "sources": [
+        { "label": "Gable, Reis, Impett and Asher (2004): What do you do when things go right?", "url": "https://doi.org/10.1037/0022-3514.87.2.228" }
+      ]
+    },
+    {
+      "id": "relationships-05",
+      "title": "Phone-free time together",
+      "minutes": 3,
+      "blocks": [
+        { "p": "You're at dinner together, and both of you are looking at your phones. Nobody meant to be rude. It just happened." },
+        { "p": "Phones are great for staying in touch with people who are far away. But they can quietly crowd out the people right in front of you." },
+        { "h": "What the research says" },
+        { "p": "In one experiment, more than 300 people went out for a meal with friends or family. Some were asked to keep their phones on the table, and others to put them away. With phones out, people felt more distracted, and that made them enjoy the time together less." },
+        { "p": "Surveys of couples have found that people who say their partner often snubs them for a phone, sometimes called \"phubbing,\" tend to be less satisfied with the relationship. Surveys like these show a link, not proof that phones cause the problem." },
+        { "h": "Make phone-free time a habit" },
+        { "list": [
+          "**Pick a time.** Dinner, the first 15 minutes after you get home, or the hour before bed.",
+          "**Pick a place.** Keep phones off the dinner table or out of the bedroom.",
+          "**Use a basket or a shelf.** Put phones away together, out of reach.",
+          "**Agree on it together.** It works better as a shared plan than as a rule one person enforces.",
+          "**Allow exceptions.** If you're waiting on an important call, say so up front."
+        ] },
+        { "example": "Chris and Jamie both scroll at dinner. They agree to try one week of phones in a basket by the door from 6 to 7. The first night feels awkward. By Thursday they're laughing about a story from Jamie's work, and they decide to keep it going on weeknights." },
+        { "h": "When you do need your phone" },
+        { "p": "Say it out loud: \"Sorry, I need to answer this one from my mom.\" Naming it shows the person in front of you that they still matter." },
+        { "tip": "When you catch yourself reaching for your phone around someone you care about, take it as a cue to ask them a question instead." }
+      ],
+      "tool": "connection-plan",
+      "practice": "Choose one stretch of time today to spend with someone with your phone out of sight.",
+      "reflect": "When does your phone most often get in the way of time with the people you care about?",
+      "sources": [
+        { "label": "Dwyer, Kushlev and Dunn (2018): Smartphone use undermines enjoyment of face-to-face social interactions", "url": "https://doi.org/10.1016/j.jesp.2017.10.007" },
+        { "label": "Roberts and David (2016): Partner phubbing and relationship satisfaction among romantic partners", "url": "https://doi.org/10.1016/j.chb.2015.07.058" }
+      ]
+    },
+    {
+      "id": "relationships-06",
+      "title": "Go a little deeper",
+      "minutes": 3,
+      "blocks": [
+        { "p": "You can talk to someone every day and still not know what they're hoping for, worried about or proud of. Everyday talk tends to stay on logistics: who's picking up, what's for dinner, did the bill get paid." },
+        { "p": "Closeness grows when people share a bit more of themselves, little by little, and both take turns." },
+        { "h": "The closeness experiment" },
+        { "p": "In a well-known study, psychologist Arthur Aron and his colleagues paired up strangers. Some pairs took turns asking and answering questions that got a little more personal as they went. Others made small talk for the same 45 minutes. The pairs who went deeper ended up feeling closer." },
+        { "p": "The key was that the sharing was gradual and went both ways. Each person opened up a little, and the other met them there." },
+        { "h": "Questions to try" },
+        { "p": "Start light, and go deeper only if it feels right for both of you." },
+        { "list": [
+          "\"What was the best part of your week?\"",
+          "\"What's something you're looking forward to?\"",
+          "\"What did you love doing as a kid?\"",
+          "\"What's something you've changed your mind about?\"",
+          "\"What's been on your mind lately?\"",
+          "\"What are you proud of that most people don't know about?\"",
+          "\"Is there anything you'd like more help with from me?\""
+        ] },
+        { "h": "How to make it work" },
+        { "list": [
+          "**Ask open questions,** ones that can't be answered with yes or no.",
+          "**Share back.** If they open up, offer something of your own.",
+          "**Listen more than you fix.** Curiosity beats advice. The Communication path has more on listening.",
+          "**Respect a pass.** Anyone can skip a question."
+        ] },
+        { "example": "On a long drive, Aisha asks her dad, \"What were you like at my age?\" He's quiet for a moment, then tells her about his first job and how scared he was moving to a new city. She's known him her whole life and never heard the story." },
+        { "tip": "Car rides, walks and cooking together are good times for deeper talk. Side by side can feel easier than face to face." }
+      ],
+      "tool": "connection-plan",
+      "practice": "Ask someone close to you one question from the list today, and share your own answer too.",
+      "reflect": "Who would you like to know better? What would you want to ask them?",
+      "sources": [
+        { "label": "Aron and others (1997): The experimental generation of interpersonal closeness", "url": "https://doi.org/10.1177/0146167297234003" }
+      ]
+    },
+    {
+      "id": "relationships-07",
+      "title": "Making up after a fight",
+      "minutes": 3,
+      "blocks": [
+        { "p": "Every close relationship has conflict. The fight itself usually isn't the biggest problem. What matters more is what happens afterward, and whether you find your way back to each other." },
+        { "h": "First, calm down" },
+        { "p": "When you're very upset, your body goes into fight-or-flight. Your heart races, and it gets hard to listen or think clearly. Gottman calls this being flooded." },
+        { "p": "If either of you is flooded, take a break of at least 20 minutes and say when you'll come back: \"I need half an hour, then I want to finish this.\" Use the time to calm your body, not to plan your comeback. The Communication path's lesson on repair and breaks covers this in more detail." },
+        { "h": "The repair talk" },
+        { "p": "Once you're both calm, come back to it. Not to win the fight again, but to understand it." },
+        { "steps": [
+          "**Take turns saying how you felt.** Use feeling words: hurt, scared, embarrassed, unheard. No blaming yet.",
+          "**Share how you each saw it.** Two people can remember the same fight very differently, and both views can make sense.",
+          "**Look for what set it off.** Were you tired, stressed or already hurt about something else?",
+          "**Own your part,** even if it was small. \"I raised my voice, and I'm sorry.\"",
+          "**Agree on one thing to try next time.** \"When I'm stressed after work, I'll say so before we talk about money.\""
+        ] },
+        { "example": "Sofia and Ray blew up over his mother's visit, and Ray walked out. That night, once they'd both cooled off, they sat down. Sofia said she felt dismissed. Ray said he felt caught in the middle, and he apologized for leaving without a word. She admitted she'd brought it up when he was exhausted. They agreed to plan visits on weekends, not right after work." },
+        { "h": "Owning your part" },
+        { "p": "This step is often the hardest, and it can do the most good. A real apology names what you did, shows you understand how it affected the other person, and doesn't end in \"but.\" The Communication path's lesson on apologizing and forgiving goes deeper." },
+        { "h": "When repair isn't enough" },
+        { "p": "If the same fights keep coming back, or you can't talk without it turning ugly, a couples or family counselor can help. If anyone feels afraid or unsafe, it isn't a communication problem. See the safety note at the top of this path." },
+        { "tip": "Repair can also happen in the middle of a fight: a joke, a touch, \"Can we start over?\" When the other person offers one, try to accept it." }
+      ],
+      "tool": "repair-planner",
+      "practice": "Think of a recent argument that never got fully talked through. Use the Repair talk planner to get ready to come back to it.",
+      "reflect": "After a fight, what helps you feel close again? What gets in the way?",
+      "sources": [
+        { "label": "Gottman Institute: Physiological self-soothing", "url": "https://www.gottman.com/blog/weekend-homework-assignment-physiological-self-soothing/" },
+        { "label": "Gottman Institute: R is for repair", "url": "https://www.gottman.com/blog/r-is-for-repair/" }
+      ]
+    },
+    {
+      "id": "relationships-08",
+      "title": "Keep your friendships going",
+      "minutes": 3,
+      "blocks": [
+        { "p": "Adult friendships rarely end with a fight. More often they fade. Jobs, kids, moves and busy weeks add up, and one day you realize you haven't talked in a year." },
+        { "p": "Friendships need ongoing time and effort, like any relationship. The good news is that the effort can be small." },
+        { "h": "Friendship takes time" },
+        { "p": "Communication researcher Jeffrey Hall studied how adults make friends. The more hours people spent together, the closer they became, and time spent doing fun things together helped most. By his estimates, it took roughly 50 hours to go from acquaintance to casual friend, about 90 to become friends, and over 200 to become close friends." },
+        { "p": "Those hours don't have to come all at once. They add up from coffees, walks, games, calls and helping with a move." },
+        { "h": "Ways to keep in touch" },
+        { "list": [
+          "**Make it regular.** A standing call, a monthly breakfast, a weekly game night. Routines take the work out of planning.",
+          "**Lower the bar.** A two-line text counts. So does a photo that made you think of them.",
+          "**Bring them along.** Invite a friend to things you already do: the gym, errands, a dog walk.",
+          "**Remember the details.** Put birthdays and big days in your calendar, and ask how the job interview went.",
+          "**Be the one who reaches out.** Don't keep score. Plenty of people are waiting for someone else to go first."
+        ] },
+        { "example": "Jess realized she'd drifted from her college friends. She started a group chat and suggested a video call on the first Sunday of each month. Some months only two people show up. But a year later, the group is closer than it's been in a decade." },
+        { "h": "Making new friends" },
+        { "p": "If your circle is small, look for ways to see the same people again and again: a class, a team, a club, a volunteer shift or a faith community. Pick one and keep showing up, so the hours can add up." },
+        { "tip": "Reaching out after a long gap can feel awkward. Try: \"I was just thinking about you and realized it's been way too long. How are you?\"" }
+      ],
+      "tool": "connection-plan",
+      "practice": "Reach out to one friend you haven't talked to in a while, and suggest a specific time to catch up.",
+      "reflect": "Which friendship would you like to bring back to life? What's one small step you could take this week?",
+      "sources": [
+        { "label": "Hall (2019): How many hours does it take to make a friend?", "url": "https://doi.org/10.1177/0265407518761225" }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "id": "appreciation-note",
+      "title": "Appreciation note",
+      "icon": "💌",
+      "summary": "Write a specific thank-you to someone who matters to you",
+      "minutes": 5,
+      "save": "journal",
+      "steps": [
+        {
+          "type": "text",
+          "key": "who",
+          "title": "Who do you want to thank?",
+          "placeholder": "For example: my sister",
+          "long": false
+        },
+        {
+          "type": "text",
+          "key": "what",
+          "title": "What did they do?",
+          "help": "Be specific. A small, everyday thing counts.",
+          "placeholder": "For example: she called to check on me after my bad day at work",
+          "long": true
+        },
+        {
+          "type": "text",
+          "key": "says",
+          "title": "What does it say about them?",
+          "help": "Praise the person, not just the favor. Are they thoughtful, generous, patient, funny, brave?",
+          "placeholder": "For example: she always makes time for me, even when she's swamped",
+          "long": true
+        },
+        {
+          "type": "text",
+          "key": "meant",
+          "title": "What did it mean to you?",
+          "placeholder": "For example: I felt like someone had my back",
+          "long": true
+        },
+        {
+          "type": "text",
+          "key": "message",
+          "title": "Put it together",
+          "help": "Write it the way you'd say it or text it: what they did, what it says about them, and what it meant to you.",
+          "long": true
+        },
+        {
+          "type": "choice",
+          "key": "share",
+          "title": "How will you share it?",
+          "options": ["Say it in person", "Text or message", "Write a note or card", "Call them", "Keep it for now"],
+          "multi": false,
+          "other": false
+        },
+        {
+          "type": "info",
+          "title": "Send it",
+          "text": "If you can, share it today while it's fresh. It doesn't need to be perfect.\nPeople tend to underestimate how much a thank-you means to the person who gets it, and to overestimate how awkward it will feel."
+        }
+      ]
+    },
+    {
+      "id": "repair-planner",
+      "title": "Repair talk planner",
+      "icon": "🩹",
+      "summary": "Get ready to talk through a fight and find your way back",
+      "minutes": 10,
+      "save": "journal",
+      "steps": [
+        {
+          "type": "scale",
+          "key": "calm",
+          "title": "How calm are you right now?",
+          "min": 1,
+          "max": 10,
+          "labels": { "1": "Very upset", "5": "Settling", "10": "Calm" },
+          "advice": [
+            { "upTo": 4, "text": "You're still pretty stirred up. Take a break of at least 20 minutes first: a walk, slow breathing, anything that calms your body. Then come back to this." },
+            { "upTo": 7, "text": "Getting there. Take a few slow breaths before you carry on." },
+            { "upTo": 10, "text": "Good. This is a fine time to plan." }
+          ]
+        },
+        {
+          "type": "text",
+          "key": "happened",
+          "title": "What happened?",
+          "help": "Just the facts, as a camera would have seen it.",
+          "long": true
+        },
+        {
+          "type": "text",
+          "key": "felt",
+          "title": "What did you feel?",
+          "help": "Feeling words: hurt, scared, embarrassed, ignored, angry, sad.",
+          "long": false
+        },
+        {
+          "type": "text",
+          "key": "theirs",
+          "title": "How might they have seen it?",
+          "help": "What might they have felt or needed? You don't have to agree to understand.",
+          "long": true
+        },
+        {
+          "type": "text",
+          "key": "trigger",
+          "title": "What set it off?",
+          "help": "Were either of you tired, stressed or already upset about something else?",
+          "long": true
+        },
+        {
+          "type": "text",
+          "key": "part",
+          "title": "Your part",
+          "help": "What did you do that you'd like to own, even something small?",
+          "placeholder": "For example: I raised my voice and brought up old stuff",
+          "long": true
+        },
+        {
+          "type": "text",
+          "key": "opener",
+          "title": "How will you start the talk?",
+          "help": "Start gently and talk about you, not them. For example: \"I've been thinking about our fight. I'm sorry I ___. Can we talk about it?\"",
+          "long": true
+        },
+        {
+          "type": "text",
+          "key": "nexttime",
+          "title": "One thing to try next time",
+          "placeholder": "For example: if one of us gets too heated, we'll take a 30-minute break",
+          "long": false
+        },
+        {
+          "type": "info",
+          "title": "Before you talk",
+          "text": "Pick a calm time when neither of you is tired, hungry or rushed. Listen to understand, not to win. If it heats up again, take another break.\nIf you ever feel afraid or unsafe, put your safety first. Call the National Domestic Violence Hotline at 1-800-799-7233 or text START to 88788, or call 911 if you are in danger right now."
+        }
+      ]
+    },
+    {
+      "id": "connection-plan",
+      "title": "Connection plan",
+      "icon": "🤝",
+      "summary": "Plan small, regular ways to stay close to your people",
+      "minutes": 8,
+      "save": "plan",
+      "steps": [
+        {
+          "type": "info",
+          "title": "Your connection plan",
+          "text": "Small, regular moments build closeness. This plan helps you make room for them. You can edit it any time from the Closer relationships path."
+        },
+        {
+          "type": "list",
+          "key": "people",
+          "title": "Your people",
+          "help": "Who matters most to you right now? Partner, family, friends.",
+          "placeholder": "For example: my brother Dev",
+          "min": 1,
+          "max": 8
+        },
+        {
+          "type": "text",
+          "key": "reach",
+          "title": "Who will you reach out to this week, and how?",
+          "placeholder": "For example: call Grandma on Sunday, text Mike about lunch",
+          "long": true
+        },
+        {
+          "type": "text",
+          "key": "ritual",
+          "title": "A regular ritual to keep",
+          "help": "Something that repeats, so you don't have to plan it each time.",
+          "placeholder": "For example: Friday pizza night, or a monthly call with college friends",
+          "long": false
+        },
+        {
+          "type": "list",
+          "key": "phonefree",
+          "title": "Your phone-free times",
+          "placeholder": "For example: dinner",
+          "min": 1,
+          "max": 4
+        },
+        {
+          "type": "text",
+          "key": "goodnews",
+          "title": "When someone shares good news, I'll…",
+          "placeholder": "For example: put my phone down and ask two questions",
+          "long": false
+        },
+        {
+          "type": "text",
+          "key": "thanks",
+          "title": "Who will you thank this week, and for what?",
+          "placeholder": "For example: my partner, for handling the bills",
+          "long": false
+        },
+        {
+          "type": "text",
+          "key": "grow",
+          "title": "One way to deepen a friendship or meet new people",
+          "placeholder": "For example: join the Tuesday pickup basketball game",
+          "long": false
+        }
+      ]
+    }
+  ],
+  "prompts": [
+    { "id": "relationships-p01", "text": "Who could you reach out to today, even with a quick message? What would you say?", "when": "morning", "tags": ["relationships", "connection"] },
+    { "id": "relationships-p02", "text": "Who will you see today? How could you show them a bit more attention than usual?", "when": "morning", "tags": ["relationships", "attention"] },
+    { "id": "relationships-p03", "text": "Who has done something for you lately that you could thank them for today?", "when": "morning", "tags": ["relationships", "gratitude"] },
+    { "id": "relationships-p04", "text": "When could you spend some phone-free time with someone today?", "when": "morning", "tags": ["relationships", "phone"] },
+    { "id": "relationships-p05", "text": "What was your best moment with another person today? What made it good?", "when": "evening", "tags": ["relationships", "connection"] },
+    { "id": "relationships-p06", "text": "Did someone reach for your attention today? How did you respond, and how would you like to respond next time?", "when": "evening", "tags": ["relationships", "bids"] },
+    { "id": "relationships-p07", "text": "Did anyone share good news with you today? How did you respond?", "when": "evening", "tags": ["relationships", "good-news"] },
+    { "id": "relationships-p08", "text": "Was there a moment of tension with someone today? What would help you feel close again?", "when": "evening", "tags": ["relationships", "repair"] },
+    { "id": "relationships-p09", "text": "What did someone do for you today, big or small? What does it say about them?", "when": "evening", "tags": ["relationships", "gratitude"] },
+    { "id": "relationships-p10", "text": "Who do you feel closest to right now? What makes that relationship work?", "when": "any", "tags": ["relationships", "connection"] },
+    { "id": "relationships-p11", "text": "Which friendship has faded that you miss? What would a small first step back look like?", "when": "any", "tags": ["relationships", "friendship"] },
+    { "id": "relationships-p12", "text": "What's something about someone close to you that you'd like to know but have never asked?", "when": "any", "tags": ["relationships", "closeness"] },
+    { "id": "relationships-p13", "text": "Think of the last fight you had with someone you love. What was your part in it, and what was really going on underneath?", "when": "any", "tags": ["relationships", "repair"] },
+    { "id": "relationships-p14", "text": "How does your phone affect the time you spend with people? What's one change you'd like to try?", "when": "any", "tags": ["relationships", "phone"] },
+    { "id": "relationships-p15", "text": "Who makes you feel heard? What do they do that you could do for someone else?", "when": "any", "tags": ["relationships", "role-models"] },
+    { "id": "relationships-p16", "text": "When do you feel lonely, even around people? What would help you feel more connected in those moments?", "when": "any", "tags": ["relationships", "feelings"] }
+  ],
+  "quotes": []
+}

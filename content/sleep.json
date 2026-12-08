@@ -1,0 +1,328 @@
+{
+  "id": "sleep",
+  "title": "Sleep",
+  "icon": "🌙",
+  "summary": "A steady wake time, a calm wind-down, and what to do when you can't sleep",
+  "intro": "Good sleep makes almost everything else easier, from your mood to your cravings to your patience. These 8 short lessons cover how sleep works, a steady schedule, winding down, what to do when you can't sleep, and the things that quietly get in the way. Read about one a day and try the tools as you go.",
+  "safety": "If you snore loudly, gasp or stop breathing in your sleep, or have trouble sleeping most nights for 3 months or more, see a doctor. Sleep apnea and long-term insomnia are common and treatable. Never drive when you feel drowsy.",
+  "lessons": [
+    {
+      "id": "sleep-01",
+      "title": "How sleep works: your sleep drive and body clock",
+      "minutes": 3,
+      "blocks": [
+        { "p": "Two systems decide when you feel sleepy. Once you know how they work, most sleep advice starts to make sense." },
+        { "h": "Sleep drive" },
+        { "p": "From the moment you wake up, pressure to sleep slowly builds. The longer you are awake, the stronger it gets. Sleep releases it, and you wake up with the pressure low again." },
+        { "p": "This is why a long nap or a late lie-in can make the next night harder. You use up some of the drive you needed at bedtime." },
+        { "h": "Body clock" },
+        { "p": "Your body also runs on an internal clock that repeats about every 24 hours. It nudges you to feel alert during the day and sleepy at night, whether or not you have been awake a long time." },
+        { "p": "Light and dark have the biggest effect on this clock. Daylight in the morning helps set it. Bright light late in the evening, from overhead lights and screens, can push it later." },
+        { "h": "When the two line up" },
+        { "p": "You fall asleep most easily when both systems point the same way: a full day of sleep drive, and a body clock that says it's night. A lot of sleep trouble comes from the two drifting apart." },
+        { "list": [
+          "A long lie-in on Sunday shifts your clock later, so on Sunday night you're wide awake at bedtime.",
+          "A nap late in the afternoon spends sleep drive you needed for the night.",
+          "A bright phone in bed tells your clock it's still daytime."
+        ] },
+        { "example": "Jess wondered why she couldn't sleep on Sunday nights. On weekends she slept until 10 and napped on the couch. By Sunday at 11 PM her body had only been awake for 13 hours, with a nap in the middle. Of course she wasn't sleepy." },
+        { "p": "The lessons in this path are about lining the two systems back up. The biggest lever is surprisingly simple, and it's the next lesson." },
+        { "tip": "You can't force sleep. You can set up the conditions for it, and that's what this path is about." }
+      ],
+      "practice": "Notice when you start to feel sleepy tonight, and what you were doing in the hour before.",
+      "reflect": "What usually happens in the hour before you go to bed, and how do you think it affects your sleep?",
+      "sources": [
+        { "label": "Borbély et al. 2016: The two-process model of sleep regulation", "url": "https://doi.org/10.1111/jsr.12371" },
+        { "label": "NIGMS: Circadian rhythms", "url": "https://www.nigms.nih.gov/education/fact-sheets/Pages/circadian-rhythms.aspx" }
+      ]
+    },
+    {
+      "id": "sleep-02",
+      "title": "A steady wake time is your anchor",
+      "minutes": 3,
+      "blocks": [
+        { "p": "If you change one thing about your sleep, make it this: get up at about the same time every day, weekends included." },
+        { "p": "It sounds backward. Most people try to fix sleep from the bedtime end. But you can't make yourself fall asleep. You can make yourself get up." },
+        { "h": "Why the wake time matters most" },
+        { "p": "Your wake time sets your body clock for the day ahead. It also starts the clock on your sleep drive, so a steady wake time makes you sleepy at about the same time each night." },
+        { "p": "When your wake time jumps around, your body clock never settles. Sleeping in two hours on Saturday is a bit like flying two time zones west on Friday night and back again on Sunday." },
+        { "h": "Regular sleep and health" },
+        { "p": "A large study tracked the sleep of about 60,000 adults with wrist sensors for a week, then followed them for years. People with the most regular sleep had a lower risk of dying during the study than people with the least regular sleep. Regularity predicted this better than how long people slept." },
+        { "p": "A study like this can't prove that regular sleep causes better health. But it fits with what we know about the body clock, and a steady schedule costs nothing to try." },
+        { "h": "Making it stick" },
+        { "list": [
+          "Pick a wake time you can keep on workdays and days off. Within about 30 minutes is close enough.",
+          "Get light soon after you get up. Open the curtains, or step outside for a few minutes.",
+          "Put the alarm across the room, so you have to stand up to turn it off.",
+          "After a bad night, still get up at your time. You'll be sleepier the next night, and that helps."
+        ] },
+        { "example": "Marcus slept until 11 on weekends and dreaded Sunday nights, when he lay awake until 2. He set his alarm for 7:30 every day, even Saturday. The first two weekends were rough. By the third, he was getting sleepy by 11 on Sunday night without trying." },
+        { "tip": "In Stepwise, the Sleep schedule habit holds your wake time and checks each morning whether you were up within 30 minutes of it." }
+      ],
+      "practice": "Choose your wake time for the next two weeks, the same on workdays and days off, and set the alarm now.",
+      "reflect": "What would make it hard to get up at the same time every day, and how could you handle that?",
+      "sources": [
+        { "label": "Windred et al. 2024: Sleep regularity and mortality risk", "url": "https://doi.org/10.1093/sleep/zsad253" }
+      ]
+    },
+    {
+      "id": "sleep-03",
+      "title": "Find your sleep window",
+      "minutes": 3,
+      "blocks": [
+        { "p": "Once you have a wake time, the next question is when to go to bed. The answer comes from counting back." },
+        { "h": "How much sleep you need" },
+        { "p": "Experts from two sleep science groups reviewed the research and agreed that adults should sleep 7 or more hours a night on a regular basis. Sleeping less than that, night after night, is linked with weight gain, diabetes, high blood pressure, heart disease, depression, and more accidents and mistakes." },
+        { "p": "Some people need more than 7 hours. Very few adults do well on much less, even if they feel used to it." },
+        { "h": "Count back from your wake time" },
+        { "steps": [
+          "Start with your wake time, say 6:30 AM.",
+          "Count back the sleep you're aiming for. For 7 and a half hours, that's 11:00 PM.",
+          "Add the time it usually takes you to fall asleep, maybe 15 minutes. Your bedtime is about 10:45 PM.",
+          "Count back another 30 to 60 minutes for winding down. That's when the screens go away."
+        ] },
+        { "p": "That gives you a sleep window: the time from lights out to your wake time." },
+        { "h": "Don't overstuff the window" },
+        { "p": "More time in bed isn't always better. If you spend 9 hours in bed but sleep for 6, you get used to lying awake there, and that can feed long-term sleep trouble. Pick a window that fits the sleep you need, not the most you could possibly get." },
+        { "h": "Moving bedtime earlier" },
+        { "p": "If you go to bed at 1 AM now, jumping to 10:30 tonight will probably mean lying awake. Move your bedtime earlier in small steps, about 15 minutes at a time, and give each step a week to settle. Keep your wake time the same the whole way." },
+        { "tip": "In Stepwise, the Sleep schedule habit can move your bedtime 15 minutes earlier each week until you reach your goal." }
+      ],
+      "practice": "Work out your bedtime by counting back from your wake time, and write it down.",
+      "reflect": "How many hours do you sleep on a typical night right now, and how do you feel the next day?",
+      "sources": [
+        { "label": "Watson et al. 2015: Recommended amount of sleep for a healthy adult", "url": "https://doi.org/10.5664/jcsm.4758" },
+        { "label": "Edinger et al. 2021: AASM guideline on treatments for chronic insomnia", "url": "https://doi.org/10.5664/jcsm.8986" }
+      ]
+    },
+    {
+      "id": "sleep-04",
+      "title": "Winding down",
+      "minutes": 3,
+      "blocks": [
+        { "p": "Your brain doesn't have an off switch. It has a dimmer. A wind-down routine is the 30 to 60 minutes before bed that turns it down a little at a time." },
+        { "h": "Why a routine helps" },
+        { "p": "Doing the same calm things in the same order each night becomes a signal. After a few weeks, turning on a reading lamp or brushing your teeth starts to tell your body that sleep is coming." },
+        { "p": "It also gives your day a clear end. Without one, work, chores and scrolling tend to run right up to the moment you turn off the light, and your mind is still running when you do." },
+        { "h": "What to put in" },
+        { "list": [
+          "Dim the lights. Bright light in the evening tells your body clock it's still daytime.",
+          "Put screens away, or at least turn the brightness down and stay off endless feeds. A show that ends is easier to stop than a feed that doesn't.",
+          "Do something calm: read a paper book, stretch gently, take a warm shower, or listen to music or a podcast.",
+          "Get tomorrow ready: clothes, bag, lunch. That's fewer things to think about in bed.",
+          "Charge your phone outside the bedroom if you can."
+        ] },
+        { "h": "What to leave out" },
+        { "list": [
+          "Work email, the news, and anything likely to upset you.",
+          "Hard exercise right before bed, if it leaves you wired. Earlier in the day it's great.",
+          "Big meals and lots to drink late in the evening."
+        ] },
+        { "example": "Dana's wind-down starts at 10:15. She puts her phone on the kitchen charger, makes tomorrow's lunch, turns off the big light, and reads in bed with a small lamp. Some nights it's 20 minutes, not 45. It still counts." },
+        { "h": "Habits help, but they're not the whole story" },
+        { "p": "Good sleep habits like these make everything else work better. But if you've had trouble sleeping for months, habits alone usually aren't enough. Sleep experts recommend a fuller approach, which the next lesson starts on." },
+        { "tip": "Keep it short and easy. A 20-minute routine you do every night beats an hour-long one you skip." }
+      ],
+      "tool": "wind-down",
+      "practice": "Tonight, start winding down 30 minutes before bed: lights down, screens away, one calm thing.",
+      "reflect": "What are two calm things you already enjoy that could be part of your wind-down?",
+      "sources": [
+        { "label": "NIGMS: Circadian rhythms", "url": "https://www.nigms.nih.gov/education/fact-sheets/Pages/circadian-rhythms.aspx" },
+        { "label": "Edinger et al. 2021: AASM guideline on treatments for chronic insomnia", "url": "https://doi.org/10.5664/jcsm.8986" }
+      ]
+    },
+    {
+      "id": "sleep-05",
+      "title": "Bed is for sleep",
+      "minutes": 3,
+      "blocks": [
+        { "p": "If you've spent a lot of nights lying awake, your bed can start to feel like the place where you struggle. Just getting into it can make you more alert. This lesson is about changing that link." },
+        { "h": "Teach your body that bed means sleep" },
+        { "p": "Sleep specialists use a set of steps called stimulus control. It's one of the main parts of cognitive behavioral therapy for insomnia, or CBT-I. Guidelines from the American College of Physicians and the American Academy of Sleep Medicine recommend CBT-I as the first treatment for long-term insomnia." },
+        { "steps": [
+          "Go to bed when you feel sleepy, not just tired. Sleepy means heavy eyes and nodding off.",
+          "Use your bed for sleep and sex only. No phone, work, TV or problem-solving there.",
+          "If you can't fall asleep after about 20 minutes, get up. Go to another room with dim light and do something calm and a little dull.",
+          "Go back to bed when you feel sleepy again. Repeat as often as you need to.",
+          "Get up at your set wake time, however the night went.",
+          "Skip naps, or keep them short, while you're working on this."
+        ] },
+        { "h": "Don't watch the clock" },
+        { "p": "About 20 minutes is a rough guide, not a timer. Checking the time makes most people more awake and more worried. Turn the clock away from you and go by feel." },
+        { "h": "It can feel harder before it gets easier" },
+        { "p": "The first week or two can feel worse, because you may sleep a little less at first. That builds up your sleep drive, which helps you fall asleep faster later on. Give it at least two weeks before you judge it." },
+        { "p": "Be careful with driving if you feel very sleepy during the day. If you have a health condition, check with your doctor before making big changes to your sleep." },
+        { "tip": "The Can't sleep tool walks you through what to do at night, with a slow breathing timer." }
+      ],
+      "tool": "cant-sleep",
+      "practice": "Tonight, if you're awake in bed for what feels like 20 minutes, get up and do something calm until you feel sleepy.",
+      "reflect": "What do you usually do when you can't sleep, and does it help or make it worse?",
+      "sources": [
+        { "label": "Edinger et al. 2021: AASM guideline on treatments for chronic insomnia", "url": "https://doi.org/10.5664/jcsm.8986" },
+        { "label": "Qaseem et al. 2016: ACP guideline on chronic insomnia", "url": "https://doi.org/10.7326/M15-2175" }
+      ]
+    },
+    {
+      "id": "sleep-06",
+      "title": "Caffeine, alcohol and nicotine",
+      "minutes": 3,
+      "blocks": [
+        { "p": "Three common things can quietly wreck a night's sleep, even when they don't feel like they do." },
+        { "h": "Caffeine lasts longer than you think" },
+        { "p": "Caffeine works by blocking the signal behind your sleep drive. It wears off slowly, so an afternoon coffee can still be working at bedtime." },
+        { "p": "In one small sleep-lab study, people took a large dose of caffeine, about as much as in a few mugs of brewed coffee, at bedtime, 3 hours before, or 6 hours before. Even 6 hours before bed, it cut their sleep by more than an hour." },
+        { "list": [
+          "Set a caffeine cut-off at least 6 hours before bed. For an 11 PM bedtime, that's 5 PM. Earlier is better if you're sensitive.",
+          "Count all of it: coffee, tea, energy drinks, soda, pre-workout and some pain relievers.",
+          "Cutting back? Go slowly, about one cup at a time, to avoid withdrawal headaches."
+        ] },
+        { "h": "Alcohol: sleepy first, worse later" },
+        { "p": "A drink can help you fall asleep faster, which is why many people use one. But as your body breaks the alcohol down, sleep in the second half of the night gets more broken. You wake more often, and you wake less rested." },
+        { "p": "If you drink, stop earlier in the evening and have less. If you drink heavily or every day, talk to a doctor before cutting back, because stopping suddenly can be dangerous." },
+        { "h": "Nicotine keeps you alert" },
+        { "p": "Nicotine from cigarettes or vapes is a stimulant. Using it close to bedtime, or during the night, can make it harder to sleep. If you're cutting down or quitting, some trouble sleeping in the first few weeks is common, and it passes." },
+        { "tip": "In Stepwise, the Caffeine, Drinks and Vape habits can step any of these down a little at a time." }
+      ],
+      "practice": "Check when you had your last caffeine today, and set a cut-off time for tomorrow.",
+      "reflect": "Which of these three shows up in your evenings, and what is one change you'd be willing to try?",
+      "sources": [
+        { "label": "Drake et al. 2013: Caffeine taken 0, 3 or 6 hours before bed", "url": "https://doi.org/10.5664/jcsm.3170" },
+        { "label": "Ebrahim et al. 2013: Alcohol and sleep", "url": "https://doi.org/10.1111/acer.12006" },
+        { "label": "NHLBI: Insomnia", "url": "https://www.nhlbi.nih.gov/health/insomnia" }
+      ]
+    },
+    {
+      "id": "sleep-07",
+      "title": "A racing mind at night",
+      "minutes": 3,
+      "blocks": [
+        { "p": "You turn off the light, and your brain turns on. Tomorrow's meeting, a bill you forgot, something you said years ago. This is one of the most common reasons people can't fall asleep." },
+        { "h": "Get it out of your head" },
+        { "p": "Writing things down tells your brain it doesn't have to keep holding on to them. In one sleep-lab study, young adults spent 5 minutes before bed writing either a to-do list for the next few days or a list of things they had already done. The to-do list group fell asleep faster, and the more specific their lists were, the faster they fell asleep." },
+        { "p": "It was one small study, but it's an easy thing to try, and it costs nothing." },
+        { "steps": [
+          "Before you start your wind-down, write down everything on your mind: tasks, worries, ideas.",
+          "Next to anything you can act on, write the next small step and when you'll do it.",
+          "For worries you can't act on, write \"not tonight\" and a time tomorrow when you'll think about them.",
+          "Close the notebook. It's on paper now, so you don't need to keep it in your head."
+        ] },
+        { "h": "Give worry its own time" },
+        { "p": "Some people set aside 15 minutes earlier in the evening as worry time. When a worry shows up in bed, they remind themselves it has a slot tomorrow. It sounds too simple, but with practice your mind starts to go along with it." },
+        { "h": "If you're still awake" },
+        { "p": "Don't fight the thoughts or try hard to sleep. Effort keeps you awake. Slow your breathing, notice each thought, and let it pass like a car going by. If it's been a while, get up and do something calm, then come back when you feel sleepy." },
+        { "p": "If worry keeps you awake most nights, or you've felt low for two weeks or more, the Mental health path can help, and so can a talk with your doctor." },
+        { "tip": "The Racing mind tool walks you through writing it all down and picking a next step, and saves it to your journal." }
+      ],
+      "tool": "racing-mind",
+      "practice": "Tonight, spend 5 minutes writing a to-do list for tomorrow before you start winding down.",
+      "reflect": "What kinds of thoughts tend to keep you awake, and when in the evening could you deal with them instead?",
+      "sources": [
+        { "label": "Scullin et al. 2018: Bedtime writing and falling asleep", "url": "https://doi.org/10.1037/xge0000374" }
+      ]
+    },
+    {
+      "id": "sleep-08",
+      "title": "Naps, bad nights and when to get help",
+      "minutes": 3,
+      "blocks": [
+        { "p": "Everyone has bad nights. What you do the day after decides whether one bad night turns into a bad week." },
+        { "h": "After a bad night" },
+        { "list": [
+          "Get up at your usual time. Sleeping in feels like catching up, but it shifts your body clock and leaves you less sleepy at bedtime.",
+          "Don't go to bed much earlier to make up for it. Stay close to your usual bedtime.",
+          "Go easy on caffeine, and keep to your cut-off time.",
+          "Get some daylight and move a little. It helps you feel awake and keeps your clock on track.",
+          "Be careful with driving if you feel drowsy."
+        ] },
+        { "p": "A bad night makes you sleepier the next night. Let that work for you instead of trying to win the sleep back." },
+        { "h": "Naps" },
+        { "p": "If you sleep well at night, a short nap is fine. Keep it to about 20 to 30 minutes, and take it before mid-afternoon so it doesn't eat into tonight's sleep drive. If you have trouble sleeping at night, it's usually best to skip naps for now." },
+        { "h": "When to see a doctor" },
+        { "p": "Some sleep problems need more than good habits. Talk to a doctor if any of these sound like you:" },
+        { "list": [
+          "You snore loudly, or someone notices you gasp, choke or stop breathing in your sleep. These can be signs of sleep apnea.",
+          "You have trouble falling or staying asleep 3 or more nights a week, and it has gone on for 3 months or more.",
+          "You feel very sleepy during the day even after plenty of time in bed, or you've nodded off while driving.",
+          "Your sleep trouble came along with low mood or worry that won't lift."
+        ] },
+        { "p": "Long-term insomnia is common and treatable. The recommended first treatment is cognitive behavioral therapy for insomnia, or CBT-I. Your doctor can refer you, and there are also guided online programs." },
+        { "tip": "Sleep changes over weeks, not nights. Look at how your week went, not just last night." }
+      ],
+      "practice": "Plan what you'll do the morning after your next bad night, so you don't have to decide when you're tired.",
+      "reflect": "What has helped you most after a bad night in the past, and what has made things worse?",
+      "sources": [
+        { "label": "NHLBI: Sleep apnea", "url": "https://www.nhlbi.nih.gov/health/sleep-apnea" },
+        { "label": "NHLBI: Insomnia", "url": "https://www.nhlbi.nih.gov/health/insomnia" },
+        { "label": "Qaseem et al. 2016: ACP guideline on chronic insomnia", "url": "https://doi.org/10.7326/M15-2175" }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "id": "wind-down",
+      "title": "Wind-down plan",
+      "icon": "🕯️",
+      "summary": "Plan the calm half hour or hour before bed",
+      "minutes": 4,
+      "save": "plan",
+      "steps": [
+        { "type": "info", "title": "Plan your wind-down", "text": "A wind-down is 30 to 60 minutes of calm before bed. Doing the same few things in the same order each night tells your body that sleep is coming.\nKeep it simple enough to do on a tired night." },
+        { "type": "text", "key": "start", "title": "What time will you start winding down?", "help": "About 30 to 60 minutes before your bedtime.", "placeholder": "10:15 PM" },
+        { "type": "choice", "key": "away", "title": "What will you put away when you start?", "options": ["My phone", "Laptop and work", "TV", "News and social media", "Video games"], "multi": true, "other": true },
+        { "type": "list", "key": "steps", "title": "What will you do to wind down?", "help": "Two to four calm things, in the order you'll do them.", "placeholder": "Dim the lights", "min": 2, "max": 5 },
+        { "type": "text", "key": "phone", "title": "Where will your phone charge overnight?", "placeholder": "On the kitchen counter" },
+        { "type": "text", "key": "short", "title": "On a night you're running late, what's the short version?", "placeholder": "Lights down, teeth, five minutes of reading" },
+        { "type": "info", "title": "Try it for a week", "text": "Give your plan a week before you change anything. A routine takes a little while to start working.\nSave it to keep it on the Sleep path. If you have the Sleep schedule habit, Today shows it in the evening." }
+      ]
+    },
+    {
+      "id": "cant-sleep",
+      "title": "Can't sleep?",
+      "icon": "🛌",
+      "summary": "What to do when you're lying awake at night",
+      "minutes": 10,
+      "save": "none",
+      "steps": [
+        { "type": "info", "title": "It's okay", "text": "Lying awake is frustrating, but it's common, and one rough night won't hurt you.\nYou can't force sleep, so stop trying for now. Keep your screen dim, and don't check the time." },
+        { "type": "timer", "title": "Breathe slowly", "seconds": 180, "breathe": true, "text": "Breathe with the circle: in for 4, hold for 4, out for 4, hold for 4. When your mind wanders, gently come back to the count." },
+        { "type": "info", "title": "Still wide awake?", "text": "If it feels like you've been awake for about 20 minutes, get up. Go to another room with dim light.\nDo something calm and a little dull, away from bright screens. If your mind is racing, write down what's on it." },
+        { "type": "choice", "key": "calm", "title": "Pick something calm to do", "options": ["Read a paper book", "Listen to quiet music or a podcast", "Stretch gently", "Fold laundry or tidy a little", "Write down what's on my mind"], "other": true },
+        { "type": "info", "title": "Go back when you're sleepy", "text": "When your eyes feel heavy, go back to bed. If you're still awake after a while, get up again. That's okay.\nWhatever happens tonight, get up at your usual time tomorrow. It helps you sleep better tomorrow night." }
+      ]
+    },
+    {
+      "id": "racing-mind",
+      "title": "Racing mind",
+      "icon": "💭",
+      "summary": "Write down what's on your mind and pick a next step",
+      "minutes": 6,
+      "save": "journal",
+      "steps": [
+        { "type": "info", "title": "Put it on paper", "text": "Your mind keeps replaying things it's afraid you'll forget. Writing them down lets it put them down.\nDon't sort or fix anything yet. Just get it out." },
+        { "type": "text", "key": "dump", "title": "What's on your mind?", "help": "Write for three minutes. Tasks, worries, ideas, anything.", "placeholder": "Everything that's on my mind", "long": true, "seconds": 180 },
+        { "type": "text", "key": "act", "title": "Which one can you actually do something about?", "placeholder": "Email the landlord about the heater" },
+        { "type": "text", "key": "next", "title": "What's the next small step, and when will you do it?", "placeholder": "Tomorrow at 9, send a two-line email" },
+        { "type": "choice", "key": "rest", "title": "What will you do with the rest?", "options": ["Think about it at a set time tomorrow", "Talk it over with someone", "Add it to my to-do list", "Let it go for now"], "multi": true },
+        { "type": "info", "title": "It's written down", "text": "You've written it down and you know what comes next, so there's nothing to hold on to tonight.\nIf a thought comes back, tell yourself: it's written down, and I'll deal with it tomorrow." }
+      ]
+    }
+  ],
+  "prompts": [
+    { "id": "sleep-p01", "text": "How did you sleep last night, and what might have helped or hurt?", "when": "morning", "tags": ["sleep"] },
+    { "id": "sleep-p02", "text": "What time did you get up today, and how close was it to your usual wake time?", "when": "morning", "tags": ["sleep"] },
+    { "id": "sleep-p03", "text": "What's still on your mind tonight that you could write down and leave for tomorrow?", "when": "evening", "tags": ["sleep", "worry"] },
+    { "id": "sleep-p04", "text": "What will you do in the last half hour before bed tonight?", "when": "evening", "tags": ["sleep", "routine"] },
+    { "id": "sleep-p05", "text": "When do you feel most awake during the day, and when do you dip?", "when": "any", "tags": ["sleep", "energy"] },
+    { "id": "sleep-p06", "text": "What is one thing you're looking forward to tomorrow?", "when": "evening", "tags": ["sleep", "gratitude"] },
+    { "id": "sleep-p07", "text": "What gets in the way of a regular bedtime for you?", "when": "any", "tags": ["sleep", "routine"] },
+    { "id": "sleep-p08", "text": "After a rough night, what is one kind thing you can do for yourself today?", "when": "morning", "tags": ["sleep", "self-compassion"] },
+    { "id": "sleep-p09", "text": "When did you have your last caffeine today, and how do you think it will affect tonight?", "when": "evening", "tags": ["sleep", "caffeine"] },
+    { "id": "sleep-p10", "text": "How does a good night's sleep change your mood, your cravings or your patience?", "when": "any", "tags": ["sleep", "mood"] },
+    { "id": "sleep-p11", "text": "What went well today that you can let yourself feel good about before you sleep?", "when": "evening", "tags": ["sleep", "gratitude"] },
+    { "id": "sleep-p12", "text": "What would make your bedroom calmer, darker or more comfortable?", "when": "any", "tags": ["sleep"] },
+    { "id": "sleep-p13", "text": "Did you use your phone in bed last night? How did it affect your sleep?", "when": "morning", "tags": ["sleep", "screens"] },
+    { "id": "sleep-p14", "text": "If you slept well most nights for a month, what would be different in your life?", "when": "any", "tags": ["sleep", "goals"] },
+    { "id": "sleep-p15", "text": "What can you let go of tonight, knowing you can deal with it tomorrow?", "when": "evening", "tags": ["sleep", "worry"] }
+  ],
+  "quotes": []
+}

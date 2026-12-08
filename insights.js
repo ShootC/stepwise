@@ -56,6 +56,8 @@
       return { on: k => { const s = A.clockStatus(h, k); return s === 'ok' ? true : s === 'late' ? false : null; }, yes: 'on days you stopped work on time', no: 'on days you worked late' };
     }
     if (h.kind === 'spend') return { on: k => A.spentOn(h, k) === 0, yes: 'on days you spent nothing on it', no: 'on days you did' };
+    // Sleep schedule (sleep.js): the day after a night on schedule. The check-in that day is already about that night.
+    if (h.kind === 'sleep' && A.sleep) return { on: k => A.sleep.nightBefore(h, k), yes: 'after nights on schedule', no: 'after other nights', sameDay: true };
     return null;
   }
   // Averages of each metric on "went well" days vs the rest. Sleep is logged the next morning, so for habits
@@ -86,7 +88,7 @@
       const tst = testFor(h);
       if (!tst) return;
       const on = k => (k < h.created ? null : tst.on(k));
-      compare(on, MET, days, true).forEach(r => res.push(Object.assign(r, { icon: h.icon, name: h.name, yes: tst.yes, no: tst.no })));
+      compare(on, MET, days, !tst.sameDay).forEach(r => res.push(Object.assign(r, { icon: h.icon, name: h.name, yes: tst.yes, no: tst.no })));
     });
     const slept = k => { const v = val(k, 'sleep'); return v == null ? null : v >= 4; };
     compare(slept, MET.filter(m => m.f !== 'sleep'), days.concat(t), false)

@@ -15,7 +15,7 @@
 
   /* ---------- content loader (shared with Grow) ---------- */
   const FILES = {};
-  ['anger', 'journal', 'mind', 'eating', 'money', 'communication', 'assertive', 'philosophy'].forEach(id => { FILES[id] = `content/${id}.json`; });
+  ['anger', 'journal', 'mind', 'eating', 'money', 'communication', 'assertive', 'philosophy', 'sleep', 'stress', 'focus', 'relationships', 'run'].forEach(id => { FILES[id] = `content/${id}.json`; });
   const cache = {}, pending = {}, failed = {};
   A.content = {
     files: FILES,

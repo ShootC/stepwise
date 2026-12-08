@@ -24,6 +24,8 @@
   // 7-day total (scaled up when fewer days count). up: whether higher is better. time: minutes after midnight.
   function spendDays(h) { const m = {}; h.ents.forEach(e => { const k = dayKey(e.t); m[k] = (m[k] || 0) + e.amt; }); return m; }
   function metric(h) {
+    // Sleep schedule (sleep.js) brings its own: time in bed a night, plus the usual bedtime (also).
+    if (h.kind === 'sleep') return A.sleep ? A.sleep.metric(h) : null;
     if (h.kind === 'cut') {
       if (h.phase === 'measure' || !h.plans[0]) return null;
       const w = v => C.uWord(h, num1(v) === '1' ? 1 : 2);
@@ -125,7 +127,7 @@
       o = { min: lo, max: hi, padL: 40, ticks: ticks.map(v => ({ v, label: hourLabel(v) })) };
     } else {
       const max = niceMax(Math.max(...vals, ref ? ref.v : 0) * 1.05);
-      o = { min: 0, max, padL: m.h.kind === 'spend' ? 44 : 30, ticks: [0, max / 2, max].map(v => ({ v, label: m.h.kind === 'spend' ? cash(v) : num1(v) })) };
+      o = { min: 0, max, padL: m.h.kind === 'spend' ? 44 : 30, ticks: [0, max / 2, max].map(v => ({ v, label: m.tick ? m.tick(v) : m.h.kind === 'spend' ? cash(v) : num1(v) })) };
     }
     if (ref) o.ref = { v: ref.v, label: ref.label };
     const months = !!ser.months;
@@ -166,6 +168,9 @@
       const sv = C.spendSavings(h);
       if (sv > 0) facts.push(`${money(sv)} saved`);
       if (m.base > 0) ref = { v: m.base, label: `Your normal spending before the plan: ${m.fmt(m.base)}` };
+    } else {
+      if (m.facts) facts.push(...m.facts);
+      if (m.ref) ref = m.ref;
     }
     if (wn.wait) {
       body = `<p class="small">Your before and after shows up after two weeks. Check back on ${esc(fmtDate(wn.wait))}.</p>`;
@@ -176,7 +181,10 @@
       else {
         ch = change(a, b, m);
         const note = usesBase ? `Then is your normal amount before your plan. Now is the last ${wn.w} days.` : `Then is your first ${wn.w} days. Now is the last ${wn.w}.`;
-        body = `${tn(m.fmt(a), m.fmt(b))}<p class="muted small" style="margin:6px 0 0">${esc(note)}</p>`;
+        // A second number for the same days, like the usual bedtime next to time in bed.
+        const x = m.also, xa = x ? mean(wn.then[0], wn.then[1], x) : null, xb = x ? mean(wn.now[0], wn.now[1], x) : null;
+        const also = xa != null && xb != null ? `<div class="tnrow"><span class="grow">${esc(x.label[0].toUpperCase() + x.label.slice(1))}</span><span class="tnv">${esc(x.short(xa))} → ${esc(x.short(xb))}</span>${tag(change(xa, xb, x))}</div>` : '';
+        body = `${tn(m.fmt(a), m.fmt(b))}${also}<p class="muted small" style="margin:6px 0 0">${esc(note)}</p>`;
       }
     }
     return `<div class="card">${head(ch)}${body}${wn.wait ? '' : chartFor(m, ref)}${facts.length ? `<p class="pg-facts">${esc(facts.join(' · '))}</p>` : ''}</div>`;
@@ -308,8 +316,27 @@
         if (h.type === 'min') ladder(`bmin:${h.id}`, [5, 10, 25, 50, 100, 250, 500], tot / 60, hrs => dayAt(hrs * 60), hrs => `${hrs} hours in total`, h.name, h.icon, hrs => `${num1(hrs)} hours to go`);
         else if (h.type === 'count') ladder(`bcnt:${h.id}`, [50, 100, 250, 500, 1000, 2500, 5000], tot, dayAt, n => `${n.toLocaleString()} ${C.bUnit(h, n)} in total`, h.name, h.icon, n => `${n.toLocaleString()} to go`);
         else ladder(`bday:${h.id}`, [10, 25, 50, 100, 200, 365], tot, dayAt, n => `Done on ${n} days`, h.name, h.icon, n => `${plural(n, 'more day')}`);
+      } else if (h.kind === 'sleep' && A.sleep && h.plans[0]) {
+        // Nights on schedule (reached the morning after), and weeks in a row with 5 of them.
+        const ok = A.sleep.okNights(h), thisWs = weekStart(t);
+        ladder(`snt:${h.id}`, COUNTS, ok.length, n => { const k = addDays(ok[n - 1], 1); return k > t ? t : k; }, n => `${n} nights on schedule`, h.name, h.icon, n => `${plural(n, 'more night')}`);
+        let run = 0, got = 0;
+        for (let ws = weekStart(h.plans[0].start); ws <= t; ws = addDays(ws, 7)) {
+          const on = A.sleep.week(h, ws).on, cur = ws === thisWs;
+          if (on) {
+            run++;
+            while (got < WEEKS.length && run >= WEEKS[got]) { add(`swk:${h.id}:${WEEKS[got]}`, cur ? t : addDays(ws, 6), `${WEEKS[got]} weeks in a row on schedule`, h.name, h.icon, 0.25 + (0.65 * got) / (WEEKS.length - 1)); got++; }
+          } else if (!cur) run = 0;
+        }
+        if (got < WEEKS.length) nx(`${WEEKS[got]} weeks in a row on schedule`, h.name, h.icon, run / WEEKS[got], `${plural(WEEKS[got] - run, 'more week')}`);
       }
     });
+    // Walk to run (run.js): first session, each week done, and the whole program.
+    if (A.running) {
+      const r = A.running.milestones();
+      r.got.forEach(m => add(m.id, m.d, m.x, 'Walk to run', '🏃', m.lvl));
+      if (r.next) nx(r.next.x, 'Walk to run', '🏃', r.next.p, r.next.when);
+    }
     moneyLadder(add, nx);
     const wins = (A.S.wins || []).map(w => w && w.t).filter(x => isFinite(x)).sort((a, b) => a - b);
     ladder('urges', URGES, wins.length, n => dayKey(wins[n - 1]), n => `${n} urges beaten`, '', '💪', n => `${plural(n, 'more urge')} to beat`);

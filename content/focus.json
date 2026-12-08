@@ -1,0 +1,485 @@
+{
+  "id": "focus",
+  "title": "Focus",
+  "icon": "🎯",
+  "summary": "Get started, tame distractions and get your important work done",
+  "intro": "Focus is less about willpower than you might think. It's mostly about setting things up so the right task is easy to start and distractions are hard to reach. These 8 short lessons cover task switching, procrastination, picking your top 3, your phone, focus sessions and plans for distractions. Try the tools as you go and keep what works for you.",
+  "safety": "If trouble focusing has been with you most of your life, or it comes with low mood, worry or poor sleep, talk to a doctor. Focus problems can have causes that treatment helps with. If you're struggling and have thoughts of harming yourself, call or text 988 at any time.",
+  "lessons": [
+    {
+      "id": "focus-01",
+      "title": "Why switching tasks costs you",
+      "minutes": 3,
+      "blocks": [
+        { "p": "You answer an email, check a text, go back to your report, glance at the news and then back to the report. It feels like getting a lot done at once. Usually, it isn't." },
+        { "h": "One thing at a time" },
+        { "p": "For most thinking tasks, your brain can't really do two at once. What feels like multitasking is mostly switching back and forth, fast." },
+        { "p": "Each switch has a cost. In a well-known set of experiments, psychologists Joshua Rubinstein, David Meyer and Jeffrey Evans had people switch between tasks. Switching took extra time compared with sticking to one task, and the cost grew when the tasks were more complex." },
+        { "h": "Tiny interruptions add up" },
+        { "p": "Even very short breaks in attention can throw you off. In one study, interruptions lasting about 3 seconds doubled the rate of mistakes on a task where people had to keep their place in a series of steps. Interruptions of about 4 seconds tripled it." },
+        { "h": "What this means for you" },
+        { "list": [
+          "**Batch small tasks.** Answer emails and messages in a few set blocks, not all day long.",
+          "**Finish a chunk before you switch.** Get to a natural stopping point first.",
+          "**Leave yourself a note.** If you must switch, write one line about where you were, so you can pick back up fast.",
+          "**One screen, one task.** Close the tabs and apps you don't need right now."
+        ] },
+        { "example": "Sam used to keep email open all day at work and reply to everything as it came in. Now he checks it at 9, 11, 2 and 4. The first week felt strange. By the second, he was finishing his reports an hour earlier." },
+        { "p": "You won't get rid of all switching. Some jobs are full of interruptions, and some interruptions matter. But every switch you skip is focus you keep." },
+        { "tip": "Before you switch, ask yourself: does this need to happen right now, or can it wait until my next break?" }
+      ],
+      "practice": "Pick one hour today and do only one task in it. Notice each time you want to switch.",
+      "reflect": "What pulls you away from what you're doing most often during the day?",
+      "sources": [
+        { "label": "Rubinstein, Meyer and Evans (2001): Executive control of cognitive processes in task switching", "url": "https://doi.org/10.1037/0096-1523.27.4.763" },
+        { "label": "Altmann, Trafton and Hambrick (2014): Momentary interruptions can derail the train of thought", "url": "https://doi.org/10.1037/a0030986" },
+        { "label": "American Psychological Association: Multitasking, switching costs", "url": "https://www.apa.org/topics/research/multitasking" }
+      ]
+    },
+    {
+      "id": "focus-02",
+      "title": "Procrastination and the tiny first step",
+      "minutes": 3,
+      "blocks": [
+        { "p": "You know what you need to do. You might even want to do it. And yet you clean the kitchen, check your phone and do anything else instead. That's procrastination, and almost everyone does it." },
+        { "h": "It isn't laziness" },
+        { "p": "Procrastination has more to do with feelings than with time. Psychologist Piers Steel pulled together hundreds of findings on it. People put things off more when a task feels unpleasant, when they doubt they can do it well, and when the reward is far away." },
+        { "p": "Putting a task off gives you quick relief from the bad feeling. But the task is still there, and now it comes with guilt." },
+        { "h": "Shrink the first step" },
+        { "p": "The fix for a task that feels too big is a first step that feels almost too small to fail. Not \"write the report\" but \"open the file and type the headings.\" Not \"clean the garage\" but \"fill one trash bag.\"" },
+        { "steps": [
+          "Name the task you're avoiding.",
+          "Ask what makes it hard: boring, unclear, too big, scary, or you don't know how.",
+          "Find a first step that takes 2 to 5 minutes.",
+          "Set a timer and do just that step.",
+          "When the timer ends, you're allowed to stop. Often you'll want to keep going."
+        ] },
+        { "p": "Starting is often the hardest part. Once you're moving, the task may feel less awful than it did in your head." },
+        { "example": "Mia has avoided her tax paperwork for three weeks. Just looking at the pile makes her stomach drop. Today's step: find last year's return and put it on the table. It takes 4 minutes. Then she figures she might as well sort the pile into two stacks. Twenty minutes later, she's further along than she's been all month." },
+        { "h": "Go easy on yourself afterward" },
+        { "p": "Beating yourself up for procrastinating can make it worse, because it piles more bad feeling onto the task. In one study, students who forgave themselves for putting off studying for a first exam procrastinated less before the next one." },
+        { "tip": "If a task is unclear, your first step is to figure out the next step. \"Email Jen to ask what format she wants\" is a real step." }
+      ],
+      "tool": "unstick",
+      "practice": "Pick one thing you've been putting off and do a 5-minute first step today.",
+      "reflect": "What task have you been putting off longest? What feeling comes up when you think about it?",
+      "sources": [
+        { "label": "Steel (2007): The nature of procrastination, a meta-analytic and theoretical review", "url": "https://doi.org/10.1037/0033-2909.133.1.65" },
+        { "label": "Wohl, Pychyl and Bennett (2010): How self-forgiveness for procrastinating can reduce future procrastination", "url": "https://doi.org/10.1016/j.paid.2010.01.029" }
+      ]
+    },
+    {
+      "id": "focus-03",
+      "title": "Your top 3 for the day",
+      "minutes": 3,
+      "blocks": [
+        { "p": "A long to-do list can make you feel busy and behind at the same time. Twenty items stare back at you, and the important ones get lost among the easy ones." },
+        { "p": "A simple fix: each day, choose your top 3. These are the three things that would make today a good day if you got them done." },
+        { "h": "Why three" },
+        { "p": "Three is small enough to be realistic and big enough to matter. It forces you to choose. When everything is a priority, nothing is." },
+        { "h": "How to pick them" },
+        { "steps": [
+          "**Empty your head.** Write down everything on your mind: tasks, errands, worries.",
+          "**Ask what matters most.** Which items move a goal forward, have a deadline, or would cause trouble if you skipped them?",
+          "**Pick three.** Try to include one thing that's important but not urgent, the kind that keeps getting pushed back.",
+          "**Make them specific.** Not \"work on budget\" but \"fill in the March budget numbers.\"",
+          "**Give the first one a time.** \"At 9 a.m., before I open email.\""
+        ] },
+        { "p": "Research on goals backs up the specific part. Across many studies, clear and specific goals led to better results than vague ones like \"do your best.\"" },
+        { "h": "The rest of the list" },
+        { "p": "Everything else still exists. You can do it after your three, or on another day. Some of it, when you look closely, doesn't need doing at all." },
+        { "example": "Ben's list has 23 items. He picks three: send the client proposal, call the dentist, and go for a 20-minute run. By 2 p.m. the proposal and the call are done. He knocks off a few small things, then runs after work. He didn't finish the list, but he finished what counted." },
+        { "h": "Morning or the night before" },
+        { "p": "Some people pick their top 3 first thing in the morning. Others do it at the end of the day, for tomorrow. Picking them the night before can make it easier to switch off, because tomorrow already has a plan." },
+        { "tip": "If your day allows it, do the hardest of your three first, while your energy is fresh." }
+      ],
+      "tool": "daily-top-3",
+      "practice": "Before you start your day, or tonight for tomorrow, write down your top 3.",
+      "reflect": "What important thing keeps getting pushed to the bottom of your list? Why do you think that is?",
+      "sources": [
+        { "label": "Locke and Latham (2002): Building a practically useful theory of goal setting and task motivation", "url": "https://doi.org/10.1037/0003-066X.57.9.705" }
+      ]
+    },
+    {
+      "id": "focus-04",
+      "title": "Put your phone out of sight",
+      "minutes": 3,
+      "blocks": [
+        { "p": "Your phone buzzes, lights up and tempts you many times a day. Each check takes only a moment. But as lesson 1 showed, short interruptions can knock you off track, and getting back takes effort." },
+        { "h": "The pull is often a habit" },
+        { "p": "You don't need a buzz to reach for your phone. A pause in your work, a hard sentence or a moment of boredom, and your hand is already there." },
+        { "p": "It's hard to out-willpower a habit that strong all day long. It works better to change your setup, so the phone takes a little effort to grab." },
+        { "h": "Make it harder to reach" },
+        { "list": [
+          "**Another room.** The best option when you can manage it.",
+          "**In a bag or drawer.** Out of sight and a few steps away.",
+          "**Face down and silent.** Better than nothing if you need it close.",
+          "**Do not disturb or focus mode.** Let calls from a few key people through if you need to.",
+          "**Fewer notifications.** Turn off the ones that aren't from real people or don't truly need you."
+        ] },
+        { "h": "Batch your checks" },
+        { "p": "Instead of checking whenever you feel the pull, check at set times, such as at the end of each focus session. In one field experiment, people whose notifications came in three batches a day felt more attentive and productive, in a better mood and more in control of their phones." },
+        { "p": "Turning notifications off completely didn't work as well. People who got none at all felt more anxious about missing out. So aim for fewer interruptions, not zero contact." },
+        { "example": "Rosa works from home, and her phone used to sit next to her keyboard. Now it charges in the kitchen during her morning focus block. The first few days, she got up to check it twice. By the end of the week, she forgot about it until lunch." },
+        { "h": "Your phone isn't the enemy" },
+        { "p": "You need it for work, family and apps like this one. The goal is to choose when you use it, so it isn't choosing for you." },
+        { "tip": "If someone may need you in an emergency, set your phone to let their calls ring through and silence the rest." }
+      ],
+      "practice": "For your next work or study block, put your phone in another room or a drawer. Notice how many times you reach for it.",
+      "reflect": "When do you pick up your phone without meaning to? What usually happens right before?",
+      "sources": [
+        { "label": "Fitz and others (2019): Batching smartphone notifications can improve well-being", "url": "https://doi.org/10.1016/j.chb.2019.07.016" },
+        { "label": "Altmann, Trafton and Hambrick (2014): Momentary interruptions can derail the train of thought", "url": "https://doi.org/10.1037/a0030986" }
+      ]
+    },
+    {
+      "id": "focus-05",
+      "title": "Focus sessions with breaks",
+      "minutes": 3,
+      "blocks": [
+        { "p": "Attention tires. After a stretch of hard thinking, your focus starts to slip. Pushing through for hours without a break often means the last hour is mostly staring." },
+        { "p": "A focus session is a simple fix: work on one thing for a set time, then take a real break. One popular version is called the Pomodoro technique." },
+        { "h": "How it works" },
+        { "steps": [
+          "**Choose one task.** Just one. Write it down.",
+          "**Set a timer.** 25 minutes is a common start. Some people do better with 15, others with 45.",
+          "**Clear distractions.** Phone away, extra tabs closed.",
+          "**Work until the timer ends.** If a thought pops up, like \"I need to email Jo,\" jot it on a note and go back.",
+          "**Take a 5-minute break.** Stand up, stretch, get some water, look out a window. Stay off your phone if you can.",
+          "**Repeat.** After three or four sessions, take a longer break of 15 to 30 minutes."
+        ] },
+        { "h": "Why the breaks matter" },
+        { "p": "A 2022 review found that short breaks of 10 minutes or less gave people a small lift in energy and eased tiredness. Breaks did less for performance on hard thinking tasks, where longer breaks seemed to help more." },
+        { "p": "A study of university students compared set breaks with taking breaks whenever they felt like it. Students who took a 6-minute break after every 24 minutes felt less tired and distracted and more focused. They got as much done as students who chose their own breaks, in less time." },
+        { "h": "The timer helps you start" },
+        { "p": "Knowing you only have to focus for 25 minutes makes starting easier. It turns \"work on this all afternoon\" into \"do one session.\"" },
+        { "example": "Nate is studying for a certification exam after work. He used to sit for two hours and drift to his phone every few minutes. Now he does three 25-minute sessions with 5-minute breaks, with his phone in his bag. He spends less time studying and covers more." },
+        { "tip": "The Focus time habit tracks your minutes. Each session you log counts toward your daily goal." }
+      ],
+      "tool": "focus-session",
+      "practice": "Do one focus session today: one task, 25 minutes, phone away, then a 5-minute break.",
+      "reflect": "How long can you usually focus before your attention starts to drift? What helps you stay with it?",
+      "sources": [
+        { "label": "Albulescu and others (2022): Micro-breaks for well-being and performance, a meta-analysis", "url": "https://doi.org/10.1371/journal.pone.0272460" },
+        { "label": "Biwer and others (2023): Comparing Pomodoro breaks and self-regulated breaks", "url": "https://doi.org/10.1111/bjep.12593" }
+      ]
+    },
+    {
+      "id": "focus-06",
+      "title": "When-then plans for distractions",
+      "minutes": 3,
+      "blocks": [
+        { "p": "Distractions are predictable. You probably already know your big ones: the phone, a certain website, a chatty coworker, the fridge, a sudden urge to tidy up." },
+        { "p": "Because they're predictable, you can plan for them ahead of time. A when-then plan links a specific moment to a specific response: \"When this happens, then I'll do that.\"" },
+        { "h": "Why it works" },
+        { "p": "A when-then plan makes the decision ahead of time. When the moment comes, you don't have to weigh it up. The plan is already there, and you follow it." },
+        { "p": "A review of 94 studies found that these plans, which researchers call implementation intentions, had a medium to large effect on reaching goals. They helped people get started and stay on track when something tempted them away." },
+        { "h": "Build your plans" },
+        { "steps": [
+          "List your top three distractions.",
+          "For each one, name the cue. When exactly does it happen?",
+          "Choose a response that's easy and keeps you on task.",
+          "Write it as \"When ___, then I'll ___.\""
+        ] },
+        { "h": "Some examples" },
+        { "list": [
+          "\"When I want to check my phone during a focus session, then I'll write 'phone' on my note and keep going.\"",
+          "\"When a coworker stops by during my focus block, then I'll ask if I can find them at 11.\"",
+          "\"When I get stuck on a hard part, then I'll write down the next tiny step before I open a new tab.\"",
+          "\"When a to-do pops into my head, then I'll add it to my later list.\""
+        ] },
+        { "example": "Grace kept losing her afternoons to online shopping. She noticed it always started when she hit a boring part of a spreadsheet. Her plan: \"When I hit a boring part, then I'll set a 10-minute timer and race it.\" Some days she still drifts, but she catches herself much sooner." },
+        { "h": "Keep a later list" },
+        { "p": "Many distractions are things you really do need to deal with, just not now. Keep a scrap of paper or a note handy. Write the thought down, and deal with it at your next break." },
+        { "tip": "One or two plans you remember beat ten you forget. Start with your biggest distraction." }
+      ],
+      "tool": "focus-session",
+      "practice": "Write one when-then plan for your biggest distraction, and use it today.",
+      "reflect": "What's your biggest distraction, and when exactly does it tend to show up?",
+      "sources": [
+        { "label": "Gollwitzer and Sheeran (2006): Implementation intentions and goal achievement, a meta-analysis", "url": "https://doi.org/10.1016/S0065-2601(06)38002-1" }
+      ]
+    },
+    {
+      "id": "focus-07",
+      "title": "When your mind wanders",
+      "minutes": 3,
+      "blocks": [
+        { "p": "You sit down to read something for work. Three paragraphs later, you realize you've been thinking about dinner and have no idea what you just read. Your mind wandered." },
+        { "h": "It happens to everyone" },
+        { "p": "Mind wandering is normal. In a study that checked in with thousands of people through their phones at random moments, people were thinking about something other than what they were doing almost as often as not. They also tended to be less happy when their minds were wandering." },
+        { "p": "So the goal isn't a mind that never drifts. It's noticing sooner and coming back." },
+        { "h": "Notice, name, return" },
+        { "steps": [
+          "**Notice.** \"Oh, I'm somewhere else.\" That moment of noticing is the skill.",
+          "**Name it, kindly.** \"Planning.\" \"Worrying.\" \"Dinner.\" No scolding.",
+          "**Return.** Bring your attention back to the task: the line you were reading, the next step."
+        ] },
+        { "p": "Each time you do this, you're practicing, a bit like a rep at the gym. Coming back a hundred times isn't failing at focus. That's what focus looks like." },
+        { "h": "Help your mind stay" },
+        { "list": [
+          "**Make the task active.** Take notes while you read. Say the next step out loud.",
+          "**Know what you're after.** Before you start, write one line about what you want from this session.",
+          "**Use your later list.** If the wandering thought is a to-do, write it down so your mind can let it go.",
+          "**Check the basics.** A wandering mind is often a tired, hungry or stressed one."
+        ] },
+        { "example": "Leah's mind drifts to a fight with her sister every time she tries to study. Instead of fighting it, she gives the thought five minutes in her journal first. Then she starts a focus session. When the thought comes back, she tells it \"later\" and returns to the page." },
+        { "tip": "If worries keep pulling your mind away, Worry time in the Mental health path gives them a set appointment." }
+      ],
+      "practice": "During one task today, count how many times you notice your mind wandering and bring it back. Each one is a rep.",
+      "reflect": "Where does your mind tend to go when it wanders? What does that tell you about what's on your plate?",
+      "sources": [
+        { "label": "Killingsworth and Gilbert (2010): A wandering mind is an unhappy mind", "url": "https://doi.org/10.1126/science.1192439" }
+      ]
+    },
+    {
+      "id": "focus-08",
+      "title": "Sleep, movement and your focus",
+      "minutes": 3,
+      "blocks": [
+        { "p": "Many focus problems don't start at your desk. They start the night before, or in the hours you spend sitting still." },
+        { "h": "Sleep" },
+        { "p": "Losing sleep hits attention hard. A review of studies on short-term sleep loss found that simple, sustained attention suffered most. That's the kind you need to stay with a task." },
+        { "p": "After a bad night, you may not feel sleepy, just scattered. If you're often short on sleep, more of it may help your focus more than any trick in this path. The Sleep path shows you how, one step at a time." },
+        { "h": "Movement" },
+        { "p": "Even one bout of exercise can give your thinking a small boost. A review of 79 studies found a small improvement in mental performance during and after a single session of exercise." },
+        { "p": "A brisk walk before a hard task, or between focus sessions, is an easy way to put this to work." },
+        { "h": "Other basics" },
+        { "list": [
+          "**Food and water.** Long stretches without eating or drinking can leave you foggy.",
+          "**Caffeine timing.** If you use it, keep it earlier in the day so it doesn't cost you sleep.",
+          "**Stress.** A stressed mind keeps scanning for problems. The Stress path has tools for that."
+        ] },
+        { "example": "Chris blamed himself for losing focus every afternoon. Looking back at his check-ins, he saw his worst days came after short nights. He started charging his phone outside the bedroom and going to bed 30 minutes earlier. A month later, his afternoons were better. Not perfect, but better." },
+        { "h": "When to ask a doctor" },
+        { "p": "Everyone loses focus sometimes. But if trouble focusing has been with you since childhood, shows up at home and at work, and causes real problems, it's worth asking a doctor about ADHD. Adults can have it, and it can be treated." },
+        { "p": "Focus problems can also come with depression, anxiety, sleep problems and other health issues. A doctor can help sort out what's going on." },
+        { "tip": "Your daily check-in asks how you slept. Over a few weeks, notice whether focus comes easier after better nights." }
+      ],
+      "practice": "Before your next hard task, take a 10-minute walk. Notice whether starting feels any easier.",
+      "reflect": "How did you sleep last night, and how did it show up in your focus today?",
+      "sources": [
+        { "label": "Lim and Dinges (2010): A meta-analysis of the impact of short-term sleep deprivation on cognitive variables", "url": "https://doi.org/10.1037/a0018883" },
+        { "label": "Chang and others (2012): The effects of acute exercise on cognitive performance, a meta-analysis", "url": "https://doi.org/10.1016/j.brainres.2012.02.068" },
+        { "label": "NIMH: ADHD in adults, 4 things to know", "url": "https://www.nimh.nih.gov/health/publications/adhd-what-you-need-to-know" }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "id": "focus-session",
+      "title": "Focus session",
+      "icon": "⏱️",
+      "summary": "One task, 25 minutes, phone away, then a short break",
+      "minutes": 35,
+      "save": "journal",
+      "steps": [
+        {
+          "type": "text",
+          "key": "task",
+          "title": "What will you work on?",
+          "help": "One task. Make it specific.",
+          "placeholder": "For example: draft the first page of the report",
+          "long": false
+        },
+        {
+          "type": "text",
+          "key": "first",
+          "title": "What's the first small step?",
+          "placeholder": "For example: open the file and write the headings",
+          "long": false
+        },
+        {
+          "type": "choice",
+          "key": "setup",
+          "title": "Clear the decks",
+          "help": "Pick what you'll do before you start.",
+          "options": ["Phone in another room", "Phone silent and out of sight", "Notifications off", "Extra tabs and apps closed", "Water nearby", "Told people I'm busy", "Headphones on"],
+          "multi": true,
+          "other": true
+        },
+        {
+          "type": "timer",
+          "title": "Focus for 25 minutes",
+          "label": "Focus",
+          "seconds": 1500,
+          "text": "Work on your one task until the timer ends. If something pops into your head, jot it on a note and come back. If you finish early, review or polish what you did.",
+          "breathe": false
+        },
+        {
+          "type": "timer",
+          "title": "Take a 5-minute break",
+          "label": "Break",
+          "seconds": 300,
+          "text": "Stand up, stretch, get some water or look out a window. Try to stay off your phone. Tap Next whenever you're ready to finish up.",
+          "breathe": false
+        },
+        {
+          "type": "scale",
+          "key": "focus",
+          "title": "How focused were you?",
+          "min": 1,
+          "max": 5,
+          "labels": { "1": "All over the place", "3": "On and off", "5": "Locked in" },
+          "advice": [
+            { "upTo": 2, "text": "That happens, especially at first. Look at what pulled you away and plan for it next time." },
+            { "upTo": 3, "text": "Not bad. Small changes to your setup can add up." },
+            { "upTo": 5, "text": "Nice. Notice what helped, so you can do it again." }
+          ]
+        },
+        {
+          "type": "text",
+          "key": "pulled",
+          "title": "What pulled you away, if anything?",
+          "placeholder": "For example: a text from work",
+          "long": false
+        },
+        {
+          "type": "text",
+          "key": "next",
+          "title": "Where will you pick up next time?",
+          "help": "One line, so starting again is easy.",
+          "placeholder": "For example: start the budget section",
+          "long": false
+        }
+      ]
+    },
+    {
+      "id": "unstick",
+      "title": "Unstick",
+      "icon": "🪜",
+      "summary": "Get going on something you've been putting off",
+      "minutes": 10,
+      "save": "journal",
+      "steps": [
+        {
+          "type": "text",
+          "key": "task",
+          "title": "What are you putting off?",
+          "placeholder": "For example: calling the insurance company",
+          "long": false
+        },
+        {
+          "type": "choice",
+          "key": "why",
+          "title": "What makes it hard?",
+          "options": ["It's boring", "It feels too big", "I don't know where to start", "I'm afraid it won't go well", "I don't know how", "I'm tired", "It doesn't feel important to me"],
+          "multi": true,
+          "other": true
+        },
+        {
+          "type": "info",
+          "title": "Make it smaller",
+          "text": "A first step should take 2 to 5 minutes and feel almost too easy.\nIf you don't know where to start, your first step is to figure out the first step. If you're afraid it won't go well, aim for a rough first try, not a good one. If it doesn't feel important, ask whether it needs doing at all."
+        },
+        {
+          "type": "text",
+          "key": "step",
+          "title": "Your first tiny step",
+          "placeholder": "For example: find the policy number and put it by the phone",
+          "long": false
+        },
+        {
+          "type": "text",
+          "key": "when",
+          "title": "When will you do it?",
+          "help": "Make it a when-then plan.",
+          "placeholder": "For example: when I finish lunch, then I'll find the policy number",
+          "long": false
+        },
+        {
+          "type": "timer",
+          "title": "Do it now for 5 minutes",
+          "label": "Just start",
+          "seconds": 300,
+          "text": "If you can, start right now. Do just the tiny step. When the timer ends, you're allowed to stop. If now isn't a good time, tap Next and stick to your plan.",
+          "breathe": false
+        },
+        {
+          "type": "choice",
+          "key": "how",
+          "title": "How did it go?",
+          "options": ["I started and kept going", "I did the tiny step", "Not yet, but I have a plan", "I didn't start"],
+          "multi": false,
+          "other": false
+        },
+        {
+          "type": "text",
+          "key": "kind",
+          "title": "A kind word to yourself",
+          "help": "Whatever happened, what would you say to a friend in your spot?",
+          "placeholder": "For example: you've been carrying this for weeks, and today you moved it",
+          "long": true
+        }
+      ]
+    },
+    {
+      "id": "daily-top-3",
+      "title": "Daily top 3",
+      "icon": "🥇",
+      "summary": "Empty your head, then pick the three things that matter today",
+      "minutes": 5,
+      "save": "journal",
+      "steps": [
+        {
+          "type": "list",
+          "key": "dump",
+          "title": "Empty your head",
+          "help": "Everything on your mind to do, big and small. A few words each.",
+          "placeholder": "For example: call the dentist",
+          "min": 1,
+          "max": 10
+        },
+        {
+          "type": "list",
+          "key": "top",
+          "title": "Your top 3",
+          "help": "The three that would make today a good day. Make them specific, and try to include one important thing that keeps getting pushed back.",
+          "placeholder": "For example: send the client proposal",
+          "min": 1,
+          "max": 3
+        },
+        {
+          "type": "text",
+          "key": "first",
+          "title": "Which one first, and when?",
+          "placeholder": "For example: the proposal, at 9 a.m., before email",
+          "long": false
+        },
+        {
+          "type": "text",
+          "key": "later",
+          "title": "What can wait, be handed off or be dropped?",
+          "long": true
+        },
+        {
+          "type": "text",
+          "key": "guard",
+          "title": "What might pull you off track, and what's your plan?",
+          "help": "Try a when-then plan.",
+          "placeholder": "For example: when I want to check my phone, then I'll add it to my later list",
+          "long": true
+        }
+      ]
+    }
+  ],
+  "prompts": [
+    { "id": "focus-p01", "text": "What are your top 3 for today? Which one will you start first, and when?", "when": "morning", "tags": ["focus", "planning"] },
+    { "id": "focus-p02", "text": "What's one thing you've been putting off? What's a first step that would take five minutes or less?", "when": "morning", "tags": ["focus", "procrastination"] },
+    { "id": "focus-p03", "text": "When will you do your most important work today, and where will your phone be?", "when": "morning", "tags": ["focus", "phone"] },
+    { "id": "focus-p04", "text": "What's most likely to pull you off track today? Write a when-then plan for it.", "when": "morning", "tags": ["focus", "planning"] },
+    { "id": "focus-p05", "text": "Did you get your top 3 done today? What helped, and what got in the way?", "when": "evening", "tags": ["focus", "review"] },
+    { "id": "focus-p06", "text": "When were you most focused today? What was different about that time?", "when": "evening", "tags": ["focus", "patterns"] },
+    { "id": "focus-p07", "text": "How many times do you think you picked up your phone without meaning to today? What was happening each time?", "when": "evening", "tags": ["focus", "phone"] },
+    { "id": "focus-p08", "text": "What did you start today that you'd been avoiding? How did it feel once you got going?", "when": "evening", "tags": ["focus", "procrastination"] },
+    { "id": "focus-p09", "text": "What are tomorrow's top 3? Writing them down now can help you switch off tonight.", "when": "evening", "tags": ["focus", "planning", "sleep"] },
+    { "id": "focus-p10", "text": "What task do you avoid most often? What feeling does it stir up, and what would make it a little easier?", "when": "any", "tags": ["focus", "procrastination", "feelings"] },
+    { "id": "focus-p11", "text": "What are your three biggest distractions? When exactly does each one tend to show up?", "when": "any", "tags": ["focus", "distractions"] },
+    { "id": "focus-p12", "text": "Where does your mind go when it wanders? What does that tell you about what's on your plate?", "when": "any", "tags": ["focus", "mind-wandering"] },
+    { "id": "focus-p13", "text": "Describe your best work session ever. What made it work, and what could you borrow from it?", "when": "any", "tags": ["focus", "strengths"] },
+    { "id": "focus-p14", "text": "What do you say yes to that eats your focus time? What would you do with that time if you had it back?", "when": "any", "tags": ["focus", "time"] },
+    { "id": "focus-p15", "text": "How do sleep, food and movement affect your focus? Which one would help most to change this week?", "when": "any", "tags": ["focus", "body"] },
+    { "id": "focus-p16", "text": "If you could focus on just one goal for the next month, what would it be, and why that one?", "when": "any", "tags": ["focus", "goals"] }
+  ],
+  "quotes": []
+}

@@ -1,0 +1,212 @@
+{
+  "id": "run",
+  "title": "Walk to run",
+  "icon": "🏃",
+  "summary": "From brisk walks to 30 minutes of running in 9 weeks, with a guided timer",
+  "intro": "Walk to run takes you from brisk walks to about 30 minutes of easy running in 9 weeks. You mix short runs with walks, three times a week, and the runs get a little longer each week. These 6 short lessons cover starting safely, shoes, how intervals work, aches and injuries, bad runs, and what comes after. The program and its guided timer are just below.",
+  "safety": "Check with a doctor before you start if you have a heart condition, have had chest pain, get dizzy or faint, or have high blood pressure, diabetes or a joint problem. Stop right away and get help if you have chest pain, unusual shortness of breath, or feel faint while you run.",
+  "lessons": [
+    {
+      "id": "run-01",
+      "title": "Start safely, and use the talk test",
+      "minutes": 3,
+      "blocks": [
+        { "p": "You don't need to be fit to start running. You need to start slowly enough that you keep coming back." },
+        { "h": "A little running is worth a lot" },
+        { "p": "A large review pulled together studies of more than 230,000 people. Runners had about a 27% lower risk of dying during the studies than people who didn't run. Even small amounts, like running once a week or less, were linked with a lower risk, and more running didn't seem to add much extra benefit." },
+        { "p": "Research like this shows a link, not proof. But it's a good reason to think small. Three short sessions a week is plenty." },
+        { "h": "The talk test" },
+        { "p": "The most common beginner mistake is running too fast. Your runs should be slow enough that you could talk in short sentences. If you can't get a few words out, slow down, even if it barely feels faster than walking." },
+        { "p": "Slow isn't a lower level. Slow is how most people build up to running longer." },
+        { "h": "Before your first session" },
+        { "list": [
+          "Check with a doctor first if you have a heart condition, chest pain, dizziness, high blood pressure, diabetes or a joint problem, or if you're not sure.",
+          "Eat lightly a couple of hours before, and drink some water.",
+          "Pick a flat, safe route. A loop near home is ideal.",
+          "Plan your days: three a week, with a rest day after each run, like Monday, Wednesday and Saturday."
+        ] },
+        { "h": "Warm up and cool down" },
+        { "p": "Every session starts with 5 minutes of brisk walking and ends with 5 minutes of easy walking. The warm-up gets your heart, lungs and legs ready. The cool-down lets your breathing settle. Keep them, even when you're short on time." },
+        { "tip": "In Stepwise, the guided timer tells you when to run and when to walk, with a buzz and a beep at every change." }
+      ],
+      "practice": "Pick your three run days for this week and put them in your calendar.",
+      "reflect": "What has stopped you from running in the past, and what would make it easier this time?",
+      "sources": [
+        { "label": "Pedisic et al. 2020: Running and risk of death", "url": "https://doi.org/10.1136/bjsports-2018-100493" }
+      ]
+    },
+    {
+      "id": "run-02",
+      "title": "Shoes, clothes and form",
+      "minutes": 3,
+      "blocks": [
+        { "p": "You don't need much gear. A pair of comfortable shoes and clothes you can move in will do." },
+        { "h": "Shoes: go by comfort" },
+        { "p": "Shoe ads talk a lot about correcting how your foot rolls inward. The research hasn't backed that up well. A study of more than 900 new runners in ordinary neutral shoes found that runners whose feet rolled inward were not hurt more often than the others." },
+        { "p": "Researchers who reviewed the evidence suggest a simpler rule: choose the shoe that feels most comfortable when you run in it." },
+        { "list": [
+          "Try shoes on later in the day, when your feet are a little bigger, with the socks you'll run in.",
+          "Jog a few steps in the store if you can, and pick the pair that feels comfortable right away.",
+          "Leave about a thumb's width of space in front of your longest toe.",
+          "Expensive isn't automatically better. Comfortable is."
+        ] },
+        { "h": "Clothes" },
+        { "p": "Wear light layers you can take off. Dress a bit cooler than feels comfortable when you first step outside, because you'll warm up fast. If you run near roads in the dark, wear something bright or reflective." },
+        { "h": "Simple form tips" },
+        { "list": [
+          "Run tall and look ahead, not down at your feet.",
+          "Keep your shoulders loose and your hands relaxed.",
+          "Take short, light steps rather than long, reaching ones.",
+          "Breathe in whatever way feels natural, through your mouth and nose."
+        ] },
+        { "p": "Don't overthink form. Your body will find its own rhythm, and running slowly and often does more for your form than any tip." },
+        { "tip": "Comfort is your best guide. If a shoe or a way of running hurts, change it." }
+      ],
+      "practice": "Go for a 10-minute walk in the shoes you plan to run in, and notice how they feel.",
+      "reflect": "What do you need, if anything, to feel ready for your first session?",
+      "sources": [
+        { "label": "Nielsen et al. 2014: Foot pronation and injury in new runners", "url": "https://doi.org/10.1136/bjsports-2013-092202" },
+        { "label": "Nigg et al. 2015: Running shoes and running injuries", "url": "https://doi.org/10.1136/bjsports-2015-095054" }
+      ]
+    },
+    {
+      "id": "run-03",
+      "title": "Why intervals work",
+      "minutes": 3,
+      "blocks": [
+        { "p": "Mixing short runs with walks is how most beginners get to running nonstop without getting hurt or burned out." },
+        { "h": "The walks are part of the plan" },
+        { "p": "Running is new work for your whole body. Your breathing often improves within a few weeks, while your legs, joints and feet need more time to get used to the pounding. Intervals give your body short breaks, so you can build up a little at a time." },
+        { "p": "The walks aren't a sign of weakness. They let you do more running in a session than you could in one go, and they keep each session doable." },
+        { "h": "Small steps up" },
+        { "p": "The program adds a little running time each week, on purpose. A study that followed more than 800 new runners found that those who increased their weekly running distance by more than 30% over two weeks were more likely to get some kinds of overuse injuries than those who increased it by less than 10%." },
+        { "p": "That's why it's better to repeat a week than to skip ahead. If a week felt hard, do it again. There's no prize for finishing in exactly 9 weeks." },
+        { "h": "How the program is built" },
+        { "list": [
+          "Week 1: one-minute runs, with walks in between.",
+          "Each week after that: longer runs, a few more minutes of running in total.",
+          "Week 9: about 30 minutes of easy running without stopping.",
+          "Every session: 5 minutes of brisk walking first, and 5 minutes of easy walking at the end."
+        ] },
+        { "example": "In week 1, Lena felt silly running for just one minute at a time. By week 4 she was running three minutes at a stretch, and she noticed her legs felt fine the next day. Going slowly was what let her keep going." },
+        { "tip": "In Stepwise, you can repeat any week from the program page." }
+      ],
+      "practice": "Look at this week's session on the program page, and decide what time of day you'll do it.",
+      "reflect": "When have you made steady progress at something by taking small steps? What helped?",
+      "sources": [
+        { "label": "Nielsen et al. 2014: Weekly running increases and injuries", "url": "https://doi.org/10.2519/jospt.2014.5164" }
+      ]
+    },
+    {
+      "id": "run-04",
+      "title": "Sore or hurt? Know the difference",
+      "minutes": 3,
+      "blocks": [
+        { "p": "Some aches are part of getting fitter. Others are your body asking you to stop. Knowing the difference keeps you running." },
+        { "h": "Normal soreness" },
+        { "list": [
+          "A dull ache in your muscles, often worst a day or two after a session.",
+          "Spread over a muscle, or on both sides, not in one sharp spot.",
+          "Eases as you warm up, and fades within a few days."
+        ] },
+        { "p": "This is normal, especially in the first few weeks. Easy walking, gentle movement and rest days help." },
+        { "h": "Signs to stop" },
+        { "list": [
+          "Sharp or stabbing pain.",
+          "Pain in one spot, especially on a bone, a joint or a tendon.",
+          "Pain that makes you limp or change the way you run.",
+          "Pain that gets worse as you keep going, or is worse the next morning.",
+          "Swelling, or pain that wakes you at night."
+        ] },
+        { "p": "If you notice any of these, stop running and walk home. Rest for a few days. If it isn't clearly better within a week, or it's bad, see a doctor or a physical therapist." },
+        { "h": "Stop right away and get help" },
+        { "list": [
+          "Chest pain, pressure or tightness.",
+          "Feeling faint or dizzy.",
+          "Being much more out of breath than usual, or a racing or uneven heartbeat."
+        ] },
+        { "p": "Call 911 if any of these are severe, or if they don't go away when you stop." },
+        { "h": "Coming back" },
+        { "p": "After a break for an ache or an illness, go back a week or two in the program instead of picking up where you left off. It's normal to lose a little fitness, and it usually comes back quickly." },
+        { "tip": "Pain that changes how you move is a stop sign, not a challenge." }
+      ],
+      "practice": "Before and after your next session, check in with your body: is anything sore, and is it dull or sharp?",
+      "reflect": "How do you usually respond to pain or discomfort: push through it, stop right away, or something in between?",
+      "sources": []
+    },
+    {
+      "id": "run-05",
+      "title": "Bad runs happen",
+      "minutes": 3,
+      "blocks": [
+        { "p": "Some days your legs feel heavy, your breathing won't settle and every minute drags. Everyone who runs has days like this, including people who have run for years." },
+        { "h": "Why some runs feel hard" },
+        { "list": [
+          "Poor sleep the night before.",
+          "Stress, a long day, or not eating enough.",
+          "Heat, humidity or wind.",
+          "Going out too fast in the first few minutes.",
+          "Your body still getting used to last week's step up."
+        ] },
+        { "p": "None of these mean you're not cut out for running." },
+        { "h": "During a bad run" },
+        { "list": [
+          "Slow down. Running more slowly is always allowed.",
+          "Walk for a minute, then try the next run.",
+          "Cut it short if you need to. A shorter session still counts as showing up.",
+          "Think only about the interval you're in, not the whole session."
+        ] },
+        { "h": "After a bad run" },
+        { "p": "Log it and move on. One hard session doesn't erase the ones before it. If you struggle through two or three sessions in the same week, repeat that week. Repeating a week is part of the plan, not a step back." },
+        { "example": "In week 5, Sam had to stop partway through a run. He felt like quitting the program. Instead he repeated week 5. The second time through, he finished every run, and week 6 felt easier than he expected." },
+        { "p": "Some runs feel great, too, and you can't predict which ones. The habit gets built by showing up for both." },
+        { "tip": "Judge your progress by the week, not by today's run." }
+      ],
+      "practice": "Write down one thing you'll tell yourself the next time a run feels hard.",
+      "reflect": "What would you say to a friend who had a bad run and wanted to give up?",
+      "sources": []
+    },
+    {
+      "id": "run-06",
+      "title": "After the program",
+      "minutes": 3,
+      "blocks": [
+        { "p": "Finishing week 9 means you can run for about 30 minutes without stopping. That's a big change from where you started. Here's how to keep it." },
+        { "h": "Keep the habit going" },
+        { "list": [
+          "Keep running three times a week. It's an easy rhythm to keep.",
+          "Keep most of your runs at an easy, talk-test pace.",
+          "Repeat week 9 for as long as you like. It's a solid routine on its own."
+        ] },
+        { "h": "If you want more" },
+        { "p": "Add a little at a time, and change one thing per week: a few more minutes on one run, or one extra short run. The research behind the program still applies. Big jumps in how much you run are linked with more overuse injuries." },
+        { "list": [
+          "Sign up for a local 5K, as a goal and a day to look forward to.",
+          "Run with a friend or a group.",
+          "Try a new route, or a few gentle hills."
+        ] },
+        { "h": "If you miss a few weeks" },
+        { "p": "Life gets in the way. If you stop for more than two weeks, don't jump back in where you left off. Go back a few weeks in the program and build up again. It often comes back faster than it took the first time." },
+        { "h": "Other movement counts, too" },
+        { "p": "Walking, cycling, swimming, strength exercises and yoga all count. Health guidelines suggest adults get 150 to 300 minutes of moderate activity a week, and say that some is better than none." },
+        { "tip": "In Stepwise, keep your Run habit at 3 days a week, and open How far you've come to see where you started." }
+      ],
+      "practice": "Decide what your running week will look like for the next month, and write it down.",
+      "reflect": "What has running given you besides fitness?",
+      "sources": [
+        { "label": "Nielsen et al. 2014: Weekly running increases and injuries", "url": "https://doi.org/10.2519/jospt.2014.5164" },
+        { "label": "WHO guidelines on physical activity, 2020", "url": "https://www.who.int/publications/i/item/9789240015128" }
+      ]
+    }
+  ],
+  "tools": [],
+  "prompts": [
+    { "id": "run-p01", "text": "Is today a run day? When will you fit it in?", "when": "morning", "tags": ["running", "planning"] },
+    { "id": "run-p02", "text": "How did today's session feel, and what helped you keep going?", "when": "evening", "tags": ["running"] },
+    { "id": "run-p03", "text": "What will you tell yourself on a run day when you don't feel like going?", "when": "any", "tags": ["running", "motivation"] },
+    { "id": "run-p04", "text": "What do you notice in your body and mood on the days you run?", "when": "evening", "tags": ["running", "mood"] },
+    { "id": "run-p05", "text": "What would finishing week 9 mean to you?", "when": "any", "tags": ["running", "goals"] },
+    { "id": "run-p06", "text": "Which part of a run do you enjoy most, even a little?", "when": "any", "tags": ["running"] }
+  ],
+  "quotes": []
+}

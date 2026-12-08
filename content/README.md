@@ -98,6 +98,7 @@ Notes:
 
 - In a scale, `advice` entries are in increasing `upTo` order, and the last one covers `max`.
 - A text step with `seconds` shows a countdown above the box, for timed writing.
+- A timer with `"breathe": true` shows a breathing circle (in, hold, out, hold, 4 seconds each). Without it, the circle stays still and shows an optional `"label"` while it runs, such as `"Focus"`, or "Timer running" if there is none.
 
 ## Prompt
 

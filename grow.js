@@ -15,10 +15,15 @@
     { id: 'money', title: 'Money', icon: '💵' },
     { id: 'communication', title: 'Communication', icon: '💬' },
     { id: 'assertive', title: 'Assertiveness', icon: '🛡️' },
-    { id: 'philosophy', title: 'Philosophy and ethics', icon: '🏛️' }
+    { id: 'philosophy', title: 'Philosophy and ethics', icon: '🏛️' },
+    { id: 'sleep', title: 'Sleep', icon: '🌙' },
+    { id: 'stress', title: 'Stress', icon: '🌊' },
+    { id: 'focus', title: 'Focus', icon: '🎯' },
+    { id: 'relationships', title: 'Closer relationships', icon: '❤️' },
+    { id: 'run', title: 'Walk to run', icon: '🏃' }
   ].map(a => Object.assign({ ready: !!A.content.files[a.id] }, a));
   /* habits whose page links to a matching path */
-  const HABIT_AREA = { caffeine: 'eating', junkfood: 'eating', fruitveg: 'eating', water: 'eating', eatout: 'money', extras: 'money', work: 'assertive', metime: 'assertive', journal: 'journal', selfhelp: 'mind' };
+  const HABIT_AREA = { caffeine: 'eating', junkfood: 'eating', fruitveg: 'eating', water: 'eating', eatout: 'money', extras: 'money', work: 'stress', metime: 'stress', journal: 'journal', selfhelp: 'mind', sleep: 'sleep', focustime: 'focus', connect: 'relationships', run: 'run', walk: 'run' };
 
   function G() {
     const S = A.S;
@@ -90,17 +95,19 @@
       if (!c && A.content.failed(a.id)) return `<div class="hrow soon"><span class="ic">${a.icon}</span><span class="grow"><b>${esc(a.title)}</b><small>Couldn't load. Check your connection.</small></span></div>`;
       return `<button class="hrow" data-act="growPath" data-area="${a.id}"><span class="ic">${a.icon}</span><span class="grow"><b>${esc(a.title)}${g.active === a.id ? ' <span class="donechip">Your path</span>' : ''}</b><small>${c ? `${doneCount(c)} of ${c.lessons.length} lessons · ${esc(c.summary)}` : 'Loading…'}</small></span><span class="chev">›</span></button>`;
     }).join('');
-    const tools = [];
-    A.content.all().forEach(c => (c.tools || []).forEach(t => tools.push(t)));
+    /* tools grouped by path, in path order */
+    const toolGroups = AREAS.map(a => a.ready && A.content.get(a.id)).filter(c => c && (c.tools || []).length);
     return `<div class="hdr"><div><div class="eyebrow">Learn, practice, reflect</div><h1>Grow</h1></div></div>
       ${quoteCard()}
       ${act ? practiceCard(act) : `<div class="card practice"><div class="lbl">Start here</div><p class="small">Pick a path below. You'll get one short lesson a day, a few minutes each, with tools you can use right away.</p></div>`}
       <div class="sec">Paths</div><div class="card list-card">${rows}</div>
-      ${tools.length ? `<div class="sec">Tools</div><div class="chips">${tools.map(t => `<button class="chip" data-act="growTool" data-tool="${t.id}" data-from="grow">${esc(t.icon)} ${esc(t.title)}</button>`).join('')}</div>` : ''}
+      ${toolGroups.length ? `<div class="sec">Tools</div>${toolGroups.map(c => `<div class="tgroup"><div class="lbl">${esc(c.icon)} ${esc(c.title)}</div><div class="chips">${c.tools.map(t => `<button class="chip" data-act="growTool" data-tool="${t.id}" data-from="grow">${esc(t.icon)} ${esc(t.title)}</button>`).join('')}</div></div>`).join('')}` : ''}
       <p class="muted small center" style="margin:22px 8px">Stepwise teaches self-help skills. It isn't therapy. If you're struggling, talk to a doctor or counselor, or call or text <a href="tel:988">988</a>.</p>`;
   }
 
   /* ---------- path ---------- */
+  // Cards other files add near the top of a path (run.js: the Walk to run program); f(path id).
+  const pathCards = [];
   function pathHTML() {
     const back = '<button class="back" data-act="tab" data-tab="grow">‹ Grow</button>';
     if (!A.content.get(cur.area) && A.content.failed(cur.area)) return `${back}<div class="empty"><h2>Couldn't load this path</h2><p class="muted">Check your connection and try again.</p></div>`;
@@ -113,6 +120,7 @@
       <div class="bar" style="margin:4px 0 14px"><i style="width:${(d / n * 100).toFixed(1)}%"></i></div>
       ${g.active === c.id ? '' : `<button class="primary block" data-act="growActive" data-area="${c.id}">Make this my path</button>`}
       ${c.safety ? `<div class="card safety"><p class="small" style="margin:0">${md(c.safety)}</p></div>` : ''}
+      ${pathCards.map(f => { try { return f(c.id) || ''; } catch (e) { return ''; } }).join('')}
       <div class="sec">Lessons</div>
       <div class="card list-card">${c.lessons.map((l, i) => { const done = !!g.done[l.id]; return `<button class="hrow" data-act="growLesson" data-area="${c.id}" data-lesson="${l.id}"><span class="lnum${done ? ' done' : ''}">${done ? '✓' : i + 1}</span><span class="grow"><b>${esc(l.title)}</b><small>${l.minutes} min${l.tool ? ' · with an exercise' : ''}</small></span><span class="chev">›</span></button>`; }).join('')}</div>
       ${planCards(c)}
@@ -201,7 +209,7 @@
       const el = tm.elapsed + (tm.start ? Date.now() - tm.start : 0), rem = Math.max(0, tm.dur - el);
       return `<h2>${md(s.title)}</h2>${paras(s.text)}
         <div class="sos-wrap">${ringSVG(rem / tm.dur, 'var(--accent)', 'tool-ring')}
-          <div class="breath" id="tool-breath"><div class="breath-circle"></div><div class="breath-txt"><div id="tool-btxt">${rem === 0 ? 'Done' : tm.start ? 'Breathe in' : s.breathe ? 'Breathe with the circle' : 'Ready'}</div><div class="sos-time" id="tool-left">${mmss(rem)} left</div></div></div></div>
+          <div class="breath" id="tool-breath"><div class="breath-circle"></div><div class="breath-txt"><div id="tool-btxt">${rem === 0 ? 'Done' : tm.start ? (s.breathe ? 'Breathe in' : esc(s.label || 'Timer running')) : s.breathe ? 'Breathe with the circle' : 'Ready'}</div><div class="sos-time" id="tool-left">${mmss(rem)} left</div></div></div></div>
         <div class="row-btns">${rem === 0 ? '<span class="chip-s accent">Time\'s up ✓</span>' : tm.start ? '<button class="ghost" data-act="toolTimer" data-v="pause">Pause</button>' : `<button class="primary" data-act="toolTimer" data-v="start">${tm.elapsed ? 'Resume' : 'Start timer'}</button>`}</div>`;
     }
     return '';
@@ -226,7 +234,7 @@
       const f = findTool(id);
       if (!f) return toast("Couldn't load that tool. Check your connection.");
       const g = G();
-      cur.back = { view: ['lesson', 'path', 'journal', 'sos', 'today'].includes(from) ? from : 'grow' };
+      cur.back = { view: ['lesson', 'path', 'journal', 'sos', 'today', 'habit', 'runplan'].includes(from) ? from : 'grow' };
       cur.tool = id; cur.step = 0; cur.finished = false; cur.saved = ''; cur.timer = null; cur.t0 = Date.now();
       cur.ans = f.t.save === 'plan' && g.plans[id] ? JSON.parse(JSON.stringify(g.plans[id].ans || {})) : {};
       if (A.modalOpen()) A.closeModal();
@@ -250,7 +258,9 @@
       A.journal.add({ kind: 'tool', title: t.title, ref: t.id, answers }).then(() => { cur.finished = true; cur.saved = 'Saved to your journal.'; A.render(); window.scrollTo(0, 0); });
     } else if (t.save === 'plan') {
       G().plans[t.id] = { ans: JSON.parse(JSON.stringify(cur.ans)), t: Date.now() };
-      A.save(); cur.finished = true; cur.saved = 'Your plan is saved. Find it in the path and in SOS.'; A.render(); window.scrollTo(0, 0);
+      // Only the cool-down plan shows in SOS; the wind-down plan also shows on a Sleep schedule habit.
+      const also = t.id === 'cooldown-plan' ? ' and in SOS' : t.id === 'wind-down' && A.active('sleep').length ? ' and on your Sleep schedule habit' : '';
+      A.save(); cur.finished = true; cur.saved = `Your plan is saved. Find it on the ${f.c.title} path${also}.`; A.render(); window.scrollTo(0, 0);
     } else { cur.finished = true; cur.saved = 'You did it.'; A.render(); window.scrollTo(0, 0); }
   }
   function toolTick() {
@@ -397,5 +407,5 @@
     return practiceCard(c);
   });
 
-  A.grow = { openTool, areas: AREAS };
+  A.grow = { openTool, areas: AREAS, addPathCard: f => pathCards.push(f) };
 })();

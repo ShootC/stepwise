@@ -1,0 +1,516 @@
+{
+  "id": "stress",
+  "title": "Stress",
+  "icon": "🌊",
+  "summary": "Understand stress, solve what you can, and recover from the rest",
+  "intro": "Stress is your body getting ready to deal with something. A little helps you rise to a challenge, but too much for too long wears you down. These 8 short lessons teach you to sort what you can change, solve problems step by step, calm your body, recover every day and cut your load. The last one covers burnout and when to get help.",
+  "safety": "If stress has you thinking about suicide or self-harm, call or text 988 (the 988 Suicide & Crisis Lifeline) at any time, or call 911 in an emergency. This path teaches self-help skills and is not treatment. If stress, worry or low mood doesn't ease after a couple of weeks, or it gets in the way of daily life, please see a doctor or therapist.",
+  "lessons": [
+    {
+      "id": "stress-01",
+      "title": "What stress does to your body and mind",
+      "minutes": 3,
+      "blocks": [
+        { "p": "Your car won't start, and you're due at work in 20 minutes. Your heart speeds up, your breathing gets quick, and your muscles tighten. Within seconds, your body is ready for action." },
+        { "p": "This is the stress response, sometimes called fight or flight. Your brain senses a threat and releases hormones like adrenaline and cortisol. They push energy to your muscles and sharpen your attention." },
+        { "h": "Helpful in short bursts" },
+        { "p": "The stress response is built for short problems. It helps you swerve, run for the bus or push through a deadline. Once the problem passes, your body is meant to settle back down." },
+        { "p": "Some stress is part of a full life. A new job, a move or a first date can be stressful and good at the same time." },
+        { "h": "Harmful when it doesn't switch off" },
+        { "p": "Trouble starts when stress keeps going for weeks or months. Money worries, a hard job, caring for someone or conflict at home can keep your body on alert with no break." },
+        { "p": "Long-term stress affects almost every part of the body. It can show up as headaches, tight muscles, stomach trouble and poor sleep, and it can wear down your mood." },
+        { "h": "Know your signs" },
+        { "list": [
+          "**Body:** tight shoulders or jaw, headaches, an upset stomach, a racing heart, feeling tired but wired.",
+          "**Mind:** racing thoughts, worry, trouble focusing, forgetting things.",
+          "**Feelings:** irritable, on edge, overwhelmed, low.",
+          "**Actions:** snapping at people, eating more or less, reaching for a vape or a drink, pulling away from people."
+        ] },
+        { "example": "Jordan's rent went up and his hours got cut in the same month. For weeks he wakes at 4 a.m., clenches his jaw and snaps at his partner over small things. He doesn't think of himself as stressed. He just feels tired and short-tempered. Once he names it as stress, he can start doing something about it." },
+        { "p": "The rest of this path gives you two kinds of tools. Some deal with the problem itself. Others help your body and mind recover, so you face the problem with more in the tank." },
+        { "tip": "Other people often spot your stress before you do. If people keep asking whether you're okay, take it as a clue." }
+      ],
+      "tool": "stress-check",
+      "practice": "Today, notice one stress sign in your body, mind, feelings or actions. Name it to yourself: \"That's stress.\"",
+      "reflect": "Where does stress show up first for you: in your body, your thoughts, your mood or what you do?",
+      "sources": [
+        { "label": "NIMH: I'm so stressed out! Fact sheet", "url": "https://www.nimh.nih.gov/health/publications/so-stressed-out-fact-sheet" },
+        { "label": "American Psychological Association: Stress effects on the body", "url": "https://www.apa.org/topics/stress/body" }
+      ]
+    },
+    {
+      "id": "stress-02",
+      "title": "Sort what you can change",
+      "minutes": 3,
+      "blocks": [
+        { "p": "When you're stressed, everything feels like one big knot. Untangling it starts with one question: which parts of this can I change?" },
+        { "h": "Two ways to cope" },
+        { "p": "Psychologists describe two broad ways of coping. **Problem-focused coping** means changing the situation: making a call, making a plan, asking for help. **Emotion-focused coping** means changing how you handle the feelings: calming down, talking it through, seeing it another way." },
+        { "p": "Both are useful. The trick is reaching for the right one at the right time." },
+        { "list": [
+          "**If you can change it,** work on the problem. Lesson 3 shows you how.",
+          "**If you can't change it,** work on how you carry it. Lessons 4 and 5 help with that.",
+          "**If part of it is yours,** split it. Act on that part and set down the rest."
+        ] },
+        { "example": "Maria's company announces layoffs. She can't control who gets cut. She can update her resume, check her savings and do solid work this week, so she writes those three things down. For the rest, she takes a walk at lunch and tells a friend how worried she is." },
+        { "h": "Two traps to watch for" },
+        { "list": [
+          "**Trying to fix the unfixable.** Going over and over something you can't change, like a past mistake or someone else's choices. It feels like problem-solving, but it's really worry.",
+          "**Giving up on the fixable.** Telling yourself nothing can be done when one small step is possible. This often happens when you feel swamped."
+        ] },
+        { "h": "Your two circles" },
+        { "p": "Picture a small circle inside a bigger one. The small circle holds what you control: your actions, your words, your effort and your plans. The big circle holds what you can only influence, or can't touch at all: other people, the economy, the past." },
+        { "p": "Stress grows when you pour your energy into the big circle. It tends to ease when you put that energy into the small one." },
+        { "p": "This idea is very old. The Philosophy and ethics path explores it through the Stoics, and its Control sort tool walks you through the split. For worries that keep looping, try Worry time in the Mental health path." },
+        { "tip": "When you catch yourself stewing, ask: \"Is there one thing I can do about this today?\" If yes, do it. If no, it's time to soothe, not solve." }
+      ],
+      "tool": "stress-check",
+      "practice": "Pick one thing that's stressing you. Write down one part you can change and one part you can't.",
+      "reflect": "What are you spending energy on right now that is mostly outside your control?",
+      "sources": [
+        { "label": "NHS Every Mind Matters: Stress", "url": "https://www.nhs.uk/every-mind-matters/mental-health-issues/stress/" }
+      ]
+    },
+    {
+      "id": "stress-03",
+      "title": "Solve a problem in 5 steps",
+      "minutes": 3,
+      "blocks": [
+        { "p": "Some stress comes from a problem that just sits there. You think about it a lot, but you never quite get to doing something about it. Thinking in circles feels busy, but nothing moves." },
+        { "p": "Problem-solving is a simple, step-by-step method that turns a stuck problem into a plan. Therapists teach it as a treatment called problem-solving therapy. Reviews that pooled many studies found it helped people with depression, and it's a skill you can use on your own." },
+        { "h": "The five steps" },
+        { "steps": [
+          "**Name the problem.** Be specific. Not \"money is a mess\" but \"I have $400 in bills due on the 15th and $250 in the bank.\" Then say what solved would look like.",
+          "**List your options.** Write down every idea, even silly ones. Don't judge yet. Aim for at least three.",
+          "**Weigh them.** For your best few, note the pros and cons. What would each cost you in time, money and stress?",
+          "**Pick one and plan it.** Choose the best option, or a mix. Break it into small steps and decide when you'll do the first one.",
+          "**Try it and check.** Do it. A few days later, ask whether it helped. If not, go back to your list and try the next option."
+        ] },
+        { "example": "Andre gets home from work too tired to cook, so he orders takeout four nights a week and money is tight. His options: cook a big batch on Sunday, keep frozen meals in, eat a bigger lunch, take turns cooking with his roommate. He picks batch cooking with frozen meals as a backup. First step: shop on Saturday morning. A week later, takeout is down to one night." },
+        { "h": "Tips that make it work" },
+        { "list": [
+          "**Write it down.** Problems tend to shrink on paper.",
+          "**Right-size it.** If the problem is huge, solve one piece of it.",
+          "**Good enough beats perfect.** A decent plan you act on beats a perfect plan you don't.",
+          "**A plan that fails is information.** It tells you something. Go back to step 2."
+        ] },
+        { "p": "Problem-solving works best when you're fairly calm. If you're very wound up, calm your body first with the next lesson, then come back to your problem." },
+        { "tip": "If the problem involves another person, the Communication and Assertiveness paths can help you plan what to say." }
+      ],
+      "tool": "problem-solver",
+      "practice": "Choose one small, nagging problem and take it through the Problem solver tool today.",
+      "reflect": "What problem have you been going around in circles on? What would naming it clearly look like?",
+      "sources": [
+        { "label": "Cuijpers, van Straten and Warmerdam (2007): Problem solving therapies for depression, a meta-analysis", "url": "https://doi.org/10.1016/j.eurpsy.2006.11.001" },
+        { "label": "Bell and D'Zurilla (2009): Problem-solving therapy for depression, a meta-analysis", "url": "https://doi.org/10.1016/j.cpr.2009.02.003" }
+      ]
+    },
+    {
+      "id": "stress-04",
+      "title": "Slow your breathing",
+      "minutes": 3,
+      "blocks": [
+        { "p": "Breathing is the one part of the stress response you can steer on purpose. You can't tell your heart to slow down. But you can slow your breath, and your body tends to follow." },
+        { "h": "What slow breathing does" },
+        { "p": "When you're stressed, your breathing tends to get fast and shallow, high in your chest. Slow breathing means breathing about 10 times a minute or fewer, on purpose." },
+        { "p": "A 2018 review pulled together 15 studies of slow breathing. It found links to more activity in the body's calming system, and to people feeling more relaxed and alert and less anxious and angry. That's not a lot of studies, so think of it as a useful tool, not a cure." },
+        { "h": "Two ways to do it" },
+        { "p": "**Box breathing.** This is what the breathing circle in Stepwise follows. Breathe in for 4 seconds, hold for 4, breathe out for 4, hold for 4. That's about 4 breaths a minute." },
+        { "p": "**Long out-breath.** If holding your breath feels uncomfortable, skip the holds. Breathe in through your nose for 4 seconds and out through your mouth for 6, like blowing through a straw." },
+        { "steps": [
+          "Sit or stand comfortably and let your shoulders drop.",
+          "Let your belly move as you breathe, not just your chest.",
+          "Follow one of the patterns above for 1 to 5 minutes.",
+          "If you feel dizzy or lightheaded, stop and breathe normally."
+        ] },
+        { "h": "Use it anywhere" },
+        { "p": "You don't need a quiet room. You can slow your breathing in a meeting, in traffic, in line or before you open a hard email. Nobody will notice." },
+        { "example": "Before her performance review, Priya sits in her car for two minutes. In for 4, out for 6. Her hands stop shaking. She still feels nervous, but she walks in steady enough to think." },
+        { "h": "Practice when calm" },
+        { "p": "Like any skill, it works better under pressure if you've practiced. Try it once a day at a set time, like after you brush your teeth. Then it's ready when you need it." },
+        { "tip": "For a deeper reset, the Calm your body lesson in the Mental health path teaches muscle relaxation, which pairs well with slow breathing." }
+      ],
+      "tool": "stress-check",
+      "practice": "Do one minute of slow breathing three times today: in the morning, at midday and in the evening.",
+      "reflect": "When during your day would a minute of slow breathing help most?",
+      "sources": [
+        { "label": "Zaccaro and others (2018): How breath-control can change your life, a systematic review on slow breathing", "url": "https://doi.org/10.3389/fnhum.2018.00353" },
+        { "label": "NHS: Breathing exercises for stress", "url": "https://www.nhs.uk/mental-health/self-help/guides-tools-and-activities/breathing-exercises-for-stress/" }
+      ]
+    },
+    {
+      "id": "stress-05",
+      "title": "Recover every day",
+      "minutes": 3,
+      "blocks": [
+        { "p": "Stress on its own isn't the whole problem. The bigger problem is stress with no recovery. An athlete gets stronger from hard training plus rest, not from training alone." },
+        { "p": "Recovery means giving your body and mind time to come back down. It rarely happens by itself when you're busy. You have to build it in." },
+        { "h": "Four kinds of recovery" },
+        { "p": "Work researchers Sabine Sonnentag and Charlotte Fritz describe four experiences that help people recover from work stress:" },
+        { "list": [
+          "**Switching off.** Not thinking about work or problems for a while. Not just being away, but mentally away.",
+          "**Relaxing.** Low-effort things that calm you: a bath, music, sitting outside.",
+          "**Mastery.** Something that challenges you in a good way and isn't work: a sport, a craft, cooking something new.",
+          "**Control.** Time when you decide what to do and how to do it."
+        ] },
+        { "h": "Short breaks during the day" },
+        { "p": "You don't have to wait for the weekend. A 2022 review found that breaks of 10 minutes or less gave people a small boost in energy and eased tiredness. Stand up, stretch, get some water or step outside." },
+        { "h": "Movement" },
+        { "p": "Moving your body is one of the most practical ways to work off stress. Health guidelines suggest 150 to 300 minutes of moderate activity a week, like brisk walking, and say any amount is better than none. A 10-minute walk counts." },
+        { "h": "Sleep" },
+        { "p": "Stress can hurt your sleep, and poor sleep makes stress harder to handle. A steady wake-up time and a wind-down before bed help. The Sleep path has more, including a wind-down plan and what to do when you can't sleep." },
+        { "example": "Luis used to come home and scroll his phone until midnight, still chewing over work. Now he takes a 15-minute walk after his shift, with no calls. Then he cooks, which he enjoys. His job is still stressful, but he sleeps better and feels less wired." },
+        { "tip": "Habits like Me time and a work clock-out are recovery in action. Treat them like appointments." }
+      ],
+      "tool": "recovery-plan",
+      "practice": "Take two short breaks today, a few minutes each, away from screens.",
+      "reflect": "Which kind of recovery is missing most from your week: switching off, relaxing, mastery or control?",
+      "sources": [
+        { "label": "Sonnentag and Fritz (2007): The Recovery Experience Questionnaire", "url": "https://doi.org/10.1037/1076-8998.12.3.204" },
+        { "label": "Albulescu and others (2022): Micro-breaks for well-being and performance, a meta-analysis", "url": "https://doi.org/10.1371/journal.pone.0272460" },
+        { "label": "WHO (2020): Guidelines on physical activity and sedentary behaviour", "url": "https://www.who.int/publications/i/item/9789240015128" }
+      ]
+    },
+    {
+      "id": "stress-06",
+      "title": "Cut your load",
+      "minutes": 3,
+      "blocks": [
+        { "p": "Sometimes the problem isn't how you handle stress. You're simply carrying too much. No breathing exercise can fit 60 hours of tasks into 40." },
+        { "p": "Cutting your load is one of the most direct ways to lower stress. It isn't lazy or selfish. It's making your commitments match the time and energy you actually have." },
+        { "h": "Take stock" },
+        { "p": "Write down everything on your plate: work tasks, chores, favors, errands and commitments. Seeing it all in one place often explains why you feel the way you do." },
+        { "h": "Four ways to lighten it" },
+        { "list": [
+          "**Drop it.** What could you stop doing with little real harm? Some tasks are habits, not needs.",
+          "**Hand it off.** Who else could do it, even if not exactly your way? Family, a coworker, a paid service.",
+          "**Put it off.** What doesn't need to happen this week, or this month?",
+          "**Shrink it.** What could be good enough instead of perfect? A store-bought dish for the potluck. A shorter report."
+        ] },
+        { "example": "Keisha lists her week: a full-time job, her son's practice four nights, planning her sister's baby shower, cooking every night and covering a coworker's Saturday shift. She asks another parent to share practice rides. Two cousins take over half the shower planning. Friday becomes leftovers night, and she tells her coworker she can't cover next time. Her week is still full, but now it fits." },
+        { "h": "Saying no" },
+        { "p": "Most of these come down to saying no, or not now, to someone. That can feel hard, especially if you're used to being the one who handles everything." },
+        { "p": "The Assertiveness path teaches how. Its lesson on saying no without the long explanation, and its Saying no tool, are good places to start." },
+        { "h": "Protect the space you make" },
+        { "p": "New requests will keep coming. Before you say yes to something new, ask yourself what you'll stop doing to make room for it." },
+        { "tip": "\"Let me check and get back to you\" buys you time to decide, so you don't say yes on the spot." }
+      ],
+      "practice": "List everything on your plate this week. Mark one thing to drop, hand off, put off or shrink.",
+      "reflect": "What are you saying yes to that you'd like to say no to? What makes saying no hard?",
+      "sources": [
+        { "label": "Mayo Clinic: Being assertive, reduce stress and communicate better", "url": "https://www.mayoclinic.org/healthy-lifestyle/stress-management/in-depth/assertive/art-20044644" },
+        { "label": "Mental Health Foundation: Work-life balance", "url": "https://www.mentalhealth.org.uk/explore-mental-health/a-z-topics/work-life-balance" }
+      ]
+    },
+    {
+      "id": "stress-07",
+      "title": "When stress reaches for a habit",
+      "minutes": 3,
+      "blocks": [
+        { "p": "When you're stressed, old habits call loudest: a vape, a drink, a snack, a shopping cart. They promise quick relief, and for a few minutes they often deliver." },
+        { "p": "That quick relief is why stress and habits get tangled. Your brain learns a loop: stress, reach for it, feel a bit better. Run the loop enough times and stress itself becomes the trigger." },
+        { "h": "The relief trap" },
+        { "p": "With nicotine, much of the relief is your body easing its own withdrawal. Between vapes or cigarettes, nicotine levels drop and you feel edgy. The next hit fixes the edginess that the last one set up." },
+        { "p": "A 2014 review of 26 studies compared people who quit smoking with people who kept smoking. The people who quit had less anxiety, depression and stress afterward. Quitting is hard at first, but nicotine doesn't seem to lower stress over time." },
+        { "p": "Other habits can work the same way. A drink, a binge or a spending spree can take the edge off for a while and then leave you with more to feel stressed about." },
+        { "h": "Break the link" },
+        { "steps": [
+          "**Spot it.** When an urge hits, ask: am I stressed right now? Name it.",
+          "**Pause.** Give it 10 minutes. Urges rise and fall like a wave, and many pass if you wait.",
+          "**Swap.** Do something that eases stress without the cost: slow breathing, a short walk, a glass of water, a text to a friend.",
+          "**Solve or soothe.** If the stress has a cause you can act on, take one small step. If not, do something kind for yourself."
+        ] },
+        { "example": "Every day around 3 p.m., Tyler's inbox piles up and his hand goes to his vape. His plan: when the afternoon rush starts, he'll walk to refill his water bottle first. Some days he still vapes after. More often, the urge has faded by the time he's back at his desk." },
+        { "p": "A slip doesn't undo your progress. Notice what the stress was, and plan for that moment next time." },
+        { "tip": "SOS in Stepwise is built for this moment. Open it when an urge hits, and it walks you through a pause and a swap." }
+      ],
+      "tool": "stress-check",
+      "practice": "The next time you feel an urge today, ask \"Am I stressed?\" before you decide anything.",
+      "reflect": "Which habit do you reach for most when you're stressed? What does it give you, and what does it cost you?",
+      "sources": [
+        { "label": "Taylor and others (2014): Change in mental health after smoking cessation, a systematic review and meta-analysis", "url": "https://doi.org/10.1136/bmj.g1151" },
+        { "label": "Parrott (1999): Does cigarette smoking cause stress?", "url": "https://doi.org/10.1037/0003-066X.54.10.817" }
+      ]
+    },
+    {
+      "id": "stress-08",
+      "title": "Burnout, and when to get help",
+      "minutes": 3,
+      "blocks": [
+        { "p": "Burnout is what can happen when work stress goes on for a long time without enough recovery. It's more than a bad week. It's a slow wearing down." },
+        { "h": "Three signs of burnout" },
+        { "p": "The World Health Organization describes burnout as the result of long-term workplace stress that hasn't been managed well. It has three parts:" },
+        { "list": [
+          "**Exhaustion.** You feel drained, and rest doesn't seem to refill you.",
+          "**Distance.** You feel cynical or negative about your job, or you've stopped caring.",
+          "**Doing less well.** You feel less effective, and things that used to be easy feel hard."
+        ] },
+        { "p": "The WHO treats burnout as a work issue, not a medical condition. But it can look a lot like depression and anxiety, which are medical conditions and can be treated." },
+        { "example": "Dana used to like her job. After two years of short staffing, she dreads Sunday nights. She's tired all weekend, feels numb at work and keeps making small mistakes. She's stopped seeing friends because she has nothing left. These are signs it's time for more than self-help." },
+        { "h": "What helps" },
+        { "list": [
+          "Recovery every day, not just on vacation (lesson 5).",
+          "Cutting your load and setting limits (lesson 6).",
+          "Talking with your manager about your workload, if it's safe to.",
+          "Leaning on people outside of work."
+        ] },
+        { "p": "Structured programs can help too. A review of 36 studies found that workplace stress programs lowered stress, and programs based on cognitive behavioral therapy worked best. Some employers offer free, private counseling through an employee assistance program, often called an EAP." },
+        { "h": "When to get help" },
+        { "p": "See a doctor or therapist if:" },
+        { "list": [
+          "Stress, worry or low mood hasn't eased after a couple of weeks, even with self-help.",
+          "You can't sleep, or you're sleeping much more than usual.",
+          "You're leaning more on nicotine, alcohol or other things to cope.",
+          "You feel hopeless, or daily life feels too hard to manage."
+        ] },
+        { "p": "Asking for help is a skill, not a failure. A doctor can also check for physical causes. If you have chest pain or trouble breathing, get medical help right away." },
+        { "tip": "If you have thoughts of suicide or of harming yourself, call or text 988 right away, at any time. If you're in danger now, call 911." }
+      ],
+      "practice": "Check yourself against the three signs of burnout. If two or more fit, make one call this week: your doctor, your EAP or a counselor.",
+      "reflect": "How full is your tank these days, from empty to full? What would refill it a little?",
+      "sources": [
+        { "label": "World Health Organization: Burn-out an \"occupational phenomenon\"", "url": "https://www.who.int/news/item/28-05-2019-burn-out-an-occupational-phenomenon-international-classification-of-diseases" },
+        { "label": "Richardson and Rothstein (2008): Effects of occupational stress management intervention programs, a meta-analysis", "url": "https://doi.org/10.1037/1076-8998.13.1.69" },
+        { "label": "NIMH: I'm so stressed out! Fact sheet", "url": "https://www.nimh.nih.gov/health/publications/so-stressed-out-fact-sheet" }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "id": "stress-check",
+      "title": "Stress check",
+      "icon": "🎚️",
+      "summary": "Rate your stress, sort what's on your plate, breathe, pick a next step",
+      "minutes": 5,
+      "save": "journal",
+      "steps": [
+        {
+          "type": "scale",
+          "key": "level",
+          "title": "How stressed are you right now?",
+          "min": 1,
+          "max": 10,
+          "labels": { "1": "Calm", "4": "Stretched", "7": "Very stressed", "10": "Overwhelmed" },
+          "advice": [
+            { "upTo": 3, "text": "That's a manageable level. Checking in now helps you catch stress early next time." },
+            { "upTo": 6, "text": "You're carrying a fair amount. Let's sort it out." },
+            { "upTo": 10, "text": "That's a lot. Go easy on yourself, and take the breathing step slowly. If you feel unsafe, call or text 988." }
+          ]
+        },
+        {
+          "type": "choice",
+          "key": "signs",
+          "title": "Where is it showing up?",
+          "options": ["Tight shoulders or jaw", "Headache", "Upset stomach", "Racing heart", "Racing thoughts", "Can't focus", "Irritable", "Tired", "Poor sleep", "Urge to vape, drink or snack"],
+          "multi": true,
+          "other": true
+        },
+        {
+          "type": "list",
+          "key": "stressors",
+          "title": "What's on your plate?",
+          "help": "A few words each, big and small.",
+          "placeholder": "For example: car repair bill",
+          "min": 1,
+          "max": 8
+        },
+        {
+          "type": "text",
+          "key": "main",
+          "title": "Which one weighs on you most?",
+          "placeholder": "For example: the car bill",
+          "long": false
+        },
+        {
+          "type": "choice",
+          "key": "control",
+          "title": "Can you change any part of it?",
+          "options": ["Yes, some of it", "Not right now", "Not sure"],
+          "multi": false,
+          "other": false
+        },
+        {
+          "type": "timer",
+          "title": "One minute of slow breathing",
+          "seconds": 60,
+          "text": "Follow the circle: breathe in, hold, breathe out, hold. Let your shoulders drop each time you breathe out.",
+          "breathe": true
+        },
+        {
+          "type": "text",
+          "key": "next",
+          "title": "One thing you'll do next",
+          "help": "If you can change part of it, pick one small step. If you can't, pick one thing that helps you carry it, like a walk, a call or an early night.",
+          "placeholder": "For example: call the garage at lunch and ask about a payment plan",
+          "long": true
+        }
+      ]
+    },
+    {
+      "id": "problem-solver",
+      "title": "Problem solver",
+      "icon": "🧩",
+      "summary": "Take one stuck problem through five steps to a plan",
+      "minutes": 10,
+      "save": "journal",
+      "steps": [
+        {
+          "type": "info",
+          "title": "Five steps to a plan",
+          "text": "You'll name the problem, list options, weigh them, then pick one and plan it. Choose a problem that bugs you but isn't an emergency. If it's huge, take one piece of it."
+        },
+        {
+          "type": "text",
+          "key": "problem",
+          "title": "1. What's the problem?",
+          "help": "Be specific: who, what, when, how much.",
+          "placeholder": "For example: $400 in bills due on the 15th and $250 in the bank",
+          "long": true
+        },
+        {
+          "type": "text",
+          "key": "goal",
+          "title": "What would solved look like?",
+          "help": "A realistic result, not a perfect one.",
+          "placeholder": "For example: all bills paid by the 15th without a late fee",
+          "long": true
+        },
+        {
+          "type": "list",
+          "key": "options",
+          "title": "2. List your options",
+          "help": "Every idea counts, even ones that seem silly. Don't judge yet. Aim for three or more.",
+          "placeholder": "For example: ask for a payment extension",
+          "min": 3,
+          "max": 8
+        },
+        {
+          "type": "text",
+          "key": "weigh",
+          "title": "3. Weigh your best two or three",
+          "help": "What are the pros and cons of each? Think about time, money, stress and who else it affects.",
+          "long": true
+        },
+        {
+          "type": "text",
+          "key": "choice",
+          "title": "4. Which will you try?",
+          "help": "Pick one, or a mix of two.",
+          "long": false
+        },
+        {
+          "type": "list",
+          "key": "plan",
+          "title": "Your steps",
+          "help": "Break it into small steps. Put a day or time on the first one.",
+          "placeholder": "For example: Saturday 9 a.m., call the phone company about my bill",
+          "min": 1,
+          "max": 6
+        },
+        {
+          "type": "text",
+          "key": "obstacle",
+          "title": "What might get in the way, and what will you do then?",
+          "placeholder": "For example: if they say no, I'll ask about moving the due date",
+          "long": true
+        },
+        {
+          "type": "info",
+          "title": "5. Try it and check",
+          "text": "Do the first step. In a few days, look back and ask whether it helped. If it didn't, that's useful to know. Come back to your list and try the next option."
+        }
+      ]
+    },
+    {
+      "id": "recovery-plan",
+      "title": "Recovery plan",
+      "icon": "🔋",
+      "summary": "Plan breaks, switching off, movement and sleep into your days",
+      "minutes": 8,
+      "save": "plan",
+      "steps": [
+        {
+          "type": "info",
+          "title": "Your recovery plan",
+          "text": "Stress wears you down when there's no time to recover. This plan builds recovery into your days on purpose. You can edit it any time from the Stress path."
+        },
+        {
+          "type": "list",
+          "key": "breaks",
+          "title": "Quick resets during the day",
+          "help": "Things that take a few minutes, away from your task and your screen.",
+          "placeholder": "For example: step outside for 5 minutes after lunch",
+          "min": 1,
+          "max": 5
+        },
+        {
+          "type": "text",
+          "key": "switchoff",
+          "title": "How you'll switch off after work",
+          "help": "A small ritual that marks the end of the workday.",
+          "placeholder": "For example: write tomorrow's to-do list, then change clothes and take a short walk",
+          "long": true
+        },
+        {
+          "type": "list",
+          "key": "recharge",
+          "title": "What recharges you",
+          "help": "Mix calm things with things you enjoy getting better at.",
+          "placeholder": "For example: cooking a new recipe",
+          "min": 1,
+          "max": 6
+        },
+        {
+          "type": "text",
+          "key": "move",
+          "title": "How you'll move",
+          "placeholder": "For example: a 20-minute walk after dinner, 4 days a week",
+          "long": false
+        },
+        {
+          "type": "text",
+          "key": "sleep",
+          "title": "Your sleep anchor",
+          "help": "A steady wake-up time and a wind-down before bed help most.",
+          "placeholder": "For example: up at 6:30, phone on the charger by 10:30",
+          "long": false
+        },
+        {
+          "type": "list",
+          "key": "warning",
+          "title": "Your early warning signs",
+          "help": "How you can tell stress is building, so you can act sooner.",
+          "placeholder": "For example: clenching my jaw",
+          "min": 1,
+          "max": 5
+        },
+        {
+          "type": "text",
+          "key": "support",
+          "title": "Who you can talk to",
+          "placeholder": "For example: my sister, or the EAP line at work",
+          "long": false
+        }
+      ]
+    }
+  ],
+  "prompts": [
+    { "id": "stress-p01", "text": "What's on your plate today? Which one thing would make the biggest difference if you got it done?", "when": "morning", "tags": ["stress", "planning"] },
+    { "id": "stress-p02", "text": "What part of today are you dreading? Which part of it is in your control?", "when": "morning", "tags": ["stress", "control"] },
+    { "id": "stress-p03", "text": "When will you take a real break today, even a short one?", "when": "morning", "tags": ["stress", "recovery"] },
+    { "id": "stress-p04", "text": "What can you drop, hand off, put off or shrink today?", "when": "morning", "tags": ["stress", "load"] },
+    { "id": "stress-p05", "text": "How stressed were you today, from 1 to 10? What pushed it up, and what brought it down?", "when": "evening", "tags": ["stress", "feelings"] },
+    { "id": "stress-p06", "text": "Where did you feel stress in your body today? What helped, or what might help tomorrow?", "when": "evening", "tags": ["stress", "body"] },
+    { "id": "stress-p07", "text": "What did you do today that helped you recover: switch off, relax, learn something or choose for yourself?", "when": "evening", "tags": ["stress", "recovery"] },
+    { "id": "stress-p08", "text": "What problem is still on your mind tonight? Write down one step you could take on it, then let it rest until tomorrow.", "when": "evening", "tags": ["stress", "problem-solving", "sleep"] },
+    { "id": "stress-p09", "text": "Did stress pull you toward an old habit today? What happened, and what could you try next time?", "when": "evening", "tags": ["stress", "habits"] },
+    { "id": "stress-p10", "text": "What are your early warning signs that stress is building? Which ones have you noticed this week?", "when": "any", "tags": ["stress", "signs"] },
+    { "id": "stress-p11", "text": "What's one stressor you've been trying to fix that you can't actually change? What would it be like to set it down?", "when": "any", "tags": ["stress", "control"] },
+    { "id": "stress-p12", "text": "Which commitment drains you most? What would happen if you did less of it?", "when": "any", "tags": ["stress", "load"] },
+    { "id": "stress-p13", "text": "What recharges you that you haven't done in a while? What would it take to do it this week?", "when": "any", "tags": ["stress", "recovery"] },
+    { "id": "stress-p14", "text": "Think of a stressful time you got through. What helped you then that could help now?", "when": "any", "tags": ["stress", "strengths"] },
+    { "id": "stress-p15", "text": "Who could you talk to about what's stressing you? What makes it easy or hard to reach out?", "when": "any", "tags": ["stress", "support"] },
+    { "id": "stress-p16", "text": "If a friend had your week, what would you tell them to do for themselves?", "when": "any", "tags": ["stress", "self-compassion"] }
+  ],
+  "quotes": []
+}

@@ -128,6 +128,8 @@
     extras: ["When I want to buy something that isn't planned", 'put it in my cart and wait 48 hours'],
     water: ['After I wake up', 'drink a full glass of water'],
     walk: ['After lunch', 'walk for 20 minutes'],
+    run: ['On my run days, as soon as I get home', 'put on my running shoes and head out'],
+    sleep: ['An hour before bed', 'put my phone on the charger outside the bedroom'],
     workout: ['When I get home on workout days', 'change into my gym clothes right away'],
     yoga: ['After my morning coffee', 'do 5 minutes of yoga'],
     read: ['When I get into bed', 'read for 10 minutes before I pick up my phone'],
@@ -136,6 +138,8 @@
     clean: ['After dinner', 'tidy one room for 10 minutes'],
     metime: ['When I clock out', 'take 30 minutes just for me, no work'],
     work: ['15 minutes before my stop time', "write tomorrow's to-do list and wrap up"],
+    focustime: ['After my morning coffee', 'put my phone in another room and focus for 25 minutes'],
+    connect: ['After dinner', 'text or call one person I care about'],
     buildOther: ['After I', '']
   };
   const TPL = {
@@ -155,6 +159,9 @@
     water: { kind: 'build', name: 'Water', icon: '💧', desc: 'Glasses a day', type: 'count', unit: 'glass', units: 'glasses', from: 5, to: 8, step: 1, every: 7, perWeek: 7, quick: 1, swap: 'Drink a glass of water', swapAmt: 1 },
     fruitveg: { kind: 'build', name: 'Fruits and veggies', icon: '🥦', desc: 'Servings a day', type: 'count', unit: 'serving', units: 'servings', from: 3, to: 5, step: 1, every: 14, perWeek: 7, quick: 1, swap: 'Eat a piece of fruit', swapAmt: 1, note: 'One serving: a piece of fruit, a cup of salad or half a cup of cooked veggies.' },
     walk: { kind: 'build', name: 'Walk', icon: '🚶', desc: 'More walking days each week', type: 'min', from: 20, to: 30, step: 5, every: 14, perWeek: 3, growBy: 'days', daysTo: 5, quick: 10, timer: true, swap: 'Walk for 5 minutes', swapAmt: 5 },
+    run: { kind: 'build', name: 'Run', icon: '🏃', desc: 'Walk to run, 3 days a week', type: 'check', from: 3, to: 3, step: 0, every: 14, swap: '', swapAmt: 0, note: 'Walk to run: 9 weeks to 30 minutes of running.' },
+    // Sleep schedule is its own kind of habit; sleep.js does the rest.
+    sleep: { kind: 'sleep', name: 'Sleep schedule', icon: '🛏️', desc: 'A steady bedtime and wake time' },
     workout: { kind: 'build', name: 'Workout', icon: '🏋️', desc: 'Days a week', type: 'check', from: 2, to: 4, step: 1, every: 14, swap: 'Do 10 squats or push-ups', swapAmt: 0 },
     yoga: { kind: 'build', name: 'Yoga', icon: '🧘', desc: 'Days a week', type: 'check', from: 2, to: 4, step: 1, every: 14, swap: 'Do 5 minutes of yoga stretches', swapAmt: 1 },
     read: { kind: 'build', name: 'Read', icon: '📖', desc: 'Minutes a day', type: 'min', from: 10, to: 30, step: 5, every: 14, perWeek: 7, quick: 10, timer: true, swap: 'Read for 5 minutes', swapAmt: 5 },
@@ -163,6 +170,8 @@
     learn: { kind: 'build', name: 'Learn a skill', icon: '🧠', desc: 'Practice something useful', type: 'min', from: 15, to: 30, step: 5, every: 14, perWeek: 4, quick: 15, timer: true, swap: '', swapAmt: 0 },
     clean: { kind: 'build', name: 'Cleaning', icon: '🧹', desc: 'A few minutes a day', type: 'min', from: 10, to: 10, step: 0, every: 14, perWeek: 6, quick: 5, timer: true, swap: 'Tidy one spot for 5 minutes', swapAmt: 5 },
     metime: { kind: 'build', name: 'Me time', icon: '🛋️', desc: 'Guilt-free time for you', type: 'min', from: 30, to: 30, step: 0, every: 14, perWeek: 7, quick: 15, timer: true, swap: '', swapAmt: 0, note: "Guilt-free. It's part of the plan." },
+    focustime: { kind: 'build', name: 'Focus time', icon: '🎯', desc: 'Minutes a day, phone away', type: 'min', from: 25, to: 50, step: 5, every: 14, perWeek: 5, quick: 25, timer: true, swap: '', swapAmt: 0, note: 'One task at a time, with your phone out of reach.' },
+    connect: { kind: 'build', name: 'Connect', icon: '🤝', desc: 'Days a week you reach out to someone', type: 'check', from: 3, to: 5, step: 1, every: 14, swap: 'Text or call someone you care about', swapAmt: 1, note: 'A call, a visit, a real chat or phone-free time together all count.' },
     buildOther: { kind: 'build', name: '', icon: '⭐', desc: 'Anything to do more of', type: 'check', from: 3, to: 3, step: 0, every: 14, perWeek: 7, quick: 1, swap: '', swapAmt: 0 }
   };
   const TPL_ORDER = Object.keys(TPL);
@@ -296,6 +305,7 @@
     if (kind === 'cut') extra = { unit: t.unit || 'time', units: t.units || 'times', pace: !!t.pace, trig: t.trig || 'generic', money: clone(t.money || { kind: 'each', price: 0, tax: 0 }), free: t.free || 0, phase: 'plan', measureStart: null, baseline: 0, ts: [], tags: {} };
     else if (kind === 'clock') extra = { workdays: [1, 2, 3, 4, 5], days: {}, link: null };
     else if (kind === 'spend') extra = { cats: (t.cats || ['Other']).slice(), ents: [], baseline: 0 };
+    else if (kind !== 'build') extra = { days: {} }; // a kind added by another file (sleep.js)
     else extra = { type: t.type || 'check', unit: t.unit || '', units: t.units || '', timer: !!t.timer, quick: t.quick || 1, swap: t.swap || '', swapAmt: t.swapAmt || 0, note: t.note || '', days: {} };
     const o = Object.assign(base, extra, h);
     o.kind = kind;
@@ -376,8 +386,17 @@
 
   /* ---------- habits ---------- */
   const H = id => S.habits.find(h => h.id === id) || null;
-  const KORD = { cut: 0, clock: 1, spend: 2, build: 3 };
-  const active = kind => S.habits.filter(h => !h.archived && (!kind || h.kind === kind)).sort((a, b) => KORD[a.kind] - KORD[b.kind]);
+  const KORD = { cut: 0, clock: 1, spend: 2, build: 4 };
+  const kord = k => (k in KORD ? KORD[k] : 3);
+  const active = kind => S.habits.filter(h => !h.archived && (!kind || h.kind === kind)).sort((a, b) => kord(a.kind) - kord(b.kind));
+  // Kinds of habit added by other files (sleep.js) through Stepwise.addKind. kx(h) is the kind's handlers, or null.
+  const BASE = { cut: 1, clock: 1, spend: 1, build: 1 };
+  const kx = h => (h && !BASE[h.kind] && EXT.kinds[h.kind]) || null;
+  function kcall(h, fn, ...args) {
+    const d = kx(h);
+    if (!d || typeof d[fn] !== 'function') return null;
+    try { return d[fn](h, ...args); } catch (e) { console.error(e); return null; }
+  }
   function planFor(h, k) { let p = null; for (const q of h.plans) if (q.start <= k) p = q; return p; }
   const curPlan = h => h.plans[h.plans.length - 1] || null;
   const tplOf = h => TPL[h.tpl] || {};
@@ -660,6 +679,7 @@
     const t = today(), days = [];
     for (let i = 0; i < 7; i++) { const d = addDays(ws, i); if (d <= t && d >= h.created) days.push(d); }
     if (!days.length) return null;
+    if (!BASE[h.kind]) return kcall(h, 'week', ws, days);
     if (h.kind === 'cut') {
       if (h.phase === 'measure') {
         const tot = days.reduce((a, d) => a + countOn(h, d), 0);
@@ -696,6 +716,7 @@
   function suggestFor(h, ws) {
     const cur = weekSummary(h, ws), prev = weekSummary(h, addDays(ws, -7));
     if (!cur) return null;
+    if (!BASE[h.kind]) return kcall(h, 'suggest', ws, cur, prev);
     if (h.kind === 'build') {
       const p = curPlan(h), g = goalFor(h, today());
       if (!p || !g) return null;
@@ -830,6 +851,9 @@
       Object.assign(d, { level: '', from: '', fromSet: false, lower: true, to: '', step: 10, every: 14 });
     } else if (t.kind === 'clock') {
       Object.assign(d, { cutoff: '18:00', earlier: false, to: '17:30', step: 15, every: 7, workdays: [1, 2, 3, 4, 5] });
+    } else if (!BASE[t.kind]) {
+      const x = EXT.kinds[t.kind];
+      if (x && x.draft) x.draft(d, t);
     } else {
       const check = t.type === 'check';
       Object.assign(d, {
@@ -861,6 +885,8 @@
     } else if (h.kind === 'clock') {
       const c = cutoffFor(h, k), down = !!(p && p.step > 0 && p.to < c);
       Object.assign(d, { cutoff: toHHMM(c), earlier: down, to: toHHMM(down ? p.to : c - 30), step: p && p.step > 0 ? p.step : 15, every: p ? p.every : 7, workdays: h.workdays.slice() });
+    } else if (!BASE[h.kind]) {
+      kcall(h, 'fromHabit', d);
     } else {
       const g = goalFor(h, k) || { goal: 1, perWeek: 7 }, check = h.type === 'check', cur = check ? g.perWeek : g.goal;
       const byDays = !check && !!p && p.grow === 'days', grow = !!(p && p.step > 0 && p.to > (byDays ? g.perWeek : cur));
@@ -898,6 +924,9 @@
       if (!d.cutoff) return 'Pick a clock-out time.';
       if (d.earlier && !(hm(d.to) < hm(d.cutoff))) return 'Your final clock-out time has to be earlier than the starting one.';
       if (!d.workdays.length) return 'Pick at least one work day.';
+    } else if (!BASE[d.kind]) {
+      const x = EXT.kinds[d.kind];
+      return x && x.errors ? x.errors(d, preview) || '' : '';
     } else {
       if (!preview && d.ctx !== 'plan' && d.type === 'count' && !String(d.units || '').trim()) return 'Say what you count (for example: pages).';
       const f = num(d.from);
@@ -927,6 +956,9 @@
       const c = hm(d.cutoff);
       pushPlan(h, { from: c, to: d.earlier ? Math.min(c, hm(d.to)) : c, step: d.earlier ? num(d.step, 15) : 0, every: Math.max(1, num(d.every, 7)) });
       h.workdays = d.workdays.slice();
+    } else if (!BASE[h.kind]) {
+      const x = EXT.kinds[h.kind];
+      if (x && x.commit) x.commit(h, d, pushPlan);
     } else if (h.type !== 'check' && d.grow && d.growBy === 'days') {
       const from = clamp(Math.round(num(d.perWeek, 3)), 1, 7), to = clamp(Math.round(num(d.daysTo, from)), from, 7);
       pushPlan(h, { grow: 'days', from, to, step: to > from ? 1 : 0, every: Math.max(1, Math.round(num(d.every, 14))), goal: Math.max(1, Math.round(num(d.from, 1))) });
@@ -964,9 +996,11 @@
 
   /* ---------- plan editors ---------- */
   function editorHTML(d) {
+    if (!BASE[d.kind]) return EXT.kinds[d.kind] ? EXT.kinds[d.kind].editor(d) : '';
     return d.kind === 'cut' ? cutEditorHTML(d) : d.kind === 'clock' ? clockEditorHTML(d) : d.kind === 'spend' ? spendEditorHTML(d) : buildEditorHTML(d);
   }
   function previewHTML(d) {
+    if (!BASE[d.kind]) return EXT.kinds[d.kind] ? EXT.kinds[d.kind].preview(d) : '';
     return d.kind === 'cut' ? cutPreviewHTML(d) : d.kind === 'clock' ? clockPreviewHTML(d) : d.kind === 'spend' ? spendPreviewHTML(d) : buildPreviewHTML(d);
   }
   function moneyFieldsHTML(d) {
@@ -1324,6 +1358,10 @@
         if (!g) return;
         const hit = hitOn(h, y);
         if (g.perWeek >= 7 || hit) items.push(`<span class="ychip ${hit ? 'ok' : 'bad'}">${esc(h.icon)} ${hit ? '✓' : '✗'}</span>`);
+      } else {
+        // { ok: true/false/null, text } from the kind's own file
+        const c = kcall(h, 'ychip', y);
+        if (c) items.push(`<span class="ychip ${c.ok === true ? 'ok' : c.ok === false ? 'bad' : ''}">${esc(h.icon)} ${esc(c.text)}</span>`);
       }
     });
     if (!items.length) return '';
@@ -1345,7 +1383,8 @@
   const gearBtn = () => '<button class="gear" data-act="tab" data-tab="more" aria-label="Settings and help">⚙</button>';
   function todayHTML() {
     const k = today(), cuts = active('cut'), clocks = active('clock'), spends = active('spend'), builds = active('build');
-    if (!cuts.length && !clocks.length && !spends.length && !builds.length) {
+    const others = active().filter(kx), oc = others.map(h => kcall(h, 'card') || '').join('');
+    if (!active().length) {
       return `${installBanner()}<div class="hdr"><div><div class="eyebrow">${esc(fmtDay(k))}</div><h1>Today</h1></div><div class="hdr-r">${gearBtn()}</div></div>
         <div class="empty"><h2>No habits yet</h2><p class="muted">Add one habit to cut down and one or two easy ones to build.</p><button class="primary" data-act="openAdd">Add a habit</button></div>`;
     }
@@ -1364,7 +1403,7 @@
       <div class="hdr"><div><div class="eyebrow">${esc(fmtDay(k))}</div><h1>Today</h1></div><div class="hdr-r">${counted.length ? `<span class="chip-s${done === counted.length ? ' accent' : ''}">${done} of ${counted.length} done</span>` : ''}${gearBtn()}</div></div>
       ${cuts.length || clocks.length || spends.length ? `<div class="sec">Cutting back</div>${cuts.map(cutCard).join('')}${clocks.map(clockCard).join('')}${spends.map(spendCard).join('')}
         <button class="sosbtn" data-act="goSOS">🌊 Urge? Ride it out with SOS</button>` : ''}
-      ${builds.length ? `<div class="sec">Building</div>${builds.map(buildCard).join('')}` : ''}
+      ${builds.length || oc ? `<div class="sec">Building</div>${oc}${builds.map(buildCard).join('')}` : ''}
       <button class="ghost block addrow" data-act="openAdd">+ Add a habit</button>
       ${backupCard()}
       ${extra}
@@ -1389,6 +1428,7 @@
     }
     if (h.kind === 'clock') return `Clock out by ${fmtMin(cutoffFor(h, k))}`;
     if (h.kind === 'spend') { const w = spendWeek(h, k); return w.budget == null ? 'No budget yet' : `${cash(w.spent)} of ${cash(w.budget)} this week`; }
+    if (!BASE[h.kind]) return kcall(h, 'status') || '';
     const g = goalFor(h, k);
     if (!g) return '';
     const w = weekInfo(h, k);
@@ -1400,7 +1440,7 @@
     return `<div class="hdr"><div><div class="eyebrow">Since ${esc(fmtDate(trackStart()))}</div><h1>Habits</h1></div><div class="hdr-r"><span class="chip-s">${list.length} active</span>${gearBtn()}</div></div>
       ${EXT.habitsTop.map(f => { try { return f() || ''; } catch (e) { return ''; } }).join('')}
       ${progressHTML()}
-      ${groups.map(([kd, label]) => { const g = list.filter(h => h.kind === kd); return g.length ? `<div class="sec">${label}</div><div class="card list-card">${g.map(h => `<button class="hrow" data-act="openHabit" data-h="${h.id}"><span class="ic">${esc(h.icon)}</span><span class="grow"><b>${esc(h.name)}</b><small>${esc(habitStatus(h))}</small></span><span class="chev">›</span></button>`).join('')}</div>` : ''; }).join('')}
+      ${groups.map(([kd, label]) => { const g = list.filter(h => h.kind === kd || (kd === 'build' && !BASE[h.kind])); return g.length ? `<div class="sec">${label}</div><div class="card list-card">${g.map(h => `<button class="hrow" data-act="openHabit" data-h="${h.id}"><span class="ic">${esc(h.icon)}</span><span class="grow"><b>${esc(h.name)}</b><small>${esc(habitStatus(h))}</small></span><span class="chev">›</span></button>`).join('')}</div>` : ''; }).join('')}
       ${list.length ? '' : '<div class="empty"><h2>No habits yet</h2></div>'}
       <button class="primary block" data-act="openAdd">+ Add a habit</button>
       <div class="card"><div class="lbl">One at a time</div><p class="small">Trying to change everything at once is the most common way people stall. Add a new habit once your current ones have felt steady for about two weeks.</p></div>
@@ -1408,7 +1448,7 @@
       ${arch.length ? `<div class="sec">Archived</div><div class="card list-card">${arch.map(h => `<div class="hrow"><span class="ic">${esc(h.icon)}</span><span class="grow"><b>${esc(h.name)}</b><small>History kept</small></span><button class="ghost sm" data-act="unarchive" data-h="${h.id}">Restore</button><button class="x" data-act="delHabit" data-h="${h.id}" aria-label="Delete ${esc(h.name)} permanently">🗑</button></div>`).join('')}</div>` : ''}`;
   }
   function libraryHTML(mode) {
-    const groups = [['To cut down', TPL_ORDER.filter(t => TPL[t].kind === 'cut')], ['Time and money', TPL_ORDER.filter(t => TPL[t].kind === 'clock' || TPL[t].kind === 'spend')], ['To build', TPL_ORDER.filter(t => TPL[t].kind === 'build')]];
+    const groups = [['To cut down', TPL_ORDER.filter(t => TPL[t].kind === 'cut')], ['Time and money', TPL_ORDER.filter(t => TPL[t].kind === 'clock' || TPL[t].kind === 'spend')], ['To build', TPL_ORDER.filter(t => TPL[t].kind === 'build' || (!BASE[TPL[t].kind] && EXT.kinds[TPL[t].kind]))]];
     const has = tid => !CUSTOM[tid] && S.habits.some(h => h.tpl === tid && !h.archived);
     return groups.map(([label, ids]) => `<div class="lbl" style="margin-top:14px">${label}</div><div class="lib">${ids.map(tid => {
       const t = TPL[tid], name = t.name || (tid === 'cutOther' ? 'Something else' : 'Something else');
@@ -1563,6 +1603,8 @@
       const opts = active('build').filter(b => b.type === 'min');
       extra = `<div class="fld"><span>Work days</span><div class="daypick">${WD.map(([v, l]) => `<button class="${h.workdays.includes(v) ? 'on' : ''}" data-act="hday" data-h="${h.id}" data-v="${v}" aria-label="${WDN[v]}">${l}</button>`).join('')}</div></div>
         <label class="fld"><span>After I clock out, start</span><select data-hb="link" data-h="${h.id}"><option value="">Nothing</option>${opts.map(b => `<option value="${b.id}" ${h.link === b.id ? 'selected' : ''}>${esc(b.icon)} ${esc(b.name)}</option>`).join('')}</select></label>`;
+    } else if (!BASE[h.kind]) {
+      extra = kcall(h, 'settings') || '';
     } else {
       extra = `${h.type !== 'check' ? `<label class="fld"><span>Quick add button</span><input data-hb="quick" data-h="${h.id}" type="number" inputmode="numeric" min="1" value="${h.quick}"></label>` : ''}
         ${h.type === 'min' ? `<div class="fld"><span>Timer button</span><div class="seg"><button class="${h.timer ? 'on' : ''}" data-act="hset" data-h="${h.id}" data-f="timer" data-v="1">On</button><button class="${h.timer ? '' : 'on'}" data-act="hset" data-h="${h.id}" data-f="timer" data-v="0">Off</button></div></div>` : ''}
@@ -1756,7 +1798,8 @@
   function habitHTML() {
     const h = H(curH);
     if (!h) { view = 'habits'; return habitsHTML(); }
-    const html = h.kind === 'cut' ? cutPageHTML(h) : h.kind === 'clock' ? clockPageHTML(h) : h.kind === 'spend' ? spendPageHTML(h) : buildPageHTML(h);
+    const html = !BASE[h.kind] ? kcall(h, 'page') || `${pageHead(h, 'Habit')}${settingsCard(h)}`
+      : h.kind === 'cut' ? cutPageHTML(h) : h.kind === 'clock' ? clockPageHTML(h) : h.kind === 'spend' ? spendPageHTML(h) : buildPageHTML(h);
     const ext = EXT.habit.map(f => { try { return f(h) || ''; } catch (e) { return ''; } }).join('');
     const mark = '<div class="card"><h2>Settings</h2>';
     return ext && html.includes(mark) ? html.replace(mark, () => ext + mark) : html + ext;
@@ -1838,6 +1881,9 @@
       } else if (h.kind === 'spend') {
         const w = spendWeek(h, k);
         if (w.budget != null) lines.push(`${h.icon} ${h.name}: ${cash(w.spent)} of ${cash(w.budget)} this week ${w.on ? '✅' : '❌'}`);
+      } else if (!BASE[h.kind]) {
+        const l = kcall(h, 'report');
+        if (l) lines.push(`${h.icon} ${h.name}: ${l}`);
       } else {
         const g = goalFor(h, k);
         if (!g) return;
@@ -1958,7 +2004,8 @@
     if (id.startsWith('cfg')) {
       const d = setup.drafts[+id.slice(3)];
       draft = d;
-      const sub = d.kind === 'cut' ? 'Set your starting point and how fast to cut. You can change it any time.' : d.kind === 'clock' ? 'Set the time you stop working each day.' : 'Start small. You can grow it later.';
+      const sub = d.kind === 'cut' ? 'Set your starting point and how fast to cut. You can change it any time.' : d.kind === 'clock' ? 'Set the time you stop working each day.'
+        : !BASE[d.kind] ? (EXT.kinds[d.kind] && EXT.kinds[d.kind].setupSub) || '' : 'Start small. You can grow it later.';
       return `${dots}<h1>${esc(d.icon)} ${esc(d.name || (d.kind === 'cut' ? 'Something to cut' : 'Something to build'))}</h1><p class="muted">${sub}</p>
         <div class="card" id="pe-wrap">${editorHTML(d)}</div>${setupNav()}
         ${d.kind === 'cut' ? `<button class="ghost block" style="margin-top:10px" data-act="setupMeasure">I'm not sure. Count for 3 days first</button>` : ''}`;
@@ -1984,6 +2031,7 @@
         if (d.measure) t = `Count your normal amount for 3 days, then build a plan`;
         else { const p = cutPlanOf(d, today()), sc = sched(p); t = `Today's limit: <b>${sc.segs.length ? sc.segs[0].limit : sc.T}</b> ${esc(d.units)}. ${sc.T ? `Goal of ${sc.T}/day` : 'Quit day'}: <b>${esc(fmtDay(quitKey(p)))}</b>`; }
       } else if (d.kind === 'clock') t = `Clock out by <b>${fmtMin(hm(d.cutoff))}</b>`;
+      else if (!BASE[d.kind]) t = EXT.kinds[d.kind] && EXT.kinds[d.kind].sum ? EXT.kinds[d.kind].sum(d) : '';
       else t = `Start at <b>${d.type === 'check' ? `${plural(+d.from, 'day')} a week` : `${d.from} ${d.type === 'min' ? 'min' : esc(d.units)} a day`}</b>${d.grow ? `, growing to ${d.to}` : ''}`;
       return `<li><span class="ic">${esc(d.icon)}</span><span><b>${esc(d.name)}</b><br><small>${t}</small></span></li>`;
     }).join('');
@@ -2003,7 +2051,7 @@
   }
 
   /* ---------- render ---------- */
-  const EXT = { views: {}, tabs: {}, acts: {}, ticks: [], sos: [], backups: [], resets: [], today: [], after: [], habit: [], habitsTop: [], boot: [], store: [], more: [], saved: [], dos: [], welcome: [], ci: [], sosCards: [], why: [], tiles: [], slip: null };
+  const EXT = { views: {}, tabs: {}, acts: {}, ticks: [], sos: [], backups: [], resets: [], today: [], after: [], habit: [], habitsTop: [], boot: [], store: [], more: [], saved: [], dos: [], welcome: [], ci: [], sosCards: [], why: [], tiles: [], slip: null, kinds: {} };
   function render() {
     if (!booted) return;
     const root = $('#view');
@@ -2235,7 +2283,7 @@
     editPlan: el => {
       const h = hOf(el);
       draft = draftFromHabit(h);
-      const title = h.kind === 'cut' ? 'Change your plan' : h.kind === 'clock' ? 'Change your stop time' : 'Change your goal';
+      const title = h.kind === 'cut' ? 'Change your plan' : h.kind === 'clock' ? 'Change your stop time' : kx(h) && kx(h).title ? kx(h).title : 'Change your goal';
       openDraftModal(title, 'The new plan starts today. Past days keep the goals they had.', 'savePlan');
     },
     buildFromBaseline: el => {
@@ -2312,6 +2360,8 @@
     },
     fixDay: el => {
       const h = hOf(el), k = el.dataset.k;
+      if (!h) return;
+      if (!BASE[h.kind]) { kcall(h, 'fix', k); return; }
       if (h.kind === 'cut') {
         const c = countOn(h, k), L = limitFor(h, k);
         numberModal(`Fix ${fmtDay(k)}`, `Logged: <b>${c}</b> ${esc(uWord(h, c))}${L != null ? ` · limit was ${L}` : ''}. Enter the correct total.`, c, v => {
@@ -2501,7 +2551,7 @@
   }
   // The first time a new version opens, save a copy of the data exactly as the last version left it, before
   // anything new runs. Bump VERSION with CACHE in sw.js on every release.
-  const VERSION = 13, VER_KEY = 'stepwise:version';
+  const VERSION = 14, VER_KEY = 'stepwise:version';
   function updateSnap() {
     let seen = 0;
     try { seen = num(localStorage.getItem(VER_KEY), 0); } catch (e) { /* ignore */ }
@@ -2556,6 +2606,10 @@
       } else if (h.kind === 'clock') {
         if (clockStatus(h, k) === 'open') rows.push(row(h, `Clock out by ${fmtMin(cutoffFor(h, k))}`, `<button class="primary sm" data-act="clockOut" data-h="${h.id}">Clock out</button>`));
       } else if (h.kind === 'spend') rows.push(row(h, `${cash(spentOn(h, k))} today`, `<button class="plus cut" data-act="spendAdd" data-h="${h.id}" aria-label="Log spending">+$</button>`));
+      else {
+        const q = kcall(h, 'quick');
+        if (q) rows.push(row(h, q.sub, q.btn || ''));
+      }
     });
     return rows.length ? rows.join('') : '<p class="muted">Nothing to log right now.</p>';
   }
@@ -2687,6 +2741,13 @@
     // The app's own sums, for the progress screen and reviews (progress.js, reviews.js). Read-only.
     calc: { perUnit, savings, spendSavings, sched, quitKey, curPlan, planFor, stepInfo, quitSince, outMin, isWorkday, uWord, bUnit, buildStreak, cutStreak, spendWeek, budgetFor, trackStart, isAlcohol, amtText },
     setGoal(id, v) { setGoal(H(id), v); },
+    // A new kind of habit (sleep.js). def holds that kind's own parts, each optional except editor and preview:
+    // draft(d, tpl), fromHabit(h, d), errors(d, preview), commit(h, d, pushPlan), editor(d), preview(d), card(h),
+    // status(h), page(h), settings(h), ychip(h, day), fix(h, day), week(h, ws, days), suggest(h, ws, cur, prev),
+    // report(h), quick(h) => { sub, btn }, sum(d), setupSub, title. Its habits keep only a days object of their own.
+    addKind(kind, def) { if (!BASE[kind]) EXT.kinds[kind] = def; },
+    // Pieces of the app's own screens, for kinds added that way.
+    ui: { pageHead, ifThenCard, settingsCard, segHTML, optsHTML, evLabel, timeModal },
     db: DB, buzz,
     onBoot(f) { if (booted) f(); else EXT.boot.push(f); },
     onStore(f) { EXT.store.push(f); },

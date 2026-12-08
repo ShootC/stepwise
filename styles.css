@@ -456,6 +456,8 @@ button.link { color: var(--accent); font-weight: 750; text-decoration: underline
 .hrow .chip-s { font-size: 11.5px; padding: 4px 9px; }
 .qcard .qtext { font-family: Georgia, "Times New Roman", serif; font-size: 17px; line-height: 1.5; margin: 4px 0 8px; }
 .practice { border-color: var(--accent); }
+.tgroup { margin: 10px 0 14px; }
+.tgroup .lbl { text-transform: none; letter-spacing: 0; font-size: 13.5px; font-weight: 750; margin: 0 2px 7px; }
 .ptitle { font-weight: 800; font-size: 18px; margin: 4px 0 2px; letter-spacing: -.01em; }
 .safety { background: var(--card2); }
 .lnum { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--card2); color: var(--muted); font-weight: 800; font-size: 13px; flex: none; }
@@ -717,3 +719,27 @@ button.ychip { font: inherit; font-size: 13px; color: var(--text); }
 .mscard { border-color: var(--accent); text-align: center; }
 .ms-big { font-size: 44px; line-height: 1.1; margin: 4px 0 2px; }
 .ms-t { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
+/* Sleep schedule (sleep.js) and Walk to run (run.js) */
+.hrow .tag { flex: none; font-size: 12px; font-weight: 750; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.hrow .tag:not(.good):not(.bad) { background: var(--card2); color: var(--muted); }
+.run-now { text-align: center; border-radius: var(--radius); padding: 22px 16px 20px; margin: 4px 0 0; background: var(--card2); border: 1px solid var(--line); color: var(--text); }
+.run-now.run { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.run-now.paused { opacity: .65; }
+.run-what { font-size: 12.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
+.run-big { font-size: 72px; font-weight: 800; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin: 6px 0 4px; }
+.run-sub { font-size: 14.5px; opacity: .85; }
+.run-tl { display: flex; gap: 2px; height: 14px; border-radius: 7px; overflow: hidden; }
+.run-tl i { position: relative; display: block; min-width: 2px; background: var(--line); overflow: hidden; }
+.run-tl i.run { background: var(--accent); }
+.run-tl i.walk { background: var(--accent-soft); }
+.run-tl i.past { opacity: .35; }
+.run-tl i.now { box-shadow: inset 0 0 0 2px var(--text); }
+.run-tl b { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: color-mix(in oklab, var(--text) 30%, transparent); }
+.run-key { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 8px; }
+.run-key span { display: inline-flex; align-items: center; gap: 5px; }
+.run-key span:last-child { margin-left: auto; }
+.run-key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.run-key i.run { background: var(--accent); }
+.run-key i.walk { background: var(--accent-soft); }
+.run-pp { min-width: 140px; }
+.tn + .tnrow { margin-top: 8px; }

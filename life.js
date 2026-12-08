@@ -16,8 +16,8 @@
     { id: 'growth', name: 'Growth', icon: '🌱', hint: 'Learning, reading, purpose, values', vision: 'I keep learning, I read most days, and I live by my values.', goal: 'Read 12 books this year' }
   ];
   const AREA = Object.fromEntries(LIFE.map(a => [a.id, a]));
-  const HABIT_LIFE = { vape: 'health', drinks: 'health', caffeine: 'health', junkfood: 'health', water: 'health', fruitveg: 'health', walk: 'health', workout: 'health', yoga: 'health', journal: 'mind', selfhelp: 'mind', eatout: 'money', extras: 'money', work: 'work', metime: 'work', clean: 'work', read: 'growth', learn: 'growth' };
-  const PATH_LIFE = { anger: 'mind', journal: 'mind', mind: 'mind', eating: 'health', money: 'money', communication: 'people', assertive: 'people', philosophy: 'growth' };
+  const HABIT_LIFE = { vape: 'health', drinks: 'health', caffeine: 'health', junkfood: 'health', water: 'health', fruitveg: 'health', walk: 'health', workout: 'health', yoga: 'health', journal: 'mind', selfhelp: 'mind', eatout: 'money', extras: 'money', work: 'work', metime: 'work', clean: 'work', read: 'growth', learn: 'growth', sleep: 'health', run: 'health', focustime: 'growth', connect: 'people' };
+  const PATH_LIFE = { anger: 'mind', journal: 'mind', mind: 'mind', eating: 'health', money: 'money', communication: 'people', assertive: 'people', philosophy: 'growth', sleep: 'health', stress: 'mind', focus: 'growth', relationships: 'people', run: 'health' };
 
   function L() {
     const S = A.S;

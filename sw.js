@@ -1,6 +1,6 @@
 /* Stepwise service worker: makes the app work offline, and shows reminders.
    Network first (so updates show up), falling back to the cache when offline or slow. */
-const CACHE = 'stepwise-v13';
+const CACHE = 'stepwise-v14';
 const ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,8 @@ const ASSETS = [
   './harddays.js',
   './progress.js',
   './reviews.js',
+  './sleep.js',
+  './run.js',
   './values.js',
   './reminders.js',
   './backup-crypto.js',
@@ -26,6 +28,11 @@ const ASSETS = [
   './content/communication.json',
   './content/assertive.json',
   './content/philosophy.json',
+  './content/sleep.json',
+  './content/stress.json',
+  './content/focus.json',
+  './content/relationships.json',
+  './content/run.json',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',
@@ -117,6 +124,13 @@ const resetHour = S => (S && isFinite(S.resetHour) ? S.resetHour : 4);
 const dayKeyOf = (ts, rh) => { const d = new Date(ts - rh * 36e5); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
 const clockText = ts => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const habitOf = (S, id) => (S && Array.isArray(S.habits) ? S.habits.find(x => x && x.id === id && !x.archived) : null);
+// Sleep schedule (sleep.js): the night you're in. Before noon it's still last night, by the calendar.
+const nightOf = ts => { const d = new Date(ts); if (d.getHours() < 12) d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+function windDownText(S) {
+  const p = S && S.grow && S.grow.plans && S.grow.plans['wind-down'], a = p && p.ans;
+  const steps = a && Array.isArray(a.steps) ? a.steps.map(x => String(x).trim()).filter(Boolean).slice(0, 3) : [];
+  return steps.length ? `Your wind-down: ${steps.join(', ')}.` : 'Start winding down.';
+}
 
 function reminderNote(rid, S, P, at) {
   const k = dayKeyOf(Date.now(), resetHour(S)), later = { action: 'later', title: 'Later' };
@@ -140,6 +154,13 @@ function reminderNote(rid, S, P, at) {
     };
   }
   const url = `./?do=habit&h=${encodeURIComponent(h.id)}`;
+  if (h.kind === 'sleep') {
+    const e = h.days && h.days[nightOf(Date.now())];
+    if (e && isFinite(e.bed)) return { title: icon + name, body: "You're already in bed. Sleep well.", url };
+    const lead = h.remind && h.remind.lead > 0 ? h.remind.lead : 30;
+    return { title: `${icon}Time to wind down`, body: `${at ? `Bedtime is ${clockText(at + lead * 6e4)}. ` : ''}${windDownText(S)}`, url, actions: [{ action: 'bed', title: 'Going to bed' }, later] };
+  }
+  if (h.kind !== 'build') return { title: icon + name, body: 'Time to check in on your habits.', url };
   const v = Number(h.days && h.days[k]) || 0, goal = P && P.goals ? Number(P.goals[h.id]) || 0 : 0, check = h.type === 'check';
   if (check ? v >= 1 : goal && v >= goal) return { title: icon + name, body: 'Done for today ✓ Nice work.', url };
   const plan = Array.isArray(S.ifThen) ? S.ifThen.find(x => x && x.h === h.id && x.when && x.action) : null;
@@ -186,6 +207,14 @@ async function logFromNote(rid, action) {
       h.days[k] = { out: now };
       return 'changed';
     }
+    if (action === 'bed') {
+      // Going to bed: logs bedtime for tonight, keeping anything already logged for that night.
+      if (h.kind !== 'sleep') return 'none';
+      const nk = nightOf(now), e = h.days[nk] && typeof h.days[nk] === 'object' ? h.days[nk] : null;
+      if (e && isFinite(e.bed)) return 'same';
+      h.days[nk] = Object.assign({}, e || {}, { bed: now });
+      return 'changed';
+    }
     if (h.kind !== 'build') return 'none';
     if (action === 'done') {
       if (Number(h.days[k]) >= 1) return 'same';
@@ -222,7 +251,7 @@ self.addEventListener('notificationclick', e => {
   n.close();
   e.waitUntil((async () => {
     if (e.action === 'later') return snooze(d.r);
-    if (['done', 'add', 'clockout'].includes(e.action)) {
+    if (['done', 'add', 'clockout', 'bed'].includes(e.action)) {
       try { if (await logFromNote(d.r, e.action)) return; } catch (err) { /* open the app instead */ }
     }
     return openApp(d.url);

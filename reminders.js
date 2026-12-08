@@ -12,6 +12,8 @@
   const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const SERVER = LOCAL ? 'http://127.0.0.1:8787' : 'https://stepwise-reminders.hyperpyre-portal.workers.dev';
   const LEADS = [[0, 'At stop time'], [15, '15 min before'], [30, '30 min before']];
+  // Sleep schedule (sleep.js): how long before bedtime the wind-down nudge comes.
+  const SLEEP_LEADS = [[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour']];
   const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 
   const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext;
@@ -37,6 +39,7 @@
   const mask = days => (Array.isArray(days) ? days : []).reduce((m, d) => (d >= 0 && d <= 6 ? m | (1 << d) : m), 0);
   const wrap = m => ((Math.round(m) % 1440) + 1440) % 1440;
   const leadOf = h => (h.remind && LEADS.some(([v]) => v === h.remind.lead) ? h.remind.lead : 0);
+  const sleepLead = h => (h.remind && SLEEP_LEADS.some(([v]) => v === h.remind.lead) ? h.remind.lead : 30);
   // Reminders the server should know about, and which ones are already done (skip until the end of that day).
   function plan() {
     const S = A.S, r = R(), k = today(), weekEnd = addDays(weekStart(k), 6), rems = [], done = {}, goals = {};
@@ -56,6 +59,13 @@
         const rid = 'c:' + h.id;
         rems.push({ r: rid, t: wrap(A.cutoffFor(h, k) - leadOf(h)), d });
         if (h.days[k]) done[rid] = k;
+      } else if (h.kind === 'sleep' && A.sleep) {
+        // Every evening, a set time before tonight's bedtime. Skipped once you're in bed.
+        const wd = A.sleep.windDownAt(h, sleepLead(h));
+        if (!wd) continue;
+        const rid = 'h:' + h.id;
+        rems.push({ r: rid, t: wrap(wd.min), d: 127 });
+        if (wd.inBed) done[rid] = A.dayKey(wd.ts);
       }
     }
     if (r.checkin) {
@@ -227,6 +237,11 @@
     const lead = leadOf(h), at = A.fmtMin(wrap(A.cutoffFor(h, today()) - lead));
     return lead ? `${lead} min before stop time (${at})` : `At stop time (${at})`;
   };
+  const sleepWhen = h => {
+    if (!h.remind) return 'Off';
+    const lead = sleepLead(h), wd = A.sleep && A.sleep.windDownAt(h, lead);
+    return `${SLEEP_LEADS.find(([v]) => v === lead)[1]} before bedtime${wd ? ` (${A.fmtMin(wrap(wd.min))})` : ''}`;
+  };
   function errText(e) {
     if (e === 'blocked') return 'Notifications are blocked for Stepwise. Allow them in your phone or browser settings, then turn reminders off and on.';
     if (e === 'offline') return "Couldn't reach the reminder server. Changes are sent when you're back online.";
@@ -241,6 +256,7 @@
     out.push(row('🌙', 'Evening check-in', r.checkin ? `${timeText(r.checkin)}, every day` : 'Off', 'ci'));
     out.push(row('🗓️', 'Weekly review', r.review ? `${timeText(r.review)}, Sundays` : 'Off', 'rv'));
     A.active('clock').forEach(h => out.push(row(h.icon, `${h.name}: clock out`, clockWhen(h), 'c:' + h.id)));
+    if (A.sleep) A.active('sleep').forEach(h => out.push(row(h.icon, 'Time to wind down', sleepWhen(h), 'h:' + h.id)));
     A.active('build').forEach(h => { if (A.goalFor(h, k)) out.push(row(h.icon, h.name, habitWhen(h), 'h:' + h.id)); });
     return out.join('');
   }
@@ -264,6 +280,7 @@
     let when, rid;
     if (h.kind === 'build' && A.goalFor(h, today())) { when = habitWhen(h); rid = 'h:' + h.id; }
     else if (h.kind === 'clock') { when = clockWhen(h); rid = 'c:' + h.id; }
+    else if (h.kind === 'sleep' && A.sleep) { when = sleepWhen(h); rid = 'h:' + h.id; }
     else return '';
     return `<div class="card"><div class="steprow" style="align-items:center"><div><div class="lbl" style="margin:0">Reminder</div><div class="small">${esc(when)}</div></div>
       <button class="ghost sm" data-act="remEdit" data-r="${esc(rid)}">${h.remind ? 'Change' : 'Set'}</button></div>
@@ -329,6 +346,21 @@
     $('#rm-save').onclick = () => { h.remind = { lead }; saved(h); };
     if (h.remind) $('#rm-off').onclick = () => { delete h.remind; saved(h, 'off'); };
   }
+  function sleepModal(h) {
+    let lead = sleepLead(h);
+    A.modal(`<h2>${esc(h.icon)} Time to wind down</h2>
+      <p class="muted small">Every evening, a nudge to start getting ready for bed. Skipped once you've tapped Going to bed. It follows your bedtime as your plan moves it.</p>
+      <div class="fld"><span>Before bedtime</span><div class="seg" id="rm-lead">${SLEEP_LEADS.map(([v, l]) => `<button type="button" class="${v === lead ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div></div>
+      ${navHTML(!!h.remind)}`);
+    $('#rm-lead').onclick = e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      lead = +b.dataset.v;
+      document.querySelectorAll('#rm-lead button').forEach(x => x.classList.toggle('on', x === b));
+    };
+    $('#rm-save').onclick = () => { h.remind = { lead }; saved(h); };
+    if (h.remind) $('#rm-off').onclick = () => { delete h.remind; saved(h, 'off'); };
+  }
   function timeModal(rid) {
     const r = R(), key = rid === 'ci' ? 'checkin' : 'review';
     const def = r[key] || (rid === 'ci' ? '21:00' : '18:00');
@@ -348,7 +380,7 @@
     if (rid === 'ci' || rid === 'rv') return timeModal(rid);
     const m = /^([hc]):(.+)$/.exec(rid || ''), h = m && A.H(m[2]);
     if (!h) return;
-    if (m[1] === 'c') clockModal(h); else habitModal(h);
+    if (m[1] === 'c') clockModal(h); else if (h.kind === 'sleep') sleepModal(h); else habitModal(h);
   }
   const showCard = () => setTimeout(() => { const c = $('#remcard'); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60);
 
