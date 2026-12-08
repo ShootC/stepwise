@@ -2,11 +2,13 @@
   "name": "stepwise-reminders",
   "private": true,
   "type": "module",
-  "description": "Cloudflare Worker that sends Stepwise push reminders",
+  "description": "Cloudflare Workers for Stepwise: push reminders and encrypted backups",
   "scripts": {
-    "test": "node test/run.mjs",
+    "test": "node test/run.mjs && node test/backup-unit.mjs",
     "dev": "wrangler dev --test-scheduled --port 8787",
-    "deploy": "wrangler deploy"
+    "dev:backup": "wrangler dev -c wrangler.backup.jsonc --port 8788",
+    "deploy": "wrangler deploy",
+    "deploy:backup": "wrangler deploy -c wrangler.backup.jsonc"
   },
   "devDependencies": {
     "wrangler": "^4"

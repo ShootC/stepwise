@@ -4,7 +4,7 @@ A phone web app for getting your life back on track. Habits you're cutting get a
 
 **Open it:** https://shootc.github.io/stepwise/ (then add it to your home screen, see below).
 
-It runs fully in the browser and works offline once installed. All data stays on the phone, in the browser's built-in database (IndexedDB). There are no accounts or tracking. The one server is for optional reminders, and it only knows reminder times (see below).
+It runs fully in the browser and works offline once installed. All data stays on the phone, in the browser's built-in database (IndexedDB). There are no accounts or tracking. Two optional servers: one for reminders, which only knows reminder times, and one for cloud backup, which stores an encrypted copy it cannot read (see below).
 
 ## Habit types
 
@@ -31,6 +31,7 @@ It runs fully in the browser and works offline once installed. All data stays on
 - **Weekly review.** About five minutes, nudged on Sundays: a scorecard for every habit, what went well and what got in the way, one-tap suggestions to raise a goal you hit two weeks running or ease one you keep missing, a check-in on your life plan, one focus for next week, and a summary you can text to your partner. It saves to your journal.
 - **Accountability.** Text a daily report covering every habit to a partner in one tap, plus a reward you save toward.
 - **Backup and restore.** Saves everything, including the journal (still encrypted if it has a passcode), as a JSON file. Today shows a reminder when a backup is due (weekly by default, adjustable under More).
+- **Cloud backup.** Optional. An encrypted copy of everything, uploaded a couple of minutes after each change and kept for the newest 14 days. The phone locks it with a key made from a 24-character recovery code before upload, so the server cannot read it. The code can be saved in the browser's password manager. To move to a new phone, tap **Restore from cloud backup** on the welcome screen and enter the code; the new phone then takes the backup over. Turn it on under **More → Cloud backup**.
 - **Daily copies.** The app keeps a copy of everything from the start of each of the last 14 days, plus one from just before any restore or reset. **More → Your data → Go back to an earlier day** undoes a mistake, and the welcome screen offers it after a reset.
 - **Home-screen shortcuts.** On Android, press and hold the app icon for **Quick log**, **Urge SOS** and **Journal**. Quick log lists every habit with its one-tap button.
 - **Haptics.** A short buzz on each log and a longer one when you hit a goal, where the phone supports it. Turn it off under More.
@@ -44,8 +45,10 @@ It runs fully in the browser and works offline once installed. All data stays on
 - `grow.js`: the Grow tab, lesson reader, step-by-step exercise engine, and the SOS anger, anxious and low options.
 - `life.js`: the life plan, life wheel, goals, and the weekly review.
 - `reminders.js`: reminder settings, and keeping the reminder server up to date with reminder times and which ones are already done today.
+- `backup-crypto.js`: cloud backup encryption. Makes and checks recovery codes, turns a code into a backup id, an access value and an AES-256 key (HKDF-SHA256), and compresses and locks the copy (AES-GCM).
+- `backup.js`: cloud backup. Turning it on, uploading after changes, restoring, and handing the backup over between phones.
 - `sw.js`: the service worker. Caches the app for offline use, shows reminders when they arrive (writing the words from the data on the phone), and handles the notification buttons.
-- `server/`: the reminder server, a Cloudflare Worker with a D1 database. It stores a push address, time zone, reminder times and random ids, never habit names or notes. Messages are encrypted for the phone (RFC 8291) and signed (VAPID, RFC 8292) using only WebCrypto. A cron trigger checks for due reminders every minute. See [server/README.md](server/README.md).
+- `server/`: the reminder server, a Cloudflare Worker with a D1 database. It stores a push address, time zone, reminder times and random ids, never habit names or notes. Messages are encrypted for the phone (RFC 8291) and signed (VAPID, RFC 8292) using only WebCrypto. A cron trigger checks for due reminders every minute. The same folder holds the backup server, a second Worker (`src/backup.js`, `wrangler.backup.jsonc`) with its own D1 database, which stores only locked copies and a hash of the access value. See [server/README.md](server/README.md).
 - `old-address/`: the page that keeps the old address (shootc.github.io/puffdown) forwarding here. It is published from the separate [ShootC/puffdown](https://github.com/ShootC/puffdown) repo.
 - `scripts/serve.js`: local dev server. Run `node scripts/serve.js` and open http://localhost:8765/stepwise/ (the old address is at /puffdown/).
 - `content/*.json`: lesson content, one file per area. The format is in [content/README.md](content/README.md). Check a file with `node scripts/validate-content.js content/<file>.json`.

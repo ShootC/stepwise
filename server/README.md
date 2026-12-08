@@ -55,3 +55,51 @@ npx wrangler deploy
 ```
 
 Then set `SERVER` in `../reminders.js` to the Worker's URL. Changing the VAPID keys later is safe: phones notice the new key on their next sync and sign up again.
+
+# Stepwise backup server
+
+A second, separate Worker (`stepwise-backup`) that keeps encrypted cloud backups. Also on the free plan, with no cron trigger and no secrets.
+
+## What it knows
+
+For each backup, its own D1 database holds:
+
+- an id and a hash of an access value, both made on the phone from the user's recovery code (the code itself never leaves the phone)
+- a random id for the phone that last uploaded, so a second phone can't overwrite the backup without taking it over
+- up to 14 copies, one per day, each with its date, upload time and size
+- each copy's data, locked on the phone with AES-256-GCM under a key made from the recovery code, so the server can't read it
+
+Request logs are turned off. A backup that isn't updated for a year is deleted. Turning cloud backup off in the app deletes the backup and every copy straight away.
+
+## How it works
+
+- `src/backup.js`: the routes. Every call sends `Authorization: Bearer <id>.<access value>`.
+  - `POST /put?day=&phone=[&take=1]`, with the locked copy as the body: saves that day's copy, keeps the newest 14 days. Answers 409 if another phone took the backup over, unless `take=1`. At most one upload every 10 seconds per backup; new backups are rate limited per address.
+  - `POST /list`, `POST /get?day=`, `POST /delete`.
+  - Only https://shootc.github.io may call it (CORS). Copies are limited to 1.9 million base64url characters (about 1.4 MB), under D1's 2 MB row limit.
+- `backup-schema.sql`: the two tables.
+- `../backup-crypto.js` (in the app): recovery codes, key making (HKDF-SHA256) and locking (gzip, then AES-GCM with the backup id as associated data).
+
+## Tests
+
+`npm test` also runs `test/backup-unit.mjs`: recovery codes and their check character, key making, and locking (round trips, wrong code, changed bytes, a copy moved to another backup).
+
+End to end, on this computer:
+
+```
+npx wrangler d1 execute stepwise-backup -c wrangler.backup.jsonc --local --file backup-schema.sql
+npx wrangler dev -c wrangler.backup.jsonc --port 8788 --ip 127.0.0.1
+node test/backup-e2e.mjs        # in another terminal
+```
+
+It uses `ALLOWED_ORIGINS` from the same `.dev.vars`.
+
+## Deploying
+
+```
+npx wrangler d1 create stepwise-backup              # put the database_id in wrangler.backup.jsonc
+npx wrangler d1 execute stepwise-backup -c wrangler.backup.jsonc --remote --file backup-schema.sql
+npx wrangler deploy -c wrangler.backup.jsonc
+```
+
+Then set `SERVER` in `../backup.js` to the Worker's URL.

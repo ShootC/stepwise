@@ -1,6 +1,7 @@
 /* Stepwise — step down the bad habits, step up the good ones.
-   Everything is stored on this device, in IndexedDB through store.js. No accounts. The only server is the optional
-   reminder server, which knows reminder times and nothing else (see reminders.js). */
+   Everything is stored on this device, in IndexedDB through store.js. No accounts. Two optional servers: the
+   reminder server, which knows reminder times and nothing else (see reminders.js), and the backup server, which
+   keeps an encrypted copy it can't read (see backup.js). */
 'use strict';
 (function () {
   const KEY = 'stepwise:v2';
@@ -1920,6 +1921,7 @@
         <ul class="checks"><li>One tap to log anything</li><li>Plans that step down or up on a schedule</li><li>Urge help with breathing and healthy swaps</li><li>If-then plans, and streaks that forgive a day off</li><li>Money saved, and a partner you report to</li></ul>
         <p class="muted small">Everything stays on this phone. No account, no tracking.</p></div>${setupNav("Let's do this")}
         <button class="ghost block" style="margin-top:10px" data-act="import">I have a backup. Restore it</button><input type="file" id="importFile" accept="application/json,.json" hidden>
+        ${EXT.welcome.map(f => { try { return f() || ''; } catch (e) { return ''; } }).join('')}
         ${DB.snaps().length ? '<button class="ghost block" style="margin-top:10px" data-act="snapList">Go back to an earlier day</button>' : ''}`;
     }
     if (id === 'pick') {
@@ -1977,7 +1979,7 @@
   }
 
   /* ---------- render ---------- */
-  const EXT = { views: {}, tabs: {}, acts: {}, ticks: [], sos: [], backups: [], resets: [], today: [], after: [], habit: [], habitsTop: [], boot: [], store: [], more: [], saved: [], dos: [] };
+  const EXT = { views: {}, tabs: {}, acts: {}, ticks: [], sos: [], backups: [], resets: [], today: [], after: [], habit: [], habitsTop: [], boot: [], store: [], more: [], saved: [], dos: [], welcome: [] };
   function render() {
     if (!booted) return;
     const root = $('#view');
@@ -2288,7 +2290,7 @@
       backedUp();
     },
     import: () => { const f = $('#importFile'); if (f) f.click(); },
-    reset: () => confirmModal('Reset everything?', `<p>This deletes every habit, plan, log, journal entry and setting on this phone.${S.setupDone && DB.mode() === 'idb' ? ' A copy is kept on this phone for a while, so you can still undo it from the welcome screen.' : ' It cannot be undone.'} Back up first if you might want it.</p>`, 'Delete all', async () => {
+    reset: () => confirmModal('Reset everything?', `<p>This deletes every habit, plan, log, journal entry and setting on this phone.${S.setupDone && DB.mode() === 'idb' ? ' A copy is kept on this phone for a while, so you can still undo it from the welcome screen.' : ' It cannot be undone.'} ${cloudOn() ? 'Your cloud backup is not deleted, so you can restore everything with your recovery code.' : 'Back up first if you might want it.'}</p>`, 'Delete all', async () => {
       await takeSnap('reset');
       DB.del('state');
       [KEY, OLD_KEY, MOVED].forEach(k => { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } });
@@ -2367,29 +2369,37 @@
 
   /* ---------- backups ---------- */
   function backedUp() { S.backup.last = Date.now(); S.backup.snooze = 0; save(); if (!modalOpen()) render(); }
+  // Cloud backup (backup.js) keeps its own record, outside S, so a cloud upload doesn't count as a change to back up.
+  const cloudRec = () => { const c = DB.get('cloud'); return c && c.code ? c : null; };
+  const cloudOn = () => !!cloudRec();
+  const lastBackup = () => Math.max(S.backup.last || 0, (cloudRec() || {}).last || 0) || null;
   function backupDue() {
-    const b = S.backup, now = Date.now();
+    const b = S.backup, now = Date.now(), last = lastBackup();
     if (!S.setupDone || !(b.every > 0) || now < (b.snooze || 0)) return false;
-    if (b.last) return now - b.last >= b.every * DAY;
+    if (last) return now - last >= b.every * DAY;
     // Never backed up: wait until there are a few days of progress worth keeping.
     const first = S.habits.map(h => h.created).filter(Boolean).sort()[0];
     return !!first && daysBetween(first, today()) >= 3;
   }
   function backupCard() {
     if (!backupDue()) return '';
-    const last = S.backup.last, d = last ? Math.floor((Date.now() - last) / DAY) : 0;
+    const last = lastBackup(), d = last ? Math.floor((Date.now() - last) / DAY) : 0;
+    const cloud = EXT.acts.cloudStart && !cloudOn();
     return `<div class="card bkcard"><div class="bk-t"><span class="ic">💾</span><div><b>Time for a backup</b>
-      <p class="muted small">${last ? `Your last backup was ${plural(d, 'day')} ago.` : "You haven't saved a backup yet."} A backup file keeps your progress safe if this phone is lost or reset.</p></div></div>
-      <div class="row-btns"><button class="primary sm" data-act="export">Back up now</button><button class="ghost sm" data-act="backupLater">Later</button></div></div>`;
+      <p class="muted small">${last ? `Your last backup was ${plural(d, 'day')} ago.` : "You haven't saved a backup yet."} A backup file keeps your progress safe if this phone is lost or reset.${cloud ? ' Or turn on cloud backup, and it happens by itself.' : ''}</p></div></div>
+      <div class="row-btns"><button class="primary sm" data-act="export">Back up now</button>${cloud ? '<button class="ghost sm" data-act="cloudStart">Cloud backup</button>' : ''}<button class="ghost sm" data-act="backupLater">Later</button></div></div>`;
   }
   const fmtBytes = b => (b < 1048576 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1048576).toFixed(1)} MB`);
   function dataCard() {
-    const b = S.backup, idb = DB.mode() === 'idb';
-    const ago = b.last ? Math.floor((Date.now() - b.last) / DAY) : 0;
-    const last = b.last ? `${new Date(b.last).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · ${ago ? `${plural(ago, 'day')} ago` : 'today'}` : 'Not yet';
+    const b = S.backup, idb = DB.mode() === 'idb', lb = lastBackup();
+    const ago = lb ? Math.floor((Date.now() - lb) / DAY) : 0;
+    const last = lb ? `${new Date(lb).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · ${ago ? `${plural(ago, 'day')} ago` : 'today'}` : 'Not yet';
+    const cloud = cloudOn(), push = !!DB.get('push');
+    const where = (cloud ? 'Everything is stored on this phone. Cloud backup keeps an encrypted copy that only your recovery code unlocks.' : 'Everything is stored only on this phone.')
+      + (push ? ' With reminders on, only reminder times are sent to the reminder server.' : cloud ? '' : ' Nothing is uploaded anywhere.');
     const opts = [[7, 'Every week'], [14, 'Every 2 weeks'], [30, 'Every month'], [0, 'Never']];
     const keep = persisted == null ? '' : `<div class="kvrow"><span>Protected from browser clean-up</span><b>${persisted ? 'Yes' : 'No'}</b></div>${persisted ? '' : `<p class="muted small">${isStandalone() ? 'If the phone runs very low on space, the browser may clear app data. Regular backups keep you safe.' : 'Install Stepwise on your home screen so the browser keeps your data safe.'}</p>`}`;
-    return `<div class="card"><h2>Your data</h2><p class="muted small">Everything is stored only on this phone. ${DB.get('push') ? 'With reminders on, only reminder times are sent to the reminder server.' : 'Nothing is uploaded anywhere.'}</p>
+    return `<div class="card"><h2>Your data</h2><p class="muted small">${where}</p>
       <div class="kvrow"><span>Last backup</span><b>${last}</b></div>
       <label class="fld"><span>Remind me to back up</span><select data-bind="backup.every" data-type="num">${opts.map(([v, l]) => `<option value="${v}" ${b.every === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="row-btns"><button class="ghost sm" data-act="export">Back up now</button><button class="ghost sm" data-act="import">Restore a backup</button></div>
@@ -2581,6 +2591,10 @@
     onSave(f) { EXT.saved.push(f); },
     // Handles ./?do=<name> links that the built-in ones don't (home-screen shortcuts, notification taps).
     onDo(f) { EXT.dos.push(f); },
+    addWelcome(f) { EXT.welcome.push(f); },
+    // Everything a backup holds, and restoring from it (a copy of what is here now is saved first).
+    backupData,
+    async restoreFrom(data, msg) { await takeSnap('restore'); restoreData(data, msg, true); },
     openLink(url) {
       const q = new URL(url, location.href).searchParams, want = q.get('do');
       if (!want || !booted || !S.setupDone) return;
@@ -2593,7 +2607,7 @@
 
   /* ---------- start-up ---------- */
   // Opening the database starts right away. boot() waits for the page and the other scripts too.
-  const dbReady = DB ? DB.init(['state', 'journal', 'snapIndex', 'push']) : Promise.reject(new Error('store.js did not load'));
+  const dbReady = DB ? DB.init(['state', 'journal', 'snapIndex', 'push', 'cloud']) : Promise.reject(new Error('store.js did not load'));
   dbReady.catch(() => {});
   async function boot() {
     try {

@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Stepwise encrypted backups. Separate from the reminder Worker and from every other Worker in the account.
+  "name": "stepwise-backup",
+  "main": "src/backup.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "d1_databases": [
+    { "binding": "DB", "database_name": "stepwise-backup", "database_id": "c32643f7-5ff9-4a00-bbbb-b38133b35352" }
+  ],
+  // New backups: at most 10 a minute from one address.
+  "ratelimits": [
+    { "name": "LIMIT", "namespace_id": "48214", "simple": { "limit": 10, "period": 60 } }
+  ],
+  "vars": {
+    "ALLOWED_ORIGINS": "https://shootc.github.io"
+  },
+  // No stored request logs.
+  "observability": { "enabled": false }
+}
