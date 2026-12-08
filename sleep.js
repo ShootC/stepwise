@@ -139,7 +139,7 @@
     const md = mode(h);
     if (!md) return '';
     const w = week(h, weekStart(today()));
-    const head = `<div class="hc-t"><span class="ic">${esc(h.icon)}</span><span class="nm">${esc(h.name)}</span><span class="hc-n">${w.ok} of ${w.target} nights</span></div>`;
+    const head = `<div class="hc-t">${A.ico(h.icon)}<span class="nm">${esc(h.name)}</span><span class="hc-n">${w.ok} of ${w.target} nights</span></div>`;
     let sub = '', act = '', box = '', done = false;
     if (md.m === 'night') {
       if (md.x.bed != null) {
@@ -255,9 +255,9 @@
     const w = week(h, weekStart(t)), st = stats(h), run = weekRun(h), total = okNights(h).length;
     const weekMsg = w.on ? 'Weekly goal hit ✓' : w.reachable ? `${plural(w.left, 'more night')} to hit this week's goal${w.target < GOAL ? ` (${w.target} this first week)` : ''}.` : "This week's goal is out of reach. Next week is a fresh start.";
     const tools = grow() ? `<div class="card"><div class="lbl">Sleep tools</div><div class="chips">
-        <button class="chip" data-act="growTool" data-tool="wind-down" data-from="habit">🕯️ Wind-down plan</button>
-        <button class="chip" data-act="growTool" data-tool="cant-sleep" data-from="habit">🛌 Can't sleep?</button>
-        <button class="chip" data-act="growTool" data-tool="racing-mind" data-from="habit">💭 Racing mind</button></div>
+        <button class="chip" data-act="growTool" data-tool="wind-down" data-from="habit">${A.glyph('🕯️')} Wind-down plan</button>
+        <button class="chip" data-act="growTool" data-tool="cant-sleep" data-from="habit">${A.glyph('🛌')} Can't sleep?</button>
+        <button class="chip" data-act="growTool" data-tool="racing-mind" data-from="habit">${A.glyph('💭')} Racing mind</button></div>
         ${windDown() ? `<p class="small" style="margin-bottom:0">${esc(windDown())}.</p>` : ''}</div>` : '';
     return `${ui.pageHead(h, 'Building', `<span class="chip-s accent">${run ? `${plural(run, 'week')} on target` : `${w.ok} of ${w.target} nights`}</span>`)}
       <div class="tiles2">
@@ -400,7 +400,7 @@
     },
     report(h) {
       const y = night(h, addDays(today(), -1)), w = week(h, weekStart(today()));
-      return `${y.tib != null ? `last night ${dur(y.tib)} in bed ${y.ok ? '✅' : '❌'}` : 'last night not logged'} · ${w.ok}/${w.target} nights on schedule this week`;
+      return `${y.tib != null ? `last night ${dur(y.tib)} in bed ${y.ok ? '✓' : '✗'}` : 'last night not logged'} · ${w.ok}/${w.target} nights on schedule this week`;
     },
     quick(h) {
       const md = mode(h);
@@ -472,10 +472,10 @@
       const h = H();
       if (h) {
         const w = week(h, weekStart(today()));
-        return `<div class="card"><div class="lbl">${ICON} Your sleep schedule</div><p class="small" style="margin-top:0">${w.ok} of ${w.target} nights on schedule this week.</p>
+        return `<div class="card"><div class="lbl">${A.glyph(ICON)} Your sleep schedule</div><p class="small" style="margin-top:0">${w.ok} of ${w.target} nights on schedule this week.</p>
           <button class="ghost block" data-act="openHabit" data-h="${h.id}">Open ${esc(h.name)}</button></div>`;
       }
-      return `<div class="card"><div class="lbl">${ICON} Track your sleep schedule</div><p class="small" style="margin-top:0">Set a wake time and a bedtime, then log your nights with one tap. Stepwise shows how steady your sleep is and how it goes with your mood and energy.</p>
+      return `<div class="card"><div class="lbl">${A.glyph(ICON)} Track your sleep schedule</div><p class="small" style="margin-top:0">Set a wake time and a bedtime, then log your nights with one tap. Stepwise shows how steady your sleep is and how it goes with your mood and energy.</p>
         <button class="primary block" data-act="addTpl" data-t="sleep">Add Sleep schedule</button></div>`;
     });
   }

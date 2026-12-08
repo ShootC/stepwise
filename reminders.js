@@ -250,7 +250,7 @@
   }
 
   /* ---------- screens ---------- */
-  const row = (ic, name, sub, rid) => `<button class="hrow" data-act="remEdit" data-r="${esc(rid)}"><span class="ic">${esc(ic)}</span><span class="grow"><b>${esc(name)}</b><small>${esc(sub)}</small></span><span class="chev">›</span></button>`;
+  const row = (ic, name, sub, rid) => `<button class="hrow" data-act="remEdit" data-r="${esc(rid)}">${A.ico(ic)}<span class="grow"><b>${esc(name)}</b><small>${esc(sub)}</small></span><span class="chev">›</span></button>`;
   function rows() {
     const r = R(), k = today(), out = [];
     out.push(row('🌙', 'Evening check-in', r.checkin ? `${timeText(r.checkin)}, every day` : 'Off', 'ci'));
@@ -309,7 +309,7 @@
     const cur = h.remind && h.remind.t ? h.remind : { t: '19:00', days: ALL_DAYS };
     let days = (cur.days || ALL_DAYS).slice();
     const g = A.goalFor(h, today());
-    A.modal(`<h2>${esc(h.icon)} ${esc(h.name)} reminder</h2>
+    A.modal(`<h2>${A.glyph(h.icon)} ${esc(h.name)} reminder</h2>
       <label class="fld"><span>Time</span><input id="rm-t" type="time" value="${esc(cur.t)}"></label>
       <div class="fld"><span>Days</span><div class="daypick" id="rm-days">${A.WD.map(([v, l]) => `<button type="button" class="${days.includes(v) ? 'on' : ''}" data-v="${v}" aria-label="${A.WDN[v]}" aria-pressed="${days.includes(v)}">${l}</button>`).join('')}</div></div>
       <p class="muted small">${g && g.perWeek < 7 ? "Skipped on days you've already done it, and for the rest of the week once you hit your weekly goal." : "Skipped on days you've already done it."}</p>
@@ -333,7 +333,7 @@
   }
   function clockModal(h) {
     let lead = h.remind ? leadOf(h) : 0;
-    A.modal(`<h2>${esc(h.icon)} Clock-out reminder</h2>
+    A.modal(`<h2>${A.glyph(h.icon)} Clock-out reminder</h2>
       <p class="muted small">On work days, a nudge to wrap up. Skipped once you've clocked out.</p>
       <div class="fld"><span>When</span><div class="seg" id="rm-lead">${LEADS.map(([v, l]) => `<button type="button" class="${v === lead ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div></div>
       ${navHTML(!!h.remind)}`);
@@ -348,7 +348,7 @@
   }
   function sleepModal(h) {
     let lead = sleepLead(h);
-    A.modal(`<h2>${esc(h.icon)} Time to wind down</h2>
+    A.modal(`<h2>${A.glyph(h.icon)} Time to wind down</h2>
       <p class="muted small">Every evening, a nudge to start getting ready for bed. Skipped once you've tapped Going to bed. It follows your bedtime as your plan moves it.</p>
       <div class="fld"><span>Before bedtime</span><div class="seg" id="rm-lead">${SLEEP_LEADS.map(([v, l]) => `<button type="button" class="${v === lead ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div></div>
       ${navHTML(!!h.remind)}`);
@@ -364,7 +364,7 @@
   function timeModal(rid) {
     const r = R(), key = rid === 'ci' ? 'checkin' : 'review';
     const def = r[key] || (rid === 'ci' ? '21:00' : '18:00');
-    A.modal(`<h2>${rid === 'ci' ? '🌙 Evening check-in' : '🗓️ Weekly review'}</h2>
+    A.modal(`<h2>${rid === 'ci' ? A.glyph('🌙') + ' Evening check-in' : A.glyph('🗓️') + ' Weekly review'}</h2>
       <p class="muted small">${rid === 'ci' ? 'A daily nudge to log your mood. Skipped if you already checked in.' : "Every Sunday. Skipped if you've already done this week's review."}</p>
       <label class="fld"><span>Time</span><input id="rm-t" type="time" value="${esc(def)}"></label>
       ${navHTML(!!r[key])}`);

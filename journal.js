@@ -131,7 +131,7 @@
 
   /* ---------- modals ---------- */
   function unlockModal(then) {
-    modal(`<h2>🔒 Unlock your journal</h2><p class="muted small">Enter your journal passcode.</p>
+    modal(`<h2>${A.glyph('🔒')} Unlock your journal</h2><p class="muted small">Enter your journal passcode.</p>
       <input id="jp-in" type="password" autocomplete="current-password" placeholder="Passcode">
       <div class="setup-nav"><button class="ghost" data-act="closeModal">Cancel</button><button class="primary" id="jp-ok">Unlock</button></div>`);
     const inp = $('#jp-in');
@@ -216,7 +216,7 @@
   /* ---------- view ---------- */
   function lockedHTML() {
     return `<div class="hdr"><div><div class="eyebrow">${esc(fmtDay(today()))}</div><h1>Journal</h1></div></div>
-      <div class="card center lockcard"><div style="font-size:40px">🔒</div><h2>Your journal is locked</h2>
+      <div class="card center lockcard">${A.ico('🔒', 'xl')}<h2>Your journal is locked</h2>
         <p class="muted small">Enter your passcode to read and write.</p>
         <input id="jl-in" type="password" autocomplete="current-password" placeholder="Passcode" style="margin:8px 0">
         <button class="primary block" data-act="jUnlock">Unlock</button>
@@ -235,19 +235,19 @@
       groups += `<button class="jentry" data-act="jOpen" data-id="${e.id}"><div class="muted small">${esc(fmtTime(e.t))} · ${esc(e.title || KIND[e.kind] || 'Entry')}${e.mood ? ` · ${esc(e.mood)}` : ''}</div><div class="jpre">${entryHTML(e, false)}</div></button>`;
     });
     const tools = [['morning-intention', '☀️ Morning intention'], ['evening-review', '🌙 Evening review'], ['three-good-things', '✨ Three good things'], ['expressive-writing', '✍️ Write it out'], ['thought-record', '🧠 Thought record'], ['anger-log', '🔥 Anger log']];
-    return `<div class="hdr"><div><div class="eyebrow">${esc(fmtDay(today()))}</div><h1>Journal</h1></div><div class="hdr-r">${st ? `<span class="chip-s accent">${plural(st, 'day')} in a row</span>` : ''}${hasPass() ? '<button class="gear" data-act="jLock" aria-label="Lock journal">🔒</button>' : ''}</div></div>
+    return `<div class="hdr"><div><div class="eyebrow">${esc(fmtDay(today()))}</div><h1>Journal</h1></div><div class="hdr-r">${st ? `<span class="chip-s accent">${plural(st, 'day')} in a row</span>` : ''}${hasPass() ? '<button class="gear" data-act="jLock" aria-label="Lock journal">' + A.glyph('🔒') + '</button>' : ''}</div></div>
       <div class="card"><div class="lbl">${pod === 'morning' ? "This morning's prompt" : pod === 'evening' ? "Tonight's prompt" : "Today's prompt"}</div>
         ${p ? `<p class="jprompt" style="margin-top:0">${esc(p.text)}</p>` : '<p class="muted">Loading prompts…</p>'}
         <div class="row-btns" style="justify-content:flex-start"><button class="primary sm" data-act="jWrite"${p ? '' : ' disabled'}>Write</button><button class="ghost sm" data-act="jAnother">Another prompt</button><button class="ghost sm" data-act="jFree">Free write</button></div></div>
       <div class="lbl" style="margin:14px 2px 6px">Guided</div>
-      <div class="chips">${tools.map(([id, l]) => `<button class="chip" data-act="growTool" data-tool="${id}" data-from="journal">${l}</button>`).join('')}</div>
+      <div class="chips">${tools.map(([id, l]) => `<button class="chip" data-act="growTool" data-tool="${id}" data-from="journal">${A.lab(l)}</button>`).join('')}</div>
       ${entries.length ? `<input class="jsearch" id="j-search" type="search" placeholder="Search your entries" value="${esc(query)}">` : ''}
       ${list.length ? groups : entries.length ? '<p class="muted center">Nothing matches that search.</p>' : `<div class="empty" style="padding:24px 10px"><h2>Your first entry</h2><p class="muted">Pick the prompt above or just write. A few lines is plenty.</p></div>`}
       ${list.length > 60 ? `<p class="muted small center">Showing the latest 60. Search to find older entries.</p>` : ''}
       <div class="card"><div class="lbl">Privacy</div>
         <p class="small">Entries stay on this phone and are never uploaded. ${hasPass() ? 'They are encrypted with your passcode.' : 'Add a passcode to encrypt them.'}</p>
         <p class="small muted">Backups from Settings include your journal${hasPass() ? ', still encrypted' : ' as plain text'}.</p>
-        <div class="row-btns" style="justify-content:flex-start">${hasPass() ? '<button class="ghost sm" data-act="jPassChange">Change passcode</button><button class="ghost sm" data-act="jPassRemove">Remove passcode</button>' : '<button class="ghost sm" data-act="jPassSet">🔒 Add a passcode</button>'}</div></div>
+        <div class="row-btns" style="justify-content:flex-start">${hasPass() ? '<button class="ghost sm" data-act="jPassChange">Change passcode</button><button class="ghost sm" data-act="jPassRemove">Remove passcode</button>' : '<button class="ghost sm" data-act="jPassSet">' + A.glyph('🔒') + ' Add a passcode</button>'}</div></div>
       <p class="muted small center" style="margin:16px 8px">If writing brings up thoughts of harming yourself, stop and call or text <a href="tel:988">988</a>.</p>`;
   }
   A.addView('journal', journalHTML, 'journal');

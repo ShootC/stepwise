@@ -62,13 +62,13 @@
   function practiceCard(c) {
     const g = G(), n = c.lessons.length, d = doneCount(c), idx = c.lessons.findIndex(l => !g.done[l.id]);
     if (idx < 0) {
-      return `<div class="card practice"><div class="lbl">${esc(c.icon)} ${esc(c.title)}</div><p>You finished all ${n} lessons. 🎉 The tools stay here whenever you need them.</p>
+      return `<div class="card practice"><div class="lbl">${A.glyph(c.icon)} ${esc(c.title)}</div><p>You finished all ${n} lessons. The tools stay here whenever you need them.</p>
         <button class="ghost sm" data-act="tab" data-tab="grow">Pick your next path</button></div>`;
     }
     const next = c.lessons[idx];
     const todayDone = c.lessons.some(l => g.done[l.id] && dayKey(g.done[l.id]) === today());
     return `<div class="card practice"><div class="lbl">${todayDone ? "Today's lesson is done ✓" : "Today's practice"}</div>
-      <div class="muted small">${esc(c.icon)} ${esc(c.title)} · lesson ${idx + 1} of ${n}</div>
+      <div class="muted small">${A.glyph(c.icon)} ${esc(c.title)} · lesson ${idx + 1} of ${n}</div>
       <div class="ptitle">${esc(next.title)}</div>
       <div class="muted small">${next.minutes} min read${next.tool ? ' plus a short exercise' : ''}</div>
       <div class="bar" style="margin:10px 0 12px"><i style="width:${(d / n * 100).toFixed(1)}%"></i></div>
@@ -79,7 +79,7 @@
     return (c.tools || []).filter(t => t.save === 'plan' && g.plans[t.id]).map(t => {
       const ans = g.plans[t.id].ans || {};
       const rows = t.steps.filter(s => s.key && ans[s.key] != null && String(fmt(s, ans)).trim()).map(s => `<div class="jqa"><div class="muted small">${esc(s.title)}</div><div>${esc(fmt(s, ans))}</div></div>`).join('');
-      return `<div class="card"><div class="lbl">${esc(t.icon)} Your ${esc(t.title.toLowerCase())}</div>${rows}
+      return `<div class="card"><div class="lbl">${A.glyph(t.icon)} Your ${esc(t.title.toLowerCase())}</div>${rows}
         <button class="ghost block" style="margin-top:8px" data-act="growTool" data-tool="${t.id}" data-from="path">Edit</button></div>`;
     }).join('');
   }
@@ -91,9 +91,9 @@
     const g = G(), act = g.active && A.content.get(g.active);
     const rows = AREAS.map(a => {
       const c = a.ready && A.content.get(a.id);
-      if (!a.ready) return `<div class="hrow soon"><span class="ic">${a.icon}</span><span class="grow"><b>${esc(a.title)}</b><small>Coming soon</small></span><span class="chip-s">Soon</span></div>`;
-      if (!c && A.content.failed(a.id)) return `<div class="hrow soon"><span class="ic">${a.icon}</span><span class="grow"><b>${esc(a.title)}</b><small>Couldn't load. Check your connection.</small></span></div>`;
-      return `<button class="hrow" data-act="growPath" data-area="${a.id}"><span class="ic">${a.icon}</span><span class="grow"><b>${esc(a.title)}${g.active === a.id ? ' <span class="donechip">Your path</span>' : ''}</b><small>${c ? `${doneCount(c)} of ${c.lessons.length} lessons · ${esc(c.summary)}` : 'Loading…'}</small></span><span class="chev">›</span></button>`;
+      if (!a.ready) return `<div class="hrow soon">${A.ico(a.icon)}<span class="grow"><b>${esc(a.title)}</b><small>Coming soon</small></span><span class="chip-s">Soon</span></div>`;
+      if (!c && A.content.failed(a.id)) return `<div class="hrow soon">${A.ico(a.icon)}<span class="grow"><b>${esc(a.title)}</b><small>Couldn't load. Check your connection.</small></span></div>`;
+      return `<button class="hrow" data-act="growPath" data-area="${a.id}">${A.ico(a.icon)}<span class="grow"><b>${esc(a.title)}${g.active === a.id ? ' <span class="donechip">Your path</span>' : ''}</b><small>${c ? `${doneCount(c)} of ${c.lessons.length} lessons · ${esc(c.summary)}` : 'Loading…'}</small></span><span class="chev">›</span></button>`;
     }).join('');
     /* tools grouped by path, in path order */
     const toolGroups = AREAS.map(a => a.ready && A.content.get(a.id)).filter(c => c && (c.tools || []).length);
@@ -101,7 +101,7 @@
       ${quoteCard()}
       ${act ? practiceCard(act) : `<div class="card practice"><div class="lbl">Start here</div><p class="small">Pick a path below. You'll get one short lesson a day, a few minutes each, with tools you can use right away.</p></div>`}
       <div class="sec">Paths</div><div class="card list-card">${rows}</div>
-      ${toolGroups.length ? `<div class="sec">Tools</div>${toolGroups.map(c => `<div class="tgroup"><div class="lbl">${esc(c.icon)} ${esc(c.title)}</div><div class="chips">${c.tools.map(t => `<button class="chip" data-act="growTool" data-tool="${t.id}" data-from="grow">${esc(t.icon)} ${esc(t.title)}</button>`).join('')}</div></div>`).join('')}` : ''}
+      ${toolGroups.length ? `<div class="sec">Tools</div>${toolGroups.map(c => `<div class="tgroup"><div class="lbl">${A.glyph(c.icon)} ${esc(c.title)}</div><div class="chips">${c.tools.map(t => `<button class="chip" data-act="growTool" data-tool="${t.id}" data-from="grow">${A.glyph(t.icon)} ${esc(t.title)}</button>`).join('')}</div></div>`).join('')}` : ''}
       <p class="muted small center" style="margin:22px 8px">Stepwise teaches self-help skills. It isn't therapy. If you're struggling, talk to a doctor or counselor, or call or text <a href="tel:988">988</a>.</p>`;
   }
 
@@ -115,7 +115,7 @@
     if (!c) return back + loading;
     const g = G(), n = c.lessons.length, d = doneCount(c);
     return `${back}
-      <div class="hdr"><div><div class="eyebrow">${d} of ${n} lessons done</div><h1>${esc(c.icon)} ${esc(c.title)}</h1></div></div>
+      <div class="hdr"><div><div class="eyebrow">${d} of ${n} lessons done</div><h1>${A.glyph(c.icon)} ${esc(c.title)}</h1></div></div>
       <p>${md(c.intro)}</p>
       <div class="bar" style="margin:4px 0 14px"><i style="width:${(d / n * 100).toFixed(1)}%"></i></div>
       ${g.active === c.id ? '' : `<button class="primary block" data-act="growActive" data-area="${c.id}">Make this my path</button>`}
@@ -124,7 +124,7 @@
       <div class="sec">Lessons</div>
       <div class="card list-card">${c.lessons.map((l, i) => { const done = !!g.done[l.id]; return `<button class="hrow" data-act="growLesson" data-area="${c.id}" data-lesson="${l.id}"><span class="lnum${done ? ' done' : ''}">${done ? '✓' : i + 1}</span><span class="grow"><b>${esc(l.title)}</b><small>${l.minutes} min${l.tool ? ' · with an exercise' : ''}</small></span><span class="chev">›</span></button>`; }).join('')}</div>
       ${planCards(c)}
-      ${(c.tools || []).length ? `<div class="sec">Tools</div><div class="card list-card">${c.tools.map(t => `<button class="hrow" data-act="growTool" data-tool="${t.id}" data-from="path"><span class="ic">${esc(t.icon)}</span><span class="grow"><b>${esc(t.title)}</b><small>${esc(t.summary)} · ${t.minutes} min</small></span><span class="chev">›</span></button>`).join('')}</div>` : ''}`;
+      ${(c.tools || []).length ? `<div class="sec">Tools</div><div class="card list-card">${c.tools.map(t => `<button class="hrow" data-act="growTool" data-tool="${t.id}" data-from="path">${A.ico(t.icon)}<span class="grow"><b>${esc(t.title)}</b><small>${esc(t.summary)} · ${t.minutes} min</small></span><span class="chev">›</span></button>`).join('')}</div>` : ''}`;
   }
 
   /* ---------- lesson ---------- */
@@ -150,7 +150,7 @@
       <h1 class="ltitle">${esc(l.title)}</h1>
       <article class="lesson">${l.blocks.map(blockHTML).join('')}</article>
       ${l.practice ? `<div class="card"><div class="lbl">Try this today</div><p class="small" style="margin:0">${md(l.practice)}</p></div>` : ''}
-      ${tool ? `<div class="card"><div class="lbl">Try it now</div><div class="hrow" style="border:0;padding:2px 0 10px"><span class="ic">${esc(tool.icon)}</span><span class="grow"><b>${esc(tool.title)}</b><small>${esc(tool.summary)} · ${tool.minutes} min</small></span></div>
+      ${tool ? `<div class="card"><div class="lbl">Try it now</div><div class="hrow" style="border:0;padding:2px 0 10px">${A.ico(tool.icon)}<span class="grow"><b>${esc(tool.title)}</b><small>${esc(tool.summary)} · ${tool.minutes} min</small></span></div>
         <button class="primary block" data-act="growTool" data-tool="${tool.id}" data-from="lesson">Open ${esc(tool.title.toLowerCase())}</button></div>` : ''}
       <div class="card"><div class="lbl">Reflect</div><p class="jprompt" style="margin-top:0">${esc(l.reflect)}</p><button class="ghost block" data-act="growReflect">Write in my journal</button></div>
       ${l.sources && l.sources.length ? `<div class="srcs"><div class="lbl">Sources</div>${l.sources.map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}</a>`).join('')}</div>` : ''}
@@ -218,7 +218,7 @@
     const f = findTool(cur.tool);
     if (!f) { A.content.loadAll().then(() => { if (A.view === 'tool') A.render(); }); return loading; }
     const t = f.t, n = t.steps.length;
-    const head = `<button class="back" data-act="toolExit">‹ Back</button><div class="eyebrow" style="margin-top:10px">${esc(t.icon)} ${esc(t.title)} · step ${Math.min(cur.step + 1, n)} of ${n}</div><div class="tprog"><i style="width:${((Math.min(cur.step + 1, n)) / n * 100).toFixed(1)}%"></i></div>`;
+    const head = `<button class="back" data-act="toolExit">‹ Back</button><div class="eyebrow" style="margin-top:10px">${A.glyph(t.icon)} ${esc(t.title)} · step ${Math.min(cur.step + 1, n)} of ${n}</div><div class="tprog"><i style="width:${((Math.min(cur.step + 1, n)) / n * 100).toFixed(1)}%"></i></div>`;
     if (cur.finished) {
       const rows = t.steps.filter(s => s.key && fmt(s, cur.ans)).map(s => `<div class="jqa"><div class="muted small">${esc(s.title)}</div><div>${esc(fmt(s, cur.ans))}</div></div>`).join('');
       return `<button class="back" data-act="toolExit">‹ Back</button><div class="empty" style="padding:20px 10px 8px"><div style="font-size:40px">✓</div><h2>Nice work</h2><p class="muted">${esc(cur.saved)}</p></div>
@@ -389,7 +389,7 @@
   A.addHabitCard(h => {
     const id = HABIT_AREA[h.tpl], a = id && AREAS.find(x => x.id === id && x.ready);
     if (!a) return '';
-    return `<div class="card"><div class="lbl">Learn more</div><button class="hrow" style="border:0;padding:4px 0" data-act="growPath" data-area="${a.id}"><span class="ic">${a.icon}</span><span class="grow"><b>${esc(a.title)}</b><small>Short lessons and tools that go with this habit</small></span><span class="chev">›</span></button></div>`;
+    return `<div class="card"><div class="lbl">Learn more</div><button class="hrow" style="border:0;padding:4px 0" data-act="growPath" data-area="${a.id}">${A.ico(a.icon)}<span class="grow"><b>${esc(a.title)}</b><small>Short lessons and tools that go with this habit</small></span><span class="chev">›</span></button></div>`;
   });
 
   /* ---------- Today ---------- */

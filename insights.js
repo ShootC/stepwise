@@ -108,7 +108,7 @@
     const shown = showAll ? list : list.slice(0, 5);
     const row = r => {
       const what = r.night ? 'Sleep that night' : r.m.name;
-      return `<div class="pat"><div class="pat-t"><span aria-hidden="true">${esc(r.icon)}</span><b>${esc(r.name)}</b><span class="tag ${r.good ? 'good' : 'bad'}">${esc(r.m.tags[r.good ? 0 : 1])}</span></div>
+      return `<div class="pat"><div class="pat-t">${A.ico(r.icon)}<b>${esc(r.name)}</b><span class="tag ${r.good ? 'good' : 'bad'}">${esc(r.m.tags[r.good ? 0 : 1])}</span></div>
         <div class="pat-s">${esc(what)} ${r.m.f === 'crave' && !r.night ? 'average' : 'averages'} <b>${one(r.a)}</b> ${esc(r.yes)}, vs <b>${one(r.b)}</b> ${esc(r.no)}.</div>
         <div class="pat-n">${plural(r.na, 'day')} vs ${plural(r.nb, 'day')}</div></div>`;
     };
@@ -245,7 +245,7 @@
       <div class="pxgrid">${dayCol}${cols}</div>${legend}</div>`;
   }
   function dayLine(k) {
-    const parts = MET.map(m => { const v = val(k, m.f); return v == null ? '' : m.emoji ? `${m.name} ${m.words[v - 1]}` : `${m.name} <b>${esc(word(m, v))}</b>`; }).filter(Boolean);
+    const parts = MET.map(m => { const v = val(k, m.f); return v == null ? '' : m.emoji ? `${m.name} ${A.glyph(m.words[v - 1])}` : `${m.name} <b>${esc(word(m, v))}</b>`; }).filter(Boolean);
     return `<p class="small"><b>${esc(fmtDate(k, { weekday: 'long', month: 'long', day: 'numeric' }))}</b><br>${parts.length ? parts.join(' · ') : '<span class="muted">No check-in that day.</span>'}</p>`;
   }
   function monthHTML() {

@@ -126,7 +126,7 @@
 
   function startModal(code) {
     code = code || X.newCode();
-    A.modal(`<h2>☁️ Your recovery code</h2>
+    A.modal(`<h2>${A.glyph('☁️')} Your recovery code</h2>
       <p class="small">This code unlocks your cloud backup. You'll need it to restore on a new phone.</p>
       ${codeHTML(code)}
       <p class="muted small">Keep it somewhere safe, like your password manager or written down. Without it, nobody can open your backup, not even Stepwise. With it, anyone can, so keep it private.</p>
@@ -191,7 +191,7 @@
     typo: 'That code has a typo. Check it and try again.'
   };
   function restoreModal(prefill) {
-    A.modal(`<h2>☁️ Restore from cloud</h2>
+    A.modal(`<h2>${A.glyph('☁️')} Restore from cloud</h2>
       <p class="small">Enter the recovery code you saved when you turned on cloud backup.</p>
       <label class="fld"><span>Recovery code</span><input id="cr-code" class="codein" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" value="${esc(prefill || '')}"></label>
       ${canGet() ? '<button class="link" id="cr-pm" type="button">Fill in from password manager</button>' : ''}
@@ -324,7 +324,7 @@
     cloudCode: () => {
       const r = rec();
       if (!r) return;
-      A.modal(`<h2>☁️ Your recovery code</h2>
+      A.modal(`<h2>${A.glyph('☁️')} Your recovery code</h2>
         <p class="small">You need this code to restore your backup on a new phone.</p>
         ${codeHTML(r.code)}
         <p class="muted small">Keep it private. Anyone with the code can open your backup.</p>

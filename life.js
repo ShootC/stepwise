@@ -58,7 +58,7 @@
     return `<svg class="wheel" viewBox="0 0 ${W} ${W}" role="img" aria-label="Life wheel: ${LIFE.map(a => `${a.name} ${now ? now.r[a.id] : ''}`).join(', ')}">${g}</svg>`;
   }
   function rateRows(vals) {
-    return LIFE.map(a => `<div class="rate-row"><label for="rt-${a.id}"><b>${a.icon} ${esc(a.name)}</b><small>${esc(a.hint)}</small></label>
+    return LIFE.map(a => `<div class="rate-row"><label for="rt-${a.id}"><b>${A.glyph(a.icon)} ${esc(a.name)}</b><small>${esc(a.hint)}</small></label>
       <span class="rate-val" id="rv-${a.id}">${vals[a.id] || 5}</span>
       <input id="rt-${a.id}" type="range" min="1" max="10" step="1" value="${vals[a.id] || 5}" data-rate="${a.id}"></div>`).join('');
   }
@@ -77,7 +77,7 @@
     const st = g.steps || [], d = st.filter(x => x.done).length, pct = g.done ? 1 : st.length ? d / st.length : 0;
     return `<button class="goalrow" data-act="lifeGoalOpen" data-id="${g.id}"><b>${g.done ? '✓ ' : ''}${esc(g.text)}</b>
       <div class="hbar"><i style="width:${(pct * 100).toFixed(0)}%;background:var(--accent)"></i></div>
-      <div class="muted small">${g.done ? 'Achieved 🎉' : st.length ? `${d} of ${st.length} steps done` : 'Add steps to track progress'}${g.by && !g.done ? ` · by ${esc(fmtYear(g.by))}` : ''}${g.value && A.values && A.values.nameOf(g.value) ? ` · for ${esc(A.values.nameOf(g.value))}` : ''}</div></button>`;
+      <div class="muted small">${g.done ? 'Achieved' : st.length ? `${d} of ${st.length} steps done` : 'Add steps to track progress'}${g.by && !g.done ? ` · by ${esc(fmtYear(g.by))}` : ''}${g.value && A.values && A.values.nameOf(g.value) ? ` · for ${esc(A.values.nameOf(g.value))}` : ''}</div></button>`;
   }
   function areaCard(a) {
     const l = L(), now = latest(), s0 = first(), r = now ? now.r[a.id] : null, r0 = s0 ? s0.r[a.id] : null;
@@ -87,13 +87,13 @@
     const focus = l.focus.includes(a.id), ws = weekStart(today());
     const delta = r != null && r0 != null && r !== r0 && now !== s0 ? ` <span class="${r > r0 ? 'okc' : 'badc'}">${r > r0 ? '▲' : '▼'}${Math.abs(r - r0)}</span>` : '';
     return `<div class="card${focus ? ' practice' : ''}">
-      <div class="steprow"><div class="hc-t"><span class="ic">${a.icon}</span>${esc(a.name)}${focus ? '<span class="donechip">Focus</span>' : ''}</div><span class="chip-s">${r != null ? `${r}/10` : '—'}${delta}</span></div>
+      <div class="steprow"><div class="hc-t">${A.ico(a.icon)}${esc(a.name)}${focus ? '<span class="donechip">Focus</span>' : ''}</div><span class="chip-s">${r != null ? `${r}/10` : '—'}${delta}</span></div>
       ${l.vision[a.id] ? `<p class="jprompt" style="font-size:15.5px;margin:10px 0 4px">${esc(l.vision[a.id])}</p>` : `<p class="muted small" style="margin:8px 0 4px">${esc(a.hint)}</p>`}
       <button class="link small" data-act="lifeVision" data-a="${a.id}">${l.vision[a.id] ? 'Edit where I want to be' : 'Describe where you want to be'}</button>
       ${goals.length ? `<div class="lbl" style="margin-top:12px">Goals</div>${goals.map(goalRow).join('')}` : ''}
       <button class="ghost sm" style="margin-top:10px" data-act="lifeGoalNew" data-a="${a.id}">+ Add a goal</button>
       ${habits.length ? `<div class="lbl" style="margin-top:14px">Habits this week</div><div class="ychips">${habits.map(h => { const s = A.weekSummary(h, ws); const cls = s ? (s.status === 'good' ? ' ok' : s.status === 'bad' ? ' bad' : '') : ''; return `<button class="ychip${cls}" data-act="openHabit" data-h="${h.id}">${esc(h.icon)} ${esc(h.name)}</button>`; }).join('')}</div>` : ''}
-      ${paths.length ? `<div class="lbl" style="margin-top:12px">Lessons</div><div class="chips">${paths.map(p => `<button class="chip" data-act="growPath" data-area="${p.id}">${p.icon} ${esc(p.title)}</button>`).join('')}</div>` : ''}
+      ${paths.length ? `<div class="lbl" style="margin-top:12px">Lessons</div><div class="chips">${paths.map(p => `<button class="chip" data-act="growPath" data-area="${p.id}">${A.glyph(p.icon)} ${esc(p.title)}</button>`).join('')}</div>` : ''}
     </div>`;
   }
   function reviewsCard() {
@@ -121,14 +121,14 @@
       ${A.values ? A.values.lifeCard() : ''}
       ${order.map(areaCard).join('')}
       ${reviewsCard()}
-      <button class="primary block" data-act="reviewStart">🗓️ Do a weekly review</button>
+      <button class="primary block" data-act="reviewStart">${A.glyph('🗓️')} Do a weekly review</button>
       <p class="muted small center" style="margin:16px 8px">Ratings are just your own sense of how each area feels. There are no right answers, and they're meant to change.</p>`;
   }
 
   /* ---------- life plan modals ---------- */
   function visionModal(id) {
     const a = AREA[id], l = L();
-    modal(`<h2>${a.icon} ${esc(a.name)}</h2><p class="muted small">A year from now, with things back on track, what does good look like? Write it as if it's already true.</p>
+    modal(`<h2>${A.glyph(a.icon)} ${esc(a.name)}</h2><p class="muted small">A year from now, with things back on track, what does good look like? Write it as if it's already true.</p>
       <textarea id="lv-text" rows="4" placeholder="${esc(a.vision)}">${esc(l.vision[id] || '')}</textarea>
       <div class="setup-nav"><button class="ghost" data-act="closeModal">Cancel</button><button class="primary" id="lv-ok">Save</button></div>`);
     $('#lv-ok').onclick = () => { l.vision[id] = $('#lv-text').value.trim(); A.save(); closeModal(); A.render(); };
@@ -141,14 +141,14 @@
     const steps = (g.steps || []).map(x => Object.assign({}, x));
     while (steps.length < 3) steps.push({ text: '', done: false });
     const stepsHTML = () => steps.map((x, i) => `<div class="gstep"><button class="chk${x.done ? ' on' : ''}" data-gi="${i}" aria-label="Step done">✓</button><input data-gs="${i}" value="${esc(x.text)}" placeholder="${i === 0 ? 'A first small step' : 'Next step'}"></div>`).join('');
-    modal(`<h2>${a.icon} ${id ? 'Your goal' : 'New goal'}</h2>
+    modal(`<h2>${A.glyph(a.icon)} ${id ? 'Your goal' : 'New goal'}</h2>
       <label class="fld"><span>In a year, I want to…</span><textarea id="g-text" rows="2" placeholder="${esc(a.goal)}">${esc(g.text)}</textarea></label>
       <label class="fld"><span>Why it matters to me</span><input id="g-why" value="${esc(g.why || '')}" placeholder="For my kids, for my health…"></label>
       ${A.values ? A.values.selectHTML(g.value || '', 'g-val') : ''}
       <label class="fld"><span>By</span><input id="g-by" type="date" value="${esc(g.by || '')}"></label>
       <div class="lbl">Steps to get there</div><p class="muted small" style="margin-top:0">Break it into three to six smaller steps. Tap ✓ when one is done.</p>
       <div id="g-steps">${stepsHTML()}</div><button class="ghost sm" id="g-add">+ Add a step</button>
-      ${id ? `<div class="fld"><span>Status</span><div class="seg" id="g-done"><button class="${g.done ? '' : 'on'}" data-d="0">Working on it</button><button class="${g.done ? 'on' : ''}" data-d="1">Achieved 🎉</button></div></div>` : ''}
+      ${id ? `<div class="fld"><span>Status</span><div class="seg" id="g-done"><button class="${g.done ? '' : 'on'}" data-d="0">Working on it</button><button class="${g.done ? 'on' : ''}" data-d="1">Achieved</button></div></div>` : ''}
       <div class="setup-nav">${id ? '<button class="ghost danger" id="g-del">Delete</button>' : '<button class="ghost" data-act="closeModal">Cancel</button>'}<button class="primary" id="g-ok">Save</button></div>`);
     let done = !!g.done;
     const box = $('#g-steps');
@@ -165,7 +165,7 @@
       if (gv && (gv.value || g.value)) g.value = gv.value;
       if (!id) l.goals.push(g);
       A.save(); closeModal(); A.render();
-      toast(done && id ? 'Goal achieved. That is a big deal. 🎉' : 'Goal saved');
+      toast(done && id ? 'Goal achieved. That is a big deal.' : 'Goal saved');
     };
     const del = $('#g-del');
     if (del) del.onclick = () => confirmModal('Delete this goal?', '<p>It will be removed from your life plan.</p>', 'Delete', () => { l.goals = l.goals.filter(x => x !== g); A.save(); A.render(); }, true);
@@ -178,7 +178,7 @@
   }
   function focusModal() {
     const l = L(), sel = l.focus.slice();
-    const chips = () => LIFE.map(a => `<button class="chip${sel.includes(a.id) ? ' on' : ''}" data-f="${a.id}">${a.icon} ${esc(a.name)}</button>`).join('');
+    const chips = () => LIFE.map(a => `<button class="chip${sel.includes(a.id) ? ' on' : ''}" data-f="${a.id}">${A.glyph(a.icon)} ${esc(a.name)}</button>`).join('');
     modal(`<h2>What to focus on</h2><p class="muted small">Pick one to three areas. Changing everything at once is the most common way people stall.</p>
       <div class="chips" id="lf-chips">${chips()}</div>
       <div class="setup-nav"><button class="ghost" data-act="closeModal">Cancel</button><button class="primary" id="lf-ok">Save</button></div>`);
@@ -204,11 +204,11 @@
     if (id === 'focus') {
       const low = LIFE.slice().sort((a, b) => (wiz.ratings[a.id] || 5) - (wiz.ratings[b.id] || 5)).slice(0, 2).map(a => a.name.toLowerCase());
       return `${dots}<h1>Where do you want to start?</h1><p class="muted">Pick one to three areas. Your lowest right now: ${esc(low.join(' and '))}. Start where a change would make the biggest difference to you.</p>
-        <div class="chips">${LIFE.map(a => `<button class="chip${wiz.focus.includes(a.id) ? ' on' : ''}" data-act="wizFocus" data-f="${a.id}">${a.icon} ${esc(a.name)} · ${wiz.ratings[a.id] || 5}</button>`).join('')}</div>${nav()}`;
+        <div class="chips">${LIFE.map(a => `<button class="chip${wiz.focus.includes(a.id) ? ' on' : ''}" data-act="wizFocus" data-f="${a.id}">${A.glyph(a.icon)} ${esc(a.name)} · ${wiz.ratings[a.id] || 5}</button>`).join('')}</div>${nav()}`;
     }
     if (id.startsWith('area:')) {
       const a = AREA[id.slice(5)], d = wiz.areas[a.id] || (wiz.areas[a.id] = { vision: L().vision[a.id] || '', goal: '', why: '', steps: ['', '', ''] });
-      return `${dots}<h1>${a.icon} ${esc(a.name)}</h1><p class="muted">${esc(a.hint)}</p>
+      return `${dots}<h1>${A.glyph(a.icon)} ${esc(a.name)}</h1><p class="muted">${esc(a.hint)}</p>
         <div class="card"><label class="fld"><span>A year from now, this is what good looks like</span><textarea rows="3" data-wz="vision" data-a="${a.id}" placeholder="${esc(a.vision)}">${esc(d.vision)}</textarea></label>
         <label class="fld"><span>One goal for the year</span><input data-wz="goal" data-a="${a.id}" value="${esc(d.goal)}" placeholder="${esc(a.goal)}"></label>
         <label class="fld"><span>Why it matters to me</span><input data-wz="why" data-a="${a.id}" value="${esc(d.why)}"></label>
@@ -274,7 +274,7 @@
       return `${dots}${head}<h1>Your week</h1>
         <div class="tiles3"><div class="tile"><div class="tv">${n.good}<span class="muted" style="font-size:15px">/${n.habits.length}</span></div><div class="tl">habits on target</div></div>
         <div class="tile"><div class="tv">${n.wins}</div><div class="tl">urges beaten</div></div><div class="tile"><div class="tv">${n.lessons}</div><div class="tl">lessons done</div></div></div>
-        <div class="card list-card">${n.habits.length ? n.habits.map(({ h, s }) => `<button class="hrow" data-act="openHabit" data-h="${h.id}">${dot(s.status)}<span class="ic">${esc(h.icon)}</span><span class="grow"><b>${esc(h.name)}</b><small>${esc(s.text)}</small></span></button>`).join('') : '<p class="muted small">No habits to score yet this week.</p>'}</div>
+        <div class="card list-card">${n.habits.length ? n.habits.map(({ h, s }) => `<button class="hrow" data-act="openHabit" data-h="${h.id}">${dot(s.status)}${A.ico(h.icon)}<span class="grow"><b>${esc(h.name)}</b><small>${esc(s.text)}</small></span></button>`).join('') : '<p class="muted small">No habits to score yet this week.</p>'}</div>
         ${A.active('cut').length || A.active('spend').length ? `<p class="center small">Money saved so far: <b class="okc">${money(A.totalSaved())}</b></p>` : ''}
         <p class="muted small center">Progress, not perfection. A mixed week you learn from still counts.</p>${nav()}`;
     }
@@ -300,7 +300,7 @@
       const l = L(), goals = l.goals.filter(g => !g.done);
       return `${dots}${head}<h1>Where you're headed</h1>
         <div class="card"><div class="lbl">How does each area feel now?</div>${rateRows(rv.ratings)}</div>
-        ${goals.length ? `<div class="card"><div class="lbl">Goal steps · tap any you finished</div>${goals.map(g => `<div class="rvgoal"><b>${AREA[g.area] ? AREA[g.area].icon : ''} ${esc(g.text)}</b>${(g.steps || []).map((s, i) => `<button class="rvstep${s.done ? ' on' : ''}" data-act="rvStep" data-g="${g.id}" data-i="${i}"><span class="ck">${s.done ? '✓' : ''}</span>${esc(s.text)}</button>`).join('') || '<p class="muted small">No steps yet. Add some from your life plan.</p>'}</div>`).join('')}</div>` : ''}
+        ${goals.length ? `<div class="card"><div class="lbl">Goal steps · tap any you finished</div>${goals.map(g => `<div class="rvgoal"><b>${AREA[g.area] ? A.glyph(AREA[g.area].icon) : ''} ${esc(g.text)}</b>${(g.steps || []).map((s, i) => `<button class="rvstep${s.done ? ' on' : ''}" data-act="rvStep" data-g="${g.id}" data-i="${i}"><span class="ck">${s.done ? '✓' : ''}</span>${esc(s.text)}</button>`).join('') || '<p class="muted small">No steps yet. Add some from your life plan.</p>'}</div>`).join('')}</div>` : ''}
         ${nav()}`;
     }
     if (id === 'next') {
@@ -313,7 +313,7 @@
         <label class="fld" style="margin-top:14px"><span>What will you do differently?</span><textarea rows="2" data-rv="change" placeholder="Prep lunches on Sunday so I'm not ordering out">${esc(rv.change)}</textarea></label></div>${nav('Finish review')}`;
     }
     const partner = S.partnerPhone ? `<a class="primary block center" style="text-decoration:none" href="${esc(A.smsLink(S.partnerPhone, reportText(ws, n)))}">💬 Text my week to ${esc(S.partnerName || 'my partner')}</a>` : '';
-    return `<div class="empty" style="padding:24px 10px 8px"><div style="font-size:42px">🎉</div><h2>Review done</h2><p class="muted">${esc(rv.saved || 'Saved.')}</p></div>
+    return `<div class="empty" style="padding:24px 10px 8px">${A.ico('🎉', 'xl')}<h2>Review done</h2><p class="muted">${esc(rv.saved || 'Saved.')}</p></div>
       ${rv.focus.trim() ? `<div class="card practice"><div class="lbl">Your focus next week</div><p style="margin:0">${esc(rv.focus.trim())}</p></div>` : ''}
       ${partner}<button class="ghost block" style="margin-top:8px" data-act="rvShare">Share my week…</button>
       <button class="ghost block" style="margin-top:8px" data-act="rvExit">Done</button>`;
@@ -419,7 +419,7 @@
     const sub = hasPlan() ? `${plural(goals, 'goal')} · focus: ${l.focus.map(f => AREA[f] ? AREA[f].name : '').filter(Boolean).join(', ') || 'none yet'}` : 'Turn "get my life back on track" into a plan';
     return `<div class="card lifecard"><div class="steprow" style="align-items:center"><div><div class="lbl" style="margin:0">Where I want to be</div><div class="small">${esc(sub)}</div></div>
       <button class="${hasPlan() ? 'ghost' : 'primary'} sm" data-act="tab" data-tab="life">${hasPlan() ? 'Open' : 'Start'}</button></div>
-      <button class="ghost block" style="margin-top:10px" data-act="reviewStart">🗓️ Weekly review${reviewDone(ws) ? ' · done ✓' : ''}</button></div>`;
+      <button class="ghost block" style="margin-top:10px" data-act="reviewStart">${A.glyph('🗓️')} Weekly review${reviewDone(ws) ? ' · done ✓' : ''}</button></div>`;
   });
 
   /* Today: review nudge, weekly focus, and a one-time life plan invite */

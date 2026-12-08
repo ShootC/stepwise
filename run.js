@@ -244,7 +244,7 @@
       </div>
       <div class="bar" style="margin:12px 0 4px"><i id="run-bar" style="width:${(p.e / p.total * 100).toFixed(2)}%;transition:none"></i></div>
       <p class="muted small center" style="margin:6px 0 0">${esc(next)}</p>
-      <div class="row-btns"><button class="ghost" data-act="runStop">Stop</button><button class="primary run-pp" data-act="runPause">${paused ? '▶ Resume' : '❚❚ Pause'}</button></div>
+      <div class="row-btns"><button class="ghost" data-act="runStop">Stop</button><button class="primary run-pp" data-act="runPause">${paused ? A.glyph('▶') + ' Resume' : A.glyph('⏸') + ' Pause'}</button></div>
       <div class="card">${timeline(c.w, p)}
         <div class="kvrow solo" style="margin-top:10px"><span><b>Sound</b><small>A beep at each change${navigator.vibrate ? ', plus a buzz' : ''}.</small></span><button class="ghost sm" data-act="runSound" aria-pressed="${r.sound !== false}">${r.sound !== false ? 'On' : 'Off'}</button></div>
         <p class="muted small" style="margin:10px 0 0">${canLock() ? 'Your screen stays on while the timer runs.' : 'Keep your screen on to hear the changes.'} Leaving Stepwise doesn't stop the clock, so you can always come back to it.</p></div>
@@ -252,7 +252,7 @@
   }
   function doneHTML() {
     const d = justDone, r = R();
-    const head = `${backBtn()}<div class="empty" style="padding:24px 10px 6px"><div style="font-size:52px" aria-hidden="true">${d.last ? '🏅' : '🎉'}</div>
+    const head = `${backBtn()}<div class="empty" style="padding:24px 10px 6px">${A.ico(d.last ? '🏅' : '🎉', 'xl')}
       <h2>${d.last ? 'You finished Walk to run!' : 'Session done'}</h2>
       <p class="muted">Week ${d.w}${d.n ? `, session ${d.n} of ${PER_WEEK}` : ''} · ${Math.round(d.sec / 60)} minutes${d.habit ? ` · ${esc(d.habit)} checked off ✓` : ''}</p></div>`;
     if (d.last) {
@@ -292,7 +292,7 @@
       return `<button class="hrow" data-act="runPick" data-w="${k}"><span class="lnum${ok ? ' done' : ''}">${ok ? '✓' : k}</span><span class="grow"><b>Week ${k}${isNow ? ' <span class="donechip">Now</span>' : ''}</b><small>${esc(weekText(k))} · ${mins(k)} min</small></span><span class="chev">›</span></button>`;
     }).join('');
     return `${backBtn()}
-      <div class="hdr"><div><div class="eyebrow">${r ? `Week ${w} of 9` : '9 weeks · 3 sessions a week'}</div><h1>🏃 Walk to run</h1></div></div>
+      <div class="hdr"><div><div class="eyebrow">${r ? `Week ${w} of 9` : '9 weeks · 3 sessions a week'}</div><h1>${A.glyph('🏃')} Walk to run</h1></div></div>
       ${r ? '' : '<p>Go from brisk walking to about 30 minutes of easy running in 9 weeks. Three sessions a week, each about half an hour, with a timer that tells you when to run and when to walk.</p>'}
       ${now}${weekCard}
       ${c ? '' : `<div class="center"><button class="ghost sm" data-act="runManual">Log a session without the timer</button></div>`}
@@ -302,7 +302,7 @@
       <div class="card list-card">${weeks}</div>
       ${hist.length ? `<div class="sec">Your sessions</div><div class="card list-card">${hist.map(x => `<div class="hrow"><span class="grow"><b>Week ${x.w}</b><small>${esc(fmtDay(dayKey(x.t)))} · ${Math.max(1, Math.round(x.sec / 60))} min</small></span>${x.done ? '<span class="tag good">Done</span>' : '<span class="tag">Stopped early</span>'}</div>`).join('')}</div>` : ''}
       ${r ? `<div class="card"><div class="kvrow solo"><span><b>Sound</b><small>A beep when it's time to run or walk.</small></span><button class="ghost sm" data-act="runSound" aria-pressed="${r.sound !== false}">${r.sound !== false ? 'On' : 'Off'}</button></div></div>` : ''}
-      ${lessons ? '<button class="ghost block" data-act="growPath" data-area="run">📖 Walk to run lessons</button>' : ''}`;
+      ${lessons ? `<button class="ghost block" data-act="growPath" data-area="run">${A.glyph('📖')} Walk to run lessons</button>` : ''}`;
   }
 
   A.addView('runplan', planHTML, 'grow');
@@ -373,7 +373,7 @@
     const r = R();
     if (!r) return '';
     const c = cur();
-    const head = sub => `<div class="hc-t"><span class="ic">🏃</span><span class="nm">Walk to run</span>${sub ? `<span class="hc-n">${esc(sub)}</span>` : ''}</div>`;
+    const head = sub => `<div class="hc-t">${A.ico('🏃')}<span class="nm">Walk to run</span>${sub ? `<span class="hc-n">${esc(sub)}</span>` : ''}</div>`;
     if (c) {
       const p = where(c);
       return `<div class="hc"><div class="hc-row"><button class="hc-main" data-act="runResume">${head(`Week ${c.w}`)}<div class="hc-s">${p.end ? 'Your session ran to the end. Log it?' : c.pausedAt ? 'Session paused' : `Session in progress · ${A.mmss(Math.ceil(p.total - p.e) * 1000)} left`}</div></button>
@@ -394,11 +394,11 @@
     if ((h.tpl !== 'run' && h.tpl !== 'walk') || h.kind !== 'build') return '';
     const r = R(), c = cur();
     if (h.tpl === 'walk' && !r) {
-      return `<div class="card"><div class="lbl">🏃 Ready to run?</div><p class="small" style="margin-top:0">Walk to run takes you from brisk walks to 30 minutes of easy running in 9 weeks: three short sessions a week, with a timer that tells you when to run and when to walk.</p>
+      return `<div class="card"><div class="lbl">${A.glyph('🏃')} Ready to run?</div><p class="small" style="margin-top:0">Walk to run takes you from brisk walks to 30 minutes of easy running in 9 weeks: three short sessions a week, with a timer that tells you when to run and when to walk.</p>
         <button class="ghost block" data-act="runOpen">See the program</button></div>`;
     }
     const w = r ? r.week : 1, n = r ? doneThisWeek(r) : 0;
-    return `<div class="card"><div class="steprow" style="align-items:center"><div class="lbl" style="margin:0">🏃 Walk to run · week ${w}</div>${sessionDots(Math.min(n, PER_WEEK))}</div>
+    return `<div class="card"><div class="steprow" style="align-items:center"><div class="lbl" style="margin:0">${A.glyph('🏃')} Walk to run · week ${w}</div>${sessionDots(Math.min(n, PER_WEEK))}</div>
       <p class="small" style="margin:10px 0">${esc(weekText(w))} · about ${mins(w)} min</p>
       <div class="row-btns" style="justify-content:flex-start;margin:0"><button class="primary sm" data-act="${c ? 'runResume' : 'runStart'}">${c ? 'Back to session' : r ? 'Start session' : 'Start week 1'}</button><button class="ghost sm" data-act="runOpen">Program</button></div></div>`;
   });

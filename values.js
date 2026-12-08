@@ -160,7 +160,7 @@
     const goals = (A.S.life && Array.isArray(A.S.life.goals) ? A.S.life.goals : []).filter(g => g && !g.done);
     const linked = v => {
       const hs = A.active().filter(h => h.value === v.id), gs = goals.filter(g => g.value === v.id);
-      const bits = hs.map(h => `${h.icon} ${h.name}`).concat(gs.length ? [plural(gs.length, 'goal')] : []);
+      const bits = hs.map(h => h.name).concat(gs.length ? [plural(gs.length, 'goal')] : []);
       return bits.length ? `<small>${esc(bits.join(' · '))}</small>` : '';
     };
     return `<div class="card"><div class="steprow" style="align-items:center"><div class="lbl" style="margin:0">My values</div><button class="link small" data-act="valStart" data-from="life">Edit</button></div>

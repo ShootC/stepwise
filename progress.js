@@ -141,7 +141,7 @@
   /* ---------- then vs now, one card per habit ---------- */
   const tn = (a, b) => `<div class="tn"><div><small>Then</small><b>${esc(a)}</b></div><span class="arr" aria-hidden="true">→</span><div><small>Now</small><b>${esc(b)}</b></div></div>`;
   function habitCard(h) {
-    const m = metric(h), head = ch => `<div class="pg-h"><span class="ic" aria-hidden="true">${esc(h.icon)}</span><b>${esc(h.name)}</b>${tag(ch)}</div>`;
+    const m = metric(h), head = ch => `<div class="pg-h">${A.ico(h.icon)}<b>${esc(h.name)}</b>${tag(ch)}</div>`;
     if (!m) {
       if (h.kind === 'cut' && h.phase === 'measure') return `<div class="card">${head(null)}<p class="small">Still counting your normal amount. Your before and after starts once your plan does.</p></div>`;
       return '';
@@ -236,7 +236,7 @@
           const x = f.r[a.id], y = l.r[a.id];
           if (x == null || y == null) return '';
           const d = y - x;
-          return `<div class="tnrow"><span class="grow">${a.icon} ${esc(a.name)}</span><span class="tnv">${x} → ${y}</span>${tag(d >= 1 ? { t: `Up ${d}`, c: 'good' } : d <= -1 ? { t: `Down ${-d}`, c: 'bad' } : { t: 'Same', c: '' })}</div>`;
+          return `<div class="tnrow"><span class="grow">${A.glyph(a.icon)} ${esc(a.name)}</span><span class="tnv">${x} → ${y}</span>${tag(d >= 1 ? { t: `Up ${d}`, c: 'good' } : d <= -1 ? { t: `Down ${-d}`, c: 'bad' } : { t: 'Same', c: '' })}</div>`;
         }).join('') : '';
         out.push(`<div class="card"><div class="lbl">Life wheel</div>${r.length > 1
           ? `<p class="muted small">Out of 10: ${esc(fmtDate(dayKey(f.t)))} → ${esc(fmtDate(dayKey(l.t)))}.</p>${rows}`
@@ -418,8 +418,8 @@
   /* ---------- the screen ---------- */
   let from = 'habits', showAll = false, fresh = new Set();
   const extra = [];
-  const msRow = m => `<div class="msrow"><span class="ic" aria-hidden="true">${esc(m.i)}</span><span class="grow"><b>${esc(m.x)}</b><small>${esc([m.s, fmtYear(m.d)].filter(Boolean).join(' · '))}</small></span>${fresh.has(m.id) ? '<span class="tag good">New</span>' : ''}</div>`;
-  const nextRow = m => `<div class="msrow next"><span class="ic" aria-hidden="true">${esc(m.i)}</span><span class="grow"><b>${esc(m.x)}</b><small>${esc([m.s, m.when].filter(Boolean).join(' · '))}</small>
+  const msRow = m => `<div class="msrow">${A.ico(m.i)}<span class="grow"><b>${esc(m.x)}</b><small>${esc([m.s, fmtYear(m.d)].filter(Boolean).join(' · '))}</small></span>${fresh.has(m.id) ? '<span class="tag good">New</span>' : ''}</div>`;
+  const nextRow = m => `<div class="msrow next">${A.ico(m.i)}<span class="grow"><b>${esc(m.x)}</b><small>${esc([m.s, m.when].filter(Boolean).join(' · '))}</small>
     <div class="hbar" role="img" aria-label="${Math.round(m.p * 100)}% of the way"><i style="width:${(m.p * 100).toFixed(0)}%;background:var(--accent)"></i></div></span></div>`;
   function msCard() {
     const { list, next } = all(), shown = showAll ? list : list.slice(0, 5);
@@ -489,7 +489,7 @@
     const note = first && more ? `You've reached ${plural(un.length, 'milestone')} so far. This is the biggest.`
       : more ? `And ${plural(more, 'more milestone')}.` : '';
     return `<div class="card mscard"><div class="lbl">${first && more ? 'Your milestones' : 'Milestone reached'}</div>
-      <div class="ms-big" aria-hidden="true">${esc(big.i)}</div><div class="ms-t">${esc(big.x)}</div>
+      ${A.ico(big.i, 'lg')}<div class="ms-t">${esc(big.x)}</div>
       <p class="muted small" style="margin:4px 0 0">${esc([big.s, `reached ${fmtDate(big.d)}`].filter(Boolean).join(' · '))}</p>
       ${note ? `<p class="small" style="margin:8px 0 0">${esc(note)}</p>` : ''}
       <div class="row-btns" style="justify-content:center"><button class="ghost sm" data-act="progressOpen">See all</button><button class="primary sm" data-act="msSeen">Nice!</button></div></div>`;

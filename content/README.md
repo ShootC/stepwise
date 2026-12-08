@@ -125,7 +125,7 @@ Notes:
 
 - **Language:** plain, about an 8th-grade reading level. Write in the second person ("you"), in US English. Keep paragraphs to 3 sentences or fewer.
 - **Tone:** warm, direct and practical. Never shaming.
-- **Formatting:** use sentence case for titles. Don't put emoji in text, only in `icon` fields. Exclamation points should be rare.
+- **Formatting:** use sentence case for titles. Don't put emoji in text, only in `icon` fields. The app shows the drawn icon that `icons.js` lists for that emoji; add one there when you use a new emoji, or it shows as plain emoji. Exclamation points should be rare.
 - **Scope:** it's not therapy. Don't diagnose and don't give medication advice. Suggest professional help where it fits.
 - **Safety:** content about anger, mood or relationships includes crisis resources where relevant.
 - **Copyright:** write everything in your own words. Quote only from public-domain translations, copied exactly, with a link to the source text.

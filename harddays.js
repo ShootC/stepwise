@@ -51,7 +51,7 @@
     const h = sl && A.H(sl.h);
     if (!h) return '<div class="empty"><button class="primary" data-act="tab" data-tab="today">Back to Today</button></div>';
     const f = A.slipFacts(h), n = sl.step;
-    const head = `<button class="back" data-act="slipBack">‹ ${n ? 'Back' : 'Close'}</button><div class="eyebrow" style="margin-top:10px">${esc(h.icon)} ${esc(h.name)} · step ${n + 1} of ${STEPS}</div><div class="tprog"><i style="width:${((n + 1) / STEPS * 100).toFixed(1)}%"></i></div>`;
+    const head = `<button class="back" data-act="slipBack">‹ ${n ? 'Back' : 'Close'}</button><div class="eyebrow" style="margin-top:10px">${A.glyph(h.icon)} ${esc(h.name)} · step ${n + 1} of ${STEPS}</div><div class="tprog"><i style="width:${((n + 1) / STEPS * 100).toFixed(1)}%"></i></div>`;
     return head + [perspective, trigger, nextTime, backOnTrack][n](h, f);
   }
 
@@ -120,7 +120,7 @@
         : `You've gone over on ${f.overDays} of the last 7 days. That can mean the plan is too steep right now, not that you can't do this. ${f.canHold ? `You can hold this step for ${plural(f.holdDays, 'more day')}, or change the plan.` : 'You can change the plan.'}`} Keeping it as it is is fine too.</p>
       <div class="row-btns" style="justify-content:flex-start;margin-top:0">${f.canHold ? `<button class="ghost sm" data-act="hold" data-h="${h.id}">Hold this step</button>` : ''}<button class="ghost sm" data-act="editPlan" data-h="${h.id}">Change the plan</button></div>
       ${f.nicotine ? '<p class="small muted" style="margin-bottom:0">Nicotine patches or gum can take the edge off. A pharmacist can help you pick.</p>' : ''}</div>` : '';
-    return `<div class="empty" style="padding:16px 10px 4px"><div style="font-size:40px" aria-hidden="true">🌱</div><h2>Back on track</h2><p>${now}</p></div>
+    return `<div class="empty" style="padding:16px 10px 4px">${A.ico('🌱', 'xl')}<h2>Back on track</h2><p>${now}</p></div>
       ${hard}
       ${A.values ? A.values.remindCard(h) : ''}
       <div class="card"><div class="lbl">If another urge comes</div><p class="small" style="margin:0">Open SOS and ride it out with the timer. Urges build, peak and fade, usually within minutes.</p></div>
@@ -274,7 +274,7 @@
   // In the grouped list the kind is the heading, so only "lifted your mood before" is worth a second line.
   const actBtn = (a, helped, grouped) => {
     const sub = helped ? 'Lifted your mood before' : grouped ? '' : kindOf(a.kind).name;
-    return `<button class="swap${grouped ? ' tight' : ''}" data-act="liftPick" data-id="${esc(a.id)}">${grouped ? '' : `<span class="ic" aria-hidden="true">${kindOf(a.kind).icon}</span>`}<span class="grow"><b>${esc(a.text)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="chev" aria-hidden="true">›</span></button>`;
+    return `<button class="swap${grouped ? ' tight' : ''}" data-act="liftPick" data-id="${esc(a.id)}">${grouped ? '' : `${A.ico(kindOf(a.kind).icon)}`}<span class="grow"><b>${esc(a.text)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="chev" aria-hidden="true">›</span></button>`;
   };
 
   /* Today, right under the check-in */
@@ -287,7 +287,7 @@
         <p class="small muted" style="margin-top:0">No need to feel like it first. Start, even for two minutes.</p>
         <div class="row-btns" style="justify-content:flex-start;margin-top:0"><button class="primary sm" data-act="liftDone">Done</button><button class="ghost sm" data-act="liftSwap">Pick another</button><button class="ghost sm" data-act="liftDrop">Not today</button></div></div>`;
     }
-    const doneHTML = done.length ? `<div class="card"><div class="lbl">Small steps today</div>${done.map(e => `<div class="liftdone"><span aria-hidden="true">✓</span><span class="grow">${esc(e.text)}</span>${e.before && e.after ? `<span class="muted small">mood ${faces()[e.before - 1]} → ${faces()[e.after - 1]}</span>` : ''}</div>`).join('')}
+    const doneHTML = done.length ? `<div class="card"><div class="lbl">Small steps today</div>${done.map(e => `<div class="liftdone"><span aria-hidden="true">✓</span><span class="grow">${esc(e.text)}</span>${e.before && e.after ? `<span class="muted small">mood ${A.glyph(faces()[e.before - 1])} → ${A.glyph(faces()[e.after - 1])}</span>` : ''}</div>`).join('')}
       ${low ? '<button class="link small" style="margin-top:8px" data-act="liftOpen">Another small step ›</button>' : ''}</div>` : '';
     if (done.length || !low || l.skip === k) return doneHTML;
     const hs = helpedSet();
@@ -305,12 +305,12 @@
     const groups = KINDS.map(kd => {
       const items = all.filter(a => (kd.id === 'mine' ? !KINDS.some(k => k.id === a.kind && k.id !== 'mine') : a.kind === kd.id));
       if (!items.length) return '';
-      return `<div class="lbl" style="margin-top:16px">${kd.icon} ${esc(kd.name)}</div>${items.map(a => (pk.edit
+      return `<div class="lbl" style="margin-top:16px">${A.glyph(kd.icon)} ${esc(kd.name)}</div>${items.map(a => (pk.edit
         ? `<div class="liftrow"><span class="grow">${esc(a.text)}</span><button class="x" data-act="liftDel" data-id="${esc(a.id)}" aria-label="Remove ${esc(a.text)}">✕</button></div>`
         : actBtn(a, hs.has(a.id), true))).join('')}`;
     }).join('');
     return `<h2>One small step</h2><p class="muted small">Pick something small you can do in the next hour. Doing comes first; the mood often follows.</p>
-      ${pk.edit ? '' : `<div class="lbl">How's your mood right now?</div><div class="ci">${faces().map((e, i) => `<button class="${pk.mood === i + 1 ? 'on' : ''}" data-act="liftMood" data-v="${i + 1}" aria-label="Mood ${i + 1} of 5" aria-pressed="${pk.mood === i + 1}">${e}</button>`).join('')}</div>`}
+      ${pk.edit ? '' : `<div class="lbl">How's your mood right now?</div><div class="ci">${faces().map((e, i) => `<button class="${pk.mood === i + 1 ? 'on' : ''}" data-act="liftMood" data-v="${i + 1}" aria-label="Mood ${i + 1} of 5" aria-pressed="${pk.mood === i + 1}">${A.glyph(e)}</button>`).join('')}</div>`}
       ${groups || '<p class="small muted">Your list is empty. Add a small step below.</p>'}
       ${pk.edit ? `<div class="valadd" style="margin-top:14px"><input id="lift-new" maxlength="60" placeholder="Add your own small step"><button class="ghost sm" data-act="liftAdd">Add</button></div>
         ${l.hide.length ? '<button class="link small" style="margin-top:10px" data-act="liftRestore">Bring back the ones I removed</button>' : ''}` : ''}

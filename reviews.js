@@ -104,12 +104,12 @@
       tiles.push(`<div class="tile"><div class="tv">${n.wins}</div><div class="tl">urges beaten</div></div>`);
       tiles.push(`<div class="tile"><div class="tv">${n.ms.length}</div><div class="tl">${n.ms.length === 1 ? 'milestone' : 'milestones'}</div></div>`);
       tiles.push(`<div class="tile"><div class="tv">${n.ciN}</div><div class="tl">${n.ciN === 1 ? 'check-in' : 'check-ins'}</div></div>`);
-      const rows = n.habits.map(x => `<div class="mrow"><span class="ic" aria-hidden="true">${esc(x.h.icon)}</span><span class="grow"><b>${esc(x.h.name)}</b>
+      const rows = n.habits.map(x => `<div class="mrow">${A.ico(x.h.icon)}<span class="grow"><b>${esc(x.h.name)}</b>
         <small>${esc(x.m.fmt(x.cur))}${x.prev != null ? ` · last month ${esc(x.m.fmt(x.prev))}` : ' · no month before to compare'}</small></span>${tagOf(x.ch)}</div>`).join('');
       return `${dots}${head}<h1>${esc(name)} in numbers</h1>
         <div class="tiles2">${tiles.join('')}</div>
         ${rows ? `<div class="card"><div class="lbl">Your habits, ${esc(name)} vs the month before</div>${rows}</div>` : ''}
-        ${n.ms.length ? `<div class="card"><div class="lbl">Milestones in ${esc(name)}</div>${n.ms.slice(0, 6).map(m => `<div class="mrow"><span class="ic" aria-hidden="true">${esc(m.i)}</span><span class="grow"><b>${esc(m.x)}</b><small>${esc([m.s, fmtDate(m.d)].filter(Boolean).join(' · '))}</small></span></div>`).join('')}${n.ms.length > 6 ? `<p class="muted small">And ${n.ms.length - 6} more.</p>` : ''}</div>` : ''}
+        ${n.ms.length ? `<div class="card"><div class="lbl">Milestones in ${esc(name)}</div>${n.ms.slice(0, 6).map(m => `<div class="mrow">${A.ico(m.i)}<span class="grow"><b>${esc(m.x)}</b><small>${esc([m.s, fmtDate(m.d)].filter(Boolean).join(' · '))}</small></span></div>`).join('')}${n.ms.length > 6 ? `<p class="muted small">And ${n.ms.length - 6} more.</p>` : ''}</div>` : ''}
         ${n.ci.length ? `<div class="card"><div class="lbl">How you felt</div><p class="muted small">Check-in averages, 1 to 5: the month before → ${esc(name)}.</p>${P.ciRows(n.ci)}</div>` : ''}
         <p class="muted small center">Progress, not perfection. A mixed month you learn from still counts.</p>${nav()}`;
     }
@@ -130,15 +130,15 @@
       const o = mr.old;
       return `${dots}${head}<h1>Your life, three months on</h1>
         <div class="card"><div class="lbl">How does each area feel now?</div>
-        ${o ? `<p class="muted small">On ${esc(fmtDate(dayKey(o.t)))}: ${LIFE().map(a => `${a.icon} ${o.r[a.id] != null ? o.r[a.id] : '–'}`).join(' · ')}</p>` : ''}
+        ${o ? `<p class="muted small">On ${esc(fmtDate(dayKey(o.t)))}: ${LIFE().map(a => `${A.glyph(a.icon)} ${o.r[a.id] != null ? o.r[a.id] : '–'}`).join(' · ')}</p>` : ''}
         ${A.life.rateRows(mr.ratings)}</div>${nav()}`;
     }
     if (sid === 'goals') {
       const goals = (A.life.goals() || []).filter(g => mr.goalIds.includes(g.id)), area = id => LIFE().find(a => a.id === id);
       return `${dots}${head}<h1>Your goals</h1><p class="muted small">Tap any steps you finished. Mark a goal achieved if you got there.</p>
-        <div class="card">${goals.map(g => `<div class="rvgoal"><b>${area(g.area) ? area(g.area).icon : ''} ${esc(g.text)}</b>
+        <div class="card">${goals.map(g => `<div class="rvgoal"><b>${area(g.area) ? A.glyph(area(g.area).icon) : ''} ${esc(g.text)}</b>
           ${(g.steps || []).map((s, i) => `<button class="rvstep${s.done ? ' on' : ''}" data-act="mrStep" data-g="${g.id}" data-i="${i}"><span class="ck">${s.done ? '✓' : ''}</span>${esc(s.text)}</button>`).join('')}
-          <div class="row-btns" style="justify-content:flex-start;margin-top:10px"><button class="${g.done ? 'primary' : 'ghost'} sm" data-act="mrGoal" data-g="${g.id}" aria-pressed="${!!g.done}">${g.done ? 'Achieved 🎉' : 'Mark achieved'}</button></div></div>`).join('')}</div>${nav()}`;
+          <div class="row-btns" style="justify-content:flex-start;margin-top:10px"><button class="${g.done ? 'primary' : 'ghost'} sm" data-act="mrGoal" data-g="${g.id}" aria-pressed="${!!g.done}">${g.done ? 'Achieved' : 'Mark achieved'}</button></div></div>`).join('')}</div>${nav()}`;
     }
     if (sid === 'values') {
       return `${dots}${head}<h1>Living your values</h1><p class="muted small">How well did you live each one these last three months? 1 is not at all, 5 is fully. A line on why is optional.</p>
@@ -149,7 +149,7 @@
     }
     if (sid === 'areas') {
       return `${dots}${head}<h1>The next three months</h1><div class="card"><p style="margin-top:0">Pick up to three areas of your life to focus on until your next quarterly review.</p>
-        <div class="chips">${LIFE().map(a => `<button class="chip${mr.areas.includes(a.id) ? ' on' : ''}" data-act="mrArea" data-a="${a.id}" aria-pressed="${mr.areas.includes(a.id)}">${a.icon} ${esc(a.name)}</button>`).join('')}</div></div>${nav()}`;
+        <div class="chips">${LIFE().map(a => `<button class="chip${mr.areas.includes(a.id) ? ' on' : ''}" data-act="mrArea" data-a="${a.id}" aria-pressed="${mr.areas.includes(a.id)}">${A.glyph(a.icon)} ${esc(a.name)}</button>`).join('')}</div></div>${nav()}`;
     }
     if (sid === 'reflect') {
       const span = mr.q ? 'the last three months' : name;
@@ -167,7 +167,7 @@
         ${ideas.length ? `<p class="muted small">Ideas:</p><div class="chips">${ideas.map(t => `<button class="chip" data-act="mrIdea" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}
         <p class="muted small">It shows on your progress screen and in your weekly reviews all month.</p></div>${nav('Finish review')}`;
     }
-    return `<div class="empty" style="padding:24px 10px 8px"><div style="font-size:42px">🎉</div><h2>Review done</h2><p class="muted">${esc(mr.saved || 'Saved.')}</p></div>
+    return `<div class="empty" style="padding:24px 10px 8px">${A.ico('🎉', 'xl')}<h2>Review done</h2><p class="muted">${esc(mr.saved || 'Saved.')}</p></div>
       ${mr.focus.trim() ? `<div class="card focuscard"><div class="lbl">Your focus for ${esc(nextName)}</div><p style="margin:0">${esc(mr.focus.trim())}</p></div>` : ''}
       <button class="ghost block" data-act="progressOpen">How far you've come</button>
       <button class="primary block" style="margin-top:8px" data-act="mrExit">Done</button>`;
@@ -245,7 +245,7 @@
       const g = A.life.goals().find(x => x.id === el.dataset.g);
       if (!g) return;
       g.done = !g.done; A.save();
-      if (g.done) { A.buzz('goal'); toast('Goal achieved 🎉'); }
+      if (g.done) { A.buzz('goal'); toast('Goal achieved'); }
       A.render();
     },
     mrVal: el => { if (!mr) return; const id = el.dataset.id, v = +el.dataset.v; mr.vals[id] = mr.vals[id] === v ? undefined : v; if (mr.vals[id] === undefined) delete mr.vals[id]; A.render(); },
