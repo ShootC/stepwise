@@ -8,20 +8,21 @@ For each phone that turns reminders on, the D1 database holds:
 
 - the push address the browser gave it (at Google, Mozilla, Apple or Microsoft) and the browser's two encryption keys
 - the phone's time zone and the hour its day starts
-- each reminder as a random id (like `h:lx3k9a2f` or `ci`), a time and a set of weekdays
+- each reminder as a random id (like `h:lx3k9a2f` or `ci`), a time and a set of weekdays; a habit with several a day has one per time, like `h:lx3k9a2f@540`
 - whether a reminder is already done today, and a one-off "remind me later" time
+- a log of reminders that came due in the last 14 days: the id, when it was due, and whether it was sent, skipped or failed
 - a hash of the phone's secret token (the token itself is never stored)
 
 It never sees habit names, notes, the journal or any numbers. A push message carries only `{ r: <reminder id>, at: <due time> }`, encrypted so only the phone can read it. The phone writes the words when it arrives (see `sw.js`). Request logs are turned off. Phones that haven't checked in for 90 days are removed.
 
 ## How it works
 
-- `src/index.js`: the routes (`/subscribe`, `/sync`, `/snooze`, `/test`, `/unsubscribe`, `/key`) and the every-minute cron job. Only https://shootc.github.io may call it (CORS), sign-ups are rate limited, and it only sends to known push services.
+- `src/index.js`: the routes (`/subscribe`, `/sync`, `/snooze`, `/test`, `/log`, `/unsubscribe`, `/key`) and the every-minute cron job. Only https://shootc.github.io may call it (CORS), sign-ups are rate limited, and it only sends to known push services.
 - `src/webpush.js`: message encryption (RFC 8291, aes128gcm) and VAPID signing (RFC 8292), with WebCrypto and no libraries.
 - `src/when.js`: the next time a reminder goes off, in the phone's time zone, including daylight-saving changes.
-- `schema.sql`: the two tables.
+- `schema.sql`: the three tables. Every statement is `IF NOT EXISTS`, so running it again only adds what's missing.
 
-A reminder more than 30 minutes late (for example after an outage) is dropped rather than sent late. If a push service says a subscription is gone, the phone's data is deleted.
+If the push service is busy or can't be reached, the reminder is tried again after 1, 2, 5, 10 and then every 15 minutes. A reminder is dropped 2 hours after it was due, and the push service holds it no longer than that for a phone it can't reach. If a push service says a subscription is gone, the phone's data is deleted.
 
 ## Tests
 

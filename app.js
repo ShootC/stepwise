@@ -1204,7 +1204,8 @@
   }
   // Daily check-in, saved as S.checkins[day] = { mood, energy, stress, sleep, crave }, each 1 to 5. Mood and urges
   // (crave) were the first two; energy, stress and sleep came later, so older days may only have some of them.
-  // Sleep is about the night before. insights.js turns these into patterns.
+  // Sleep is about the night before. insights.js turns these into patterns. at is when it was last answered, so the
+  // evening reminder still comes after a morning check-in (reminders.js).
   const CI_ROWS = [
     { f: 'mood', name: 'Mood', opts: ['😫', '😟', '😐', '🙂', '😄'], emoji: true },
     { f: 'energy', name: 'Energy', opts: ['Drained', 'Low', 'Okay', 'Good', 'Great'] },
@@ -2552,13 +2553,13 @@
     },
     ci: el => {
       const k = today(), was = S.checkins[k] || {};
-      S.checkins[k] = Object.assign({}, was, { [el.dataset.f]: +el.dataset.v });
+      S.checkins[k] = Object.assign({}, was, { [el.dataset.f]: +el.dataset.v, at: Date.now() });
       // Stay open while changing answers; a fresh check-in folds up once the last answer is in.
       if (!ciEdit && was[el.dataset.f]) ciEdit = k;
       save(); buzz('tap'); render();
     },
     ciEdit: () => { ciEdit = today(); render(); },
-    ciDone: () => { ciEdit = ''; render(); },
+    ciDone: () => { const c = S.checkins[today()]; if (c) { c.at = Date.now(); save(); } ciEdit = ''; render(); },
     installHelp: () => modal(`<h2>Install Stepwise</h2>${installCardHTML()}<div class="setup-nav"><button class="primary" data-act="closeModal">Got it</button></div>`),
     dismissInstall: () => { S.installDismissed = true; save(); render(); },
     install: async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch (e) { /* ignore */ } installEvt = null; closeModal(); render(); },
@@ -2880,7 +2881,7 @@
   }
   // The first time a new version opens, save a copy of the data exactly as the last version left it, before
   // anything new runs. Bump VERSION with CACHE in sw.js on every release.
-  const VERSION = 20, VER_KEY = 'stepwise:version';
+  const VERSION = 21, VER_KEY = 'stepwise:version';
   function updateSnap() {
     let seen = 0;
     try { seen = num(localStorage.getItem(VER_KEY), 0); } catch (e) { /* ignore */ }
@@ -3105,7 +3106,7 @@
 
   /* ---------- start-up ---------- */
   // Opening the database starts right away. boot() waits for the page and the other scripts too.
-  const dbReady = DB ? DB.init(['state', 'journal', 'snapIndex', 'push', 'cloud']) : Promise.reject(new Error('store.js did not load'));
+  const dbReady = DB ? DB.init(['state', 'journal', 'snapIndex', 'push', 'remlog', 'cloud']) : Promise.reject(new Error('store.js did not load'));
   dbReady.catch(() => {});
   async function boot() {
     try {

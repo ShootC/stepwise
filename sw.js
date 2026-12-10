@@ -1,6 +1,6 @@
 /* Stepwise service worker: makes the app work offline, and shows reminders.
    Network first (so updates show up), falling back to the cache when offline or slow. */
-const CACHE = 'stepwise-v20';
+const CACHE = 'stepwise-v21';
 const ASSETS = [
   './',
   './index.html',
@@ -87,7 +87,9 @@ self.addEventListener('fetch', e => {
 
 /* ---------- reminders (see reminders.js and server/) ----------
    A push message carries only which reminder it is and when it was due, like { r: 'h:abc123', at: 1765... }.
+   A habit reminded several times a day has one reminder per time, like 'h:abc123@540' (9:00, in minutes).
    The words come from the data on this phone, read here from IndexedDB. */
+const partsOf = rid => /^([hc]):([^@]+)(?:@\d+)?$/.exec(String(rid || ''));
 function openDB() {
   return new Promise((res, rej) => {
     const r = indexedDB.open('stepwise');
@@ -101,7 +103,8 @@ function openDB() {
   });
 }
 // Reads a key. With fn, changes it in the same transaction: fn returns 'changed' to save, anything else to leave it.
-async function kv(key, fn) {
+// init is what fn gets when the key isn't there yet (without it, fn isn't called).
+async function kv(key, fn, init) {
   const db = await openDB();
   try {
     return await new Promise((res, rej) => {
@@ -109,7 +112,7 @@ async function kv(key, fn) {
       let out = null;
       const g = st.get(key);
       g.onsuccess = () => {
-        const v = g.result === undefined ? null : g.result;
+        const v = g.result === undefined || g.result === null ? (init === undefined ? null : init) : g.result;
         if (!fn) { out = v; return; }
         out = v == null ? 'none' : fn(v);
         if (out === 'changed') st.put(v, key);
@@ -126,6 +129,12 @@ function told(key) {
 const pad2 = n => String(n).padStart(2, '0');
 const resetHour = S => (S && isFinite(S.resetHour) ? S.resetHour : 4);
 const dayKeyOf = (ts, rh) => { const d = new Date(ts - rh * 36e5); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+// Every reminder this phone showed, for the Recent reminders list (reminders.js). Newest last.
+const remember = (rid, at, ok) => kv('remlog', v => {
+  v.list = (Array.isArray(v.list) ? v.list : []).concat({ r: rid, at, ts: Date.now(), ok }).slice(-150);
+  return 'changed';
+}, { since: Date.now(), list: [] }).then(() => told('remlog'));
+const CI_FRESH = 4 * 36e5; // a check-in from the last 4 hours counts as this evening's (the same rule as reminders.js)
 const clockText = ts => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const habitOf = (S, id) => (S && Array.isArray(S.habits) ? S.habits.find(x => x && x.id === id && !x.archived) : null);
 // Sleep schedule (sleep.js): the night you're in. Before noon it's still last night, by the calendar.
@@ -141,19 +150,24 @@ function reminderNote(rid, S, P, at) {
   if (rid === 'test') return { title: 'Reminders are working', body: "You'll get reminders like this one, even when Stepwise is closed.", url: './?do=reminders' };
   if (rid === 'ci') {
     const c = S && S.checkins && S.checkins[k];
-    return c && c.mood ? { title: '🌙 Evening check-in', body: "You've already checked in today. Nice.", url: './' }
+    if (c && c.mood && c.at && Date.now() - c.at < CI_FRESH) return { title: '🌙 Evening check-in', body: "You've already checked in this evening. Nice.", url: './' };
+    return c && c.mood ? { title: '🌙 Evening check-in', body: 'How did the rest of today go? Update your check-in if anything changed.', url: './?do=checkin', actions: [later] }
       : { title: '🌙 Evening check-in', body: 'How did today go? Ten seconds to log your mood.', url: './?do=checkin', actions: [later] };
   }
   if (rid === 'rv') return { title: '🗓️ Weekly review', body: 'Five minutes to look back at your week and set up the next one.', url: './?do=review', actions: [later] };
-  const m = /^([hc]):(.+)$/.exec(rid), h = m && habitOf(S, m[2]);
+  const m = partsOf(rid), h = m && habitOf(S, m[2]);
   if (!h) return { title: 'Stepwise', body: 'Time to check in on your habits.', url: './' };
   const icon = h.icon ? h.icon + ' ' : '', name = String(h.name || 'Habit');
   if (m[1] === 'c') {
     if (h.days && h.days[k]) return { title: `${icon}${name}`, body: "You've already clocked out today ✓", url: './' };
     const lead = h.remind && h.remind.lead > 0 ? h.remind.lead : 0;
+    // Minutes left until the stop time. A reminder that arrives late has fewer, or none.
+    const stop = at + lead * 6e4, left = Math.min(lead, Math.ceil((stop - Date.now()) / 6e4));
     return {
       title: `${icon}Time to wrap up`,
-      body: lead && at ? `Clock out by ${clockText(at + lead * 6e4)}. ${lead} minutes to go.` : "It's your stop time. Clock out and enjoy the rest of your day.",
+      body: at && left > 0 ? `Clock out by ${clockText(stop)}. ${left} ${left === 1 ? 'minute' : 'minutes'} to go.`
+        : at && left < -5 ? `Your stop time was ${clockText(stop)}. Clock out and enjoy the rest of your day.`
+          : "It's your stop time. Clock out and enjoy the rest of your day.",
       url: './?do=today', actions: [{ action: 'clockout', title: 'Clock out' }, later]
     };
   }
@@ -162,7 +176,7 @@ function reminderNote(rid, S, P, at) {
     const e = h.days && h.days[nightOf(Date.now())];
     if (e && isFinite(e.bed)) return { title: icon + name, body: "You're already in bed. Sleep well.", url };
     const lead = h.remind && h.remind.lead > 0 ? h.remind.lead : 30;
-    return { title: `${icon}Time to wind down`, body: `${at ? `Bedtime is ${clockText(at + lead * 6e4)}. ` : ''}${windDownText(S)}`, url, actions: [{ action: 'bed', title: 'Going to bed' }, later] };
+    return { title: `${icon}Time to wind down`, body: `${at ? `Bedtime ${at + lead * 6e4 < Date.now() ? 'was' : 'is'} ${clockText(at + lead * 6e4)}. ` : ''}${windDownText(S)}`, url, actions: [{ action: 'bed', title: 'Going to bed' }, later] };
   }
   if (h.kind !== 'build') return { title: icon + name, body: 'Time to check in on your habits.', url };
   const v = Number(h.days && h.days[k]) || 0, goal = P && P.goals ? Number(P.goals[h.id]) || 0 : 0, check = h.type === 'check';
@@ -183,11 +197,17 @@ async function showReminder(msg) {
   let S = null, P = null, n;
   try { S = await kv('state'); P = await kv('push'); } catch (e) { /* show a plain one below */ }
   try { n = reminderNote(rid, S, P, at); } catch (e) { n = { title: 'Stepwise', body: 'Time to check in on your habits.', url: './' }; }
-  return self.registration.showNotification(n.title, {
-    body: n.body, tag: rid || 'stepwise', renotify: true, timestamp: at || Date.now(),
-    icon: './icons/icon-192.png', badge: './icons/badge.png',
-    actions: n.actions || [], data: { r: rid, url: n.url || './' }
-  });
+  let err = null;
+  try {
+    await self.registration.showNotification(n.title, {
+      // One notification per habit: the next reminder for the same one takes its place instead of piling up.
+      body: n.body, tag: rid.replace(/@\d+$/, '') || 'stepwise', renotify: true, timestamp: at || Date.now(),
+      icon: './icons/icon-192.png', badge: './icons/badge.png',
+      actions: n.actions || [], data: { r: rid, url: n.url || './' }
+    });
+  } catch (e) { err = e; }
+  if (rid) { try { await remember(rid, at, !err); } catch (e) { /* the list is only for checking */ } }
+  if (err) throw err;
 }
 self.addEventListener('push', e => {
   let msg = {};
@@ -198,7 +218,7 @@ self.addEventListener('push', e => {
 
 // "Done", "+1" or "Clock out" from the notification: log it without opening the app.
 async function logFromNote(rid, action) {
-  const m = /^([hc]):(.+)$/.exec(rid || '');
+  const m = partsOf(rid);
   if (!m) return false;
   const now = Date.now();
   const out = await kv('state', S => {

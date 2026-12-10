@@ -111,6 +111,7 @@ export function okEndpoint(s, devOrigin) {
   return u.protocol === 'https:' && !u.username && !u.password && (!u.port || u.port === '443') && PUSH_HOSTS.some(r => r.test(u.hostname));
 }
 
+const SLOW = 10000;   // give up on a push service that doesn't answer within 10 seconds
 /* Sends one message. Returns the push service's HTTP status (201 means accepted). */
 export async function sendPush(sub, payload, v, opt = {}) {
   const body = await encrypt(JSON.stringify(payload), sub.p256dh, sub.auth);
@@ -123,7 +124,8 @@ export async function sendPush(sub, payload, v, opt = {}) {
       TTL: String(opt.ttl == null ? 1800 : opt.ttl),
       Urgency: opt.urgency || 'high'
     },
-    body
+    body,
+    signal: AbortSignal.timeout(SLOW)
   });
   try { if (res.body) await res.body.cancel(); } catch (e) { /* ignore */ }
   return res.status;

@@ -13,13 +13,15 @@ const W = 'http://127.0.0.1:8787', ORIGIN = 'http://localhost:8766', PUSH = 'htt
 const vars = Object.fromEntries(readFileSync(new URL('../.dev.vars', import.meta.url), 'utf8').split('\n').filter(l => l.includes('=') && !l.startsWith('#')).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).trim()]));
 
 // Stand-in push service: stores what arrives. Paths ending in /gone answer 410 like a dropped subscription.
+// Set answer to another status to act like a push service in trouble.
 const inbox = [];
+let answer = 201;
 const server = http.createServer((req, res) => {
   const chunks = [];
   req.on('data', c => chunks.push(c));
   req.on('end', () => {
     inbox.push({ path: req.url, headers: req.headers, body: Buffer.concat(chunks) });
-    res.writeHead(req.url.endsWith('/gone') ? 410 : 201); res.end();
+    res.writeHead(req.url.endsWith('/gone') ? 410 : answer); res.end();
   });
 });
 await new Promise(r => server.listen(9999, '127.0.0.1', r));
@@ -96,7 +98,8 @@ await test('test reminder arrives encrypted and signed', async () => {
 });
 await test('bad reminders are refused', async () => {
   const bad = [[{ r: 'Walk the dog', t: 450, d: 127 }], [{ r: 'h:a', t: 1440, d: 127 }], [{ r: 'h:a', t: 450, d: 0 }], [{ r: 'h:a', t: 450, d: 127 }, { r: 'h:a', t: 460, d: 127 }],
-    Array.from({ length: 41 }, (_, i) => ({ r: 'h:x' + i, t: 450, d: 127 }))];
+    [{ r: 'ci@540', t: 540, d: 127 }], [{ r: 'h:a@12345', t: 540, d: 127 }],
+    Array.from({ length: 101 }, (_, i) => ({ r: 'h:x' + i, t: 450, d: 127 }))];
   for (const rems of bad) assert.equal((await post('/sync', { id: dev.id, token: dev.token, tz: TZ, rh: 4, rems })).status, 400, JSON.stringify(rems).slice(0, 60));
 });
 
@@ -146,13 +149,127 @@ await test('marking a habit done cancels its snooze', async () => {
   assert.deepEqual([row.snooze, row.done_until], [null, today]);
   assert.equal(sql(`SELECT COUNT(*) AS n FROM reminders WHERE device = '${dev.id}'`)[0].n, 1, 'removed reminders are deleted');
 });
-await test('a reminder more than 30 minutes late is dropped, not sent', async () => {
-  await post('/sync', { id: dev.id, token: dev.token, tz: TZ, rh: 4, rems: [{ r: 'h:walk', t: soon, d: 127 }], done: {} });
-  sql(`UPDATE reminders SET next_due = ${Date.now() - 45 * 6e4} WHERE device = '${dev.id}'`);
+const logRows = (where = '') => sql(`SELECT rid, at, res, tries, status, retry_at FROM log WHERE device = '${dev.id}' ${where} ORDER BY at, rid`);
+const only = rems => post('/sync', { id: dev.id, token: dev.token, tz: TZ, rh: 4, rems, done: {} });
+const dueNow = (ago, rid = 'h:walk') => { const at = Date.now() - ago; sql(`UPDATE reminders SET next_due = ${at} WHERE device = '${dev.id}' AND rid = '${rid}'`); return at; };
+await test('the log says what was sent and what was skipped, and only to the phone it belongs to', async () => {
+  assert.deepEqual(logRows().map(x => [x.rid, x.res]), [['test', 'sent'], ['c:work', 'sent'], ['h:walk', 'sent'], ['h:water', 'done'], ['h:walk', 'sent']]);
+  const r = await post('/log', { id: dev.id, token: dev.token });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.data.log.map(x => [x.r, x.s]).reverse().map(x => x.join(' ')).sort(), ['c:work sent', 'h:walk sent', 'h:walk sent', 'h:water done', 'test sent']);
+  assert.deepEqual(Object.keys(r.data.log[0]).sort(), ['at', 'r', 's', 'ts']);
+  assert.equal((await post('/log', { id: dev.id, token: 'nope' })).status, 401);
+});
+await test('45 minutes late is still sent, with the rest of the 2 hours to deliver it', async () => {
+  await only([{ r: 'h:walk', t: soon, d: 127 }]);
+  const at = dueNow(45 * 6e4);
+  inbox.length = 0;
+  await cron();
+  const [m] = await take(1);
+  assert.equal(JSON.parse(await decrypt(m.body, phone)).at, at);
+  assert.ok(Math.abs(+m.headers.ttl - 75 * 60) < 30, 'ttl ' + m.headers.ttl);
+});
+await test('more than 2 hours late is dropped, and logged', async () => {
+  const at = dueNow(125 * 6e4);
   inbox.length = 0;
   await cron();
   assert.equal((await take(1, 1500)).length, 0);
   assert.ok(sql(`SELECT next_due FROM reminders WHERE device = '${dev.id}'`)[0].next_due > Date.now());
+  assert.equal(logRows(`AND at = ${at}`)[0].res, 'late');
+});
+await test('a push service in trouble: tries again until it works', async () => {
+  const at = dueNow(1000), row = () => logRows(`AND at = ${at}`)[0];
+  for (const [i, code, wait] of [[1, 503, 1], [2, 429, 2], [3, 500, 5]]) {
+    answer = code; inbox.length = 0;
+    await cron();
+    assert.equal((await take(1)).length, 1, 'try ' + i);
+    await sleep(300);
+    const x = row();
+    assert.deepEqual([x.res, x.tries, x.status], ['try', i, code]);
+    assert.ok(Math.abs(x.retry_at - Date.now() - wait * 6e4) < 15e3, 'waits ' + wait + ' min');
+    await cron();
+    assert.equal((await take(1, 800)).length, 0, 'not before the wait is over');
+    sql(`UPDATE log SET retry_at = ${Date.now() - 1} WHERE device = '${dev.id}' AND at = ${at}`);
+  }
+  answer = 201; inbox.length = 0;
+  await cron();
+  const [m] = await take(1);
+  assert.deepEqual(JSON.parse(await decrypt(m.body, phone)), { r: 'h:walk', at });
+  await sleep(300);
+  assert.deepEqual([row().res, row().tries, row().retry_at], ['sent', 4, null]);
+  await cron();
+  assert.equal((await take(1, 800)).length, 0, 'nothing sent twice');
+});
+await test('a retry stops when the habit gets done, or the 2 hours are up', async () => {
+  answer = 503;
+  const at = dueNow(1000);
+  await cron(); await take(1); await sleep(300);
+  await post('/sync', { id: dev.id, token: dev.token, tz: TZ, rh: 4, rems: [{ r: 'h:walk', t: soon, d: 127 }], done: { 'h:walk': today } });
+  sql(`UPDATE log SET retry_at = 1 WHERE device = '${dev.id}' AND at = ${at}`);
+  answer = 201;
+  await cron();
+  assert.equal((await take(1, 800)).length, 0);
+  assert.equal(logRows(`AND at = ${at}`)[0].res, 'done');
+  await only([{ r: 'h:walk', t: soon, d: 127 }]);
+  answer = 503;
+  const at2 = dueNow(119.5 * 6e4);
+  await cron(); await take(1); await sleep(300);
+  assert.equal(logRows(`AND at = ${at2}`)[0].res, 'fail');
+  answer = 201;
+});
+await test('a refused message is logged as failed and not tried again', async () => {
+  answer = 400;
+  const at = dueNow(2000);
+  await cron(); await take(1); await sleep(300);
+  const x = logRows(`AND at = ${at}`)[0];
+  assert.deepEqual([x.res, x.status, x.retry_at], ['fail', 400, null]);
+  assert.equal(sql(`SELECT fails FROM devices WHERE id = '${dev.id}'`)[0].fails, 1);
+  answer = 201;
+});
+await test('several reminders a day for one habit go off one by one', async () => {
+  await only([{ r: 'h:water@540', t: 540, d: 127 }, { r: 'h:water@720', t: 720, d: 127 }, { r: 'h:water@900', t: 900, d: 127 }]);
+  const next = rid => sql(`SELECT next_due FROM reminders WHERE device = '${dev.id}' AND rid = '${rid}'`)[0].next_due;
+  const b = next('h:water@720');
+  dueNow(1000, 'h:water@540');
+  inbox.length = 0;
+  await cron();
+  const got = await take(2, 1500);
+  assert.deepEqual(await Promise.all(got.map(async m => JSON.parse(await decrypt(m.body, phone)).r)), ['h:water@540']);
+  assert.equal(next('h:water@720'), b, 'the others keep their time');
+  assert.equal((await post('/snooze', { id: dev.id, token: dev.token, r: 'h:water@540', min: 10 })).status, 200);
+  // Goal reached: the rest of the day is skipped.
+  const done = { 'h:water@540': today, 'h:water@720': today, 'h:water@900': today };
+  await post('/sync', { id: dev.id, token: dev.token, tz: TZ, rh: 4, rems: [540, 720, 900].map(t => ({ r: 'h:water@' + t, t, d: 127 })), done });
+  const at = dueNow(1000, 'h:water@720');
+  await cron();
+  assert.equal((await take(1, 800)).length, 0);
+  assert.equal(logRows(`AND at = ${at}`)[0].res, 'done');
+  // Dropping one time leaves the others.
+  await only([{ r: 'h:water@540', t: 540, d: 127 }, { r: 'h:water@900', t: 900, d: 127 }]);
+  assert.deepEqual(sql(`SELECT rid FROM reminders WHERE device = '${dev.id}' ORDER BY rid`).map(x => x.rid), ['h:water@540', 'h:water@900']);
+});
+await test('100 reminders fit in one sync', async () => {
+  const rems = Array.from({ length: 100 }, (_, i) => ({ r: 'h:' + 'x'.repeat(14) + String(i).padStart(2, '0') + '@' + (600 + i), t: 600 + i, d: 127 }));
+  const r = await post('/sync', { id: dev.id, token: dev.token, tz: TZ, rh: 4, rems, done: Object.fromEntries(rems.map(x => [x.r, today])) });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(sql(`SELECT COUNT(*) AS n FROM reminders WHERE device = '${dev.id}' AND done_until = '${today}'`)[0].n, 100);
+});
+await test('a test for later waits its turn, then arrives', async () => {
+  sql(`UPDATE devices SET last_test = 0 WHERE id = '${dev.id}'`);
+  const r = await post('/test', { id: dev.id, token: dev.token, in: 60 });
+  assert.equal(r.data.ok, true);
+  assert.ok(Math.abs(r.data.at - Date.now() - 36e5) < 5000);
+  sql(`UPDATE devices SET last_test = 0 WHERE id = '${dev.id}'`);
+  const r2 = await post('/test', { id: dev.id, token: dev.token, in: 2 });
+  const waiting = logRows("AND rid = 'test' AND res = 'try'");
+  assert.deepEqual(waiting.map(x => x.at), [r2.data.at], 'only the latest one waits');
+  inbox.length = 0;
+  await cron();
+  assert.equal((await take(1, 800)).length, 0, 'not early');
+  sql(`UPDATE log SET at = at - 120000, retry_at = retry_at - 120000 WHERE device = '${dev.id}' AND rid = 'test' AND res = 'try'`);
+  await cron();
+  const [m] = await take(1);
+  assert.deepEqual(JSON.parse(await decrypt(m.body, phone)), { r: 'test', at: r2.data.at - 120000 });
 });
 await test('a renewed push address is picked up', async () => {
   const r = await post('/sync', { id: dev.id, token: dev.token, sub: sub('dev1b') });
@@ -168,6 +285,12 @@ await test('a dropped subscription removes the device', async () => {
   const t = await post('/test', { id: r.data.id, token: r.data.token });
   assert.equal(t.data.status, 410);
   assert.equal((await post('/sync', { id: r.data.id, token: r.data.token })).status, 401);
+  // The same when a scheduled one finds out, and its log goes too.
+  const g = await post('/subscribe', { sub: sub('y/gone'), tz: TZ, rh: 4 });
+  await post('/sync', { id: g.data.id, token: g.data.token, tz: TZ, rh: 4, rems: [{ r: 'ci', t: 600, d: 127 }, { r: 'h:a', t: 600, d: 127 }] });
+  sql(`UPDATE reminders SET next_due = ${Date.now() - 1000} WHERE device = '${g.data.id}'`);
+  await cron(); await sleep(500);
+  for (const t of ['devices WHERE id', 'reminders WHERE device', 'log WHERE device']) assert.equal(sql(`SELECT COUNT(*) AS n FROM ${t} = '${g.data.id}'`)[0].n, 0, t);
 });
 await test('signing up again with the same push address replaces the old sign-up', async () => {
   const r = await post('/subscribe', { sub: sub('dev1b'), tz: TZ, rh: 4 });
@@ -179,6 +302,7 @@ await test('unsubscribe forgets everything', async () => {
   assert.equal((await post('/unsubscribe', { id: dev.id, token: dev.token })).status, 200);
   assert.equal(sql(`SELECT COUNT(*) AS n FROM devices WHERE id = '${dev.id}'`)[0].n, 0);
   assert.equal(sql(`SELECT COUNT(*) AS n FROM reminders WHERE device = '${dev.id}'`)[0].n, 0);
+  assert.equal(sql(`SELECT COUNT(*) AS n FROM log WHERE device = '${dev.id}'`)[0].n, 0);
 });
 
 server.close();

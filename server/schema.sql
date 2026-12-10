@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS devices (
 
 CREATE TABLE IF NOT EXISTS reminders (
   device TEXT NOT NULL,
-  rid TEXT NOT NULL,              -- h:<habit id>, c:<habit id> (clock out), ci (check-in) or rv (weekly review)
+  rid TEXT NOT NULL,              -- h:<habit id> (with @<minutes> when it has several times a day), c:<habit id> (clock out), ci (check-in) or rv (weekly review)
   t INTEGER NOT NULL,             -- minutes after midnight
   days INTEGER NOT NULL,          -- weekdays, bit 0 = Sunday ... bit 6 = Saturday
   done_until TEXT,                -- skip until the end of this day (YYYY-MM-DD), because it's already done
@@ -23,6 +23,20 @@ CREATE TABLE IF NOT EXISTS reminders (
   snooze INTEGER,                 -- a one-off "remind me later" time
   PRIMARY KEY (device, rid)
 );
+
+-- What happened to each reminder that came due, kept for 14 days, so a missing one can be traced.
+CREATE TABLE IF NOT EXISTS log (
+  device TEXT NOT NULL,
+  rid TEXT NOT NULL,              -- as in reminders, or test
+  at INTEGER NOT NULL,            -- when it was due
+  res TEXT NOT NULL,              -- try, sent, done (skipped), late (skipped) or fail
+  tries INTEGER NOT NULL DEFAULT 0,
+  status INTEGER NOT NULL DEFAULT 0, -- the push service's last answer
+  retry_at INTEGER,               -- when to try again, while res is try
+  ts INTEGER NOT NULL,            -- when this was written
+  PRIMARY KEY (device, rid, at)
+);
+CREATE INDEX IF NOT EXISTS log_retry ON log (retry_at) WHERE retry_at IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS reminders_due ON reminders (next_due);
 CREATE INDEX IF NOT EXISTS reminders_snooze ON reminders (snooze);

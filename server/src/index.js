@@ -4,7 +4,8 @@
    POST /subscribe    sign a device up, returns { id, token }
    POST /sync         update the device's reminders and which ones are already done
    POST /snooze       remind again in a few minutes
-   POST /test         send a test reminder now
+   POST /test         send a test reminder, now or in a few minutes
+   POST /log          what happened to this device's recent reminders
    POST /unsubscribe  forget the device
    GET  /key          the public VAPID key the app subscribes with
    Every minute, a cron trigger sends whatever is due. */
@@ -12,13 +13,16 @@ import { b64u, okEndpoint, sendPush } from './webpush.js';
 import { validTz, nextDue, dayKey } from './when.js';
 
 const MAX_BODY = 16384;
-const MAX_REMS = 40;
+const MAX_REMS = 100;
 const MAX_DEVICES = 2000;
-const LATE = 30 * 60e3;          // a reminder more than 30 minutes late is dropped, not sent
-const BATCH = 40;                // free plan: at most 50 outgoing requests per run
+const LATE = 2 * 36e5;           // keep trying to deliver a reminder for 2 hours, then drop it
+const AGAIN = [1, 2, 5, 10, 15]; // minutes to wait before each new try (the last one repeats)
+const BATCH = 25, RETRIES = 15;  // free plan: at most 50 outgoing requests per run
+const LOG_DAYS = 14;             // how long the log of sent and skipped reminders is kept
 const QUIET = 90 * 864e5;        // devices that haven't checked in for 90 days are removed
 const MAX_FAILS = 30;
-const RID = /^(?:[hc]:[A-Za-z0-9_-]{1,40}|ci|rv)$/;
+// A habit with several reminders a day has one per time, like h:abc@540 (9:00, in minutes after midnight).
+const RID = /^(?:[hc]:[A-Za-z0-9_-]{1,40}(?:@\d{1,4})?|ci|rv)$/;
 const DAYKEY = /^\d{4}-\d{2}-\d{2}$/;
 
 class Bad extends Error { constructor(status, msg) { super(msg); this.status = status; } }
@@ -80,9 +84,21 @@ async function deviceOf(env, o) {
 }
 
 const forgetSt = (env, id) => [
+  env.DB.prepare('DELETE FROM log WHERE device = ?').bind(id),
   env.DB.prepare('DELETE FROM reminders WHERE device = ?').bind(id),
   env.DB.prepare('DELETE FROM devices WHERE id = ?').bind(id)
 ];
+
+const sentOk = status => status >= 200 && status < 300;
+/* The log has one row per reminder that came due. res is:
+   try   being sent, or waiting for another try at retry_at
+   sent  the push service accepted it
+   done  skipped, because it was already done
+   late  skipped, because this server was more than 2 hours late
+   fail  couldn't be sent */
+const logSt = (env, x, now) => env.DB.prepare(`INSERT INTO log (device, rid, at, res, tries, status, retry_at, ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  ON CONFLICT (device, rid, at) DO UPDATE SET res = excluded.res, tries = excluded.tries, status = excluded.status, retry_at = excluded.retry_at, ts = excluded.ts`)
+  .bind(x.device, x.rid, x.at, x.res, x.tries, x.status, x.retry_at, now);
 
 /* ---------- routes ---------- */
 async function subscribe(req, env, o, now) {
@@ -155,10 +171,27 @@ async function test(req, env, o, now) {
   const d = await deviceOf(env, o);
   if (now - d.last_test < 10000) throw new Bad(429, 'Wait a few seconds and try again.');
   await env.DB.prepare('UPDATE devices SET last_test = ? WHERE id = ?').bind(now, d.id).run();
+  if (o.in != null) {
+    // A test for later, to see whether reminders arrive while the phone is locked. Only one waits at a time.
+    const at = now + Math.min(180, Math.max(1, Math.round(+o.in) || 1)) * 6e4;
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM log WHERE device = ? AND rid = 'test' AND res = 'try'").bind(d.id),
+      logSt(env, { device: d.id, rid: 'test', at, res: 'try', tries: 0, status: 0, retry_at: at }, now)
+    ]);
+    return { ok: true, at };
+  }
   let status = 0;
   try { status = await sendPush(d, { r: 'test', at: now }, vapidOf(env), { ttl: 600 }); } catch (e) { console.error('test push failed', e && e.message); }
   if (status === 404 || status === 410) await env.DB.batch(forgetSt(env, d.id));
-  return { ok: status >= 200 && status < 300, status };
+  else await logSt(env, { device: d.id, rid: 'test', at: now, res: sentOk(status) ? 'sent' : 'fail', tries: 1, status, retry_at: null }, now).run();
+  return { ok: sentOk(status), status };
+}
+
+// What happened to recent reminders: which one, when it was due, and whether it was sent, skipped or failed.
+async function log(req, env, o, now) {
+  const d = await deviceOf(env, o);
+  const { results } = await env.DB.prepare('SELECT rid, at, res, ts FROM log WHERE device = ? AND at > ? ORDER BY at DESC LIMIT 150').bind(d.id, now - LOG_DAYS * 864e5).all();
+  return { log: results.map(x => ({ r: x.rid, at: x.at, s: x.res, ts: x.ts })) };
 }
 
 async function unsubscribe(req, env, o) {
@@ -167,23 +200,33 @@ async function unsubscribe(req, env, o) {
   return { ok: true };
 }
 
-const ROUTES = { '/subscribe': subscribe, '/sync': sync, '/snooze': snooze, '/test': test, '/unsubscribe': unsubscribe };
+const ROUTES = { '/subscribe': subscribe, '/sync': sync, '/snooze': snooze, '/test': test, '/log': log, '/unsubscribe': unsubscribe };
 
 /* ---------- every minute ---------- */
 export async function runDue(env, now) {
-  const { results } = await env.DB.prepare(`SELECT r.device, r.rid, r.t, r.days, r.done_until, r.next_due, r.snooze,
-      d.endpoint, d.p256dh, d.auth, d.tz, d.rh, d.fails
-    FROM reminders r JOIN devices d ON d.id = r.device
-    WHERE r.next_due <= ?1 OR r.snooze <= ?1 LIMIT ${BATCH}`).bind(now).all();
-  if (!results.length) return { sent: 0, skipped: 0 };
+  const [due, again] = (await env.DB.batch([
+    env.DB.prepare(`SELECT r.device, r.rid, r.t, r.days, r.done_until, r.next_due, r.snooze,
+        d.endpoint, d.p256dh, d.auth, d.tz, d.rh, d.fails
+      FROM reminders r JOIN devices d ON d.id = r.device
+      WHERE r.next_due <= ?1 OR r.snooze <= ?1 ORDER BY r.next_due LIMIT ${BATCH}`).bind(now),
+    env.DB.prepare(`SELECT l.device, l.rid, l.at, l.tries, r.t, r.done_until,
+        d.endpoint, d.p256dh, d.auth, d.tz, d.rh, d.fails
+      FROM log l JOIN devices d ON d.id = l.device LEFT JOIN reminders r ON r.device = l.device AND r.rid = l.rid
+      WHERE l.retry_at <= ?1 ORDER BY l.retry_at LIMIT ${RETRIES}`).bind(now)
+  ])).map(x => x.results);
+  if (!due.length && !again.length) return { sent: 0, skipped: 0 };
   const st = [], sends = [];
   let skipped = 0;
-  for (const r of results) {
+  const skip = (r, at, res, tries) => { skipped++; st.push(logSt(env, { device: r.device, rid: r.rid, at, res, tries: tries || 0, status: 0, retry_at: null }, now)); };
+  // Logged before it goes out, with another try in 2 minutes, so a run that dies halfway doesn't lose it.
+  const send = (r, at, tries) => { sends.push({ r, at, tries }); st.push(logSt(env, { device: r.device, rid: r.rid, at, res: 'try', tries, status: 0, retry_at: now + 12e4 }, now)); };
+  for (const r of due) {
     const doneOn = day => !!r.done_until && day <= r.done_until;
     let at = 0, next = r.next_due, snoozed = r.snooze;
     if (r.next_due <= now) {
-      if (now - r.next_due <= LATE && !doneOn(dayKey(r.next_due, r.tz, r.rh))) at = r.next_due;
-      else skipped++;
+      if (doneOn(dayKey(r.next_due, r.tz, r.rh))) skip(r, r.next_due, 'done');
+      else if (now - r.next_due > LATE) skip(r, r.next_due, 'late');
+      else at = r.next_due;
       next = nextDue(r.t, r.days, r.tz, now) || now + 7 * 864e5;
     }
     if (r.snooze != null && r.snooze <= now) {
@@ -191,38 +234,58 @@ export async function runDue(env, now) {
       snoozed = null;
     }
     st.push(env.DB.prepare('UPDATE reminders SET next_due = ?, snooze = ? WHERE device = ? AND rid = ?').bind(next, snoozed, r.device, r.rid));
-    if (at) sends.push({ r, at });
+    if (at) send(r, at, 1);
+  }
+  for (const r of again) {
+    // Done or removed since the last try? Then there's nothing left to send.
+    if (r.rid !== 'test' && (r.t == null || (r.done_until && dayKey(r.at, r.tz, r.rh) <= r.done_until))) skip(r, r.at, 'done', r.tries);
+    else if (now - r.at > LATE) { st.push(logSt(env, { device: r.device, rid: r.rid, at: r.at, res: 'fail', tries: r.tries, status: 0, retry_at: null }, now)); }
+    else send(r, r.at, r.tries + 1);
   }
   // Move them on before sending, so a slow run can't overlap the next one and send twice.
   await env.DB.batch(st);
 
   const v = vapidOf(env);
-  const res = await Promise.all(sends.map(async ({ r, at }) => {
+  const res = await Promise.all(sends.map(async x => {
     let status = 0;
-    try { status = await sendPush(r, { r: r.rid, at }, v); } catch (e) { console.error('push failed', e && e.message); }
-    return { r, status };
+    // The push service holds it for a phone it can't reach until the 2 hours are up.
+    const ttl = Math.max(60, Math.round((x.at + LATE - now) / 1000));
+    try { status = await sendPush(x.r, { r: x.r.rid, at: x.at }, v, { ttl }); } catch (e) { console.error('push failed', e && e.message); }
+    return { ...x, status };
   }));
   const after = [], gone = new Set();
-  let sent = 0;
-  for (const { r, status } of res) {
-    if (status >= 200 && status < 300) {
+  let sent = 0, retry = 0;
+  for (const { r, at, tries, status } of res) {
+    const row = { device: r.device, rid: r.rid, at, tries, status, retry_at: null };
+    if (sentOk(status)) {
       sent++;
+      after.push(logSt(env, { ...row, res: 'sent' }, now));
       if (r.fails) after.push(env.DB.prepare('UPDATE devices SET fails = 0 WHERE id = ?').bind(r.device));
     } else if (status === 404 || status === 410) {
       // The browser dropped this subscription (app uninstalled, site data cleared, or notifications turned off).
-      if (!gone.has(r.device)) { gone.add(r.device); after.push(...forgetSt(env, r.device)); }
-    } else if (status >= 400 && status < 500 && status !== 429) {
+      gone.add(r.device);
+    } else if (status === 0 || status === 429 || status >= 500) {
+      // The push service is busy or can't be reached. Try again soon, as long as it would still be in time.
+      const when = now + AGAIN[Math.min(tries, AGAIN.length) - 1] * 6e4, ok = when - at <= LATE;
+      if (ok) retry++;
+      after.push(logSt(env, { ...row, res: ok ? 'try' : 'fail', retry_at: ok ? when : null }, now));
+    } else {
+      after.push(logSt(env, { ...row, res: 'fail' }, now));
       after.push(env.DB.prepare('UPDATE devices SET fails = fails + 1 WHERE id = ?').bind(r.device));
     }
   }
+  // Last, so nothing is written for a phone that was just removed.
+  for (const id of gone) after.push(...forgetSt(env, id));
   if (after.length) await env.DB.batch(after);
-  if (sent || skipped || gone.size) console.log(`reminders: ${sent} sent, ${skipped} skipped, ${gone.size} gone`);
-  return { sent, skipped, gone: gone.size };
+  if (sent || skipped || retry || gone.size) console.log(`reminders: ${sent} sent, ${skipped} skipped, ${retry} to try again, ${gone.size} gone`);
+  return { sent, skipped, retry, gone: gone.size };
 }
 
 export async function cleanup(env, now) {
   const old = `SELECT id FROM devices WHERE seen < ?1 OR fails > ?2`;
   await env.DB.batch([
+    env.DB.prepare('DELETE FROM log WHERE at < ?').bind(now - LOG_DAYS * 864e5),
+    env.DB.prepare(`DELETE FROM log WHERE device IN (${old})`).bind(now - QUIET, MAX_FAILS),
     env.DB.prepare(`DELETE FROM reminders WHERE device IN (${old})`).bind(now - QUIET, MAX_FAILS),
     env.DB.prepare(`DELETE FROM devices WHERE id IN (${old})`).bind(now - QUIET, MAX_FAILS)
   ]);

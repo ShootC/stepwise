@@ -74,6 +74,7 @@
     inbed: '<path d="M3 5v14"/><path d="M3 16h18v3"/><circle cx="7.5" cy="11" r="2"/><path d="M12 16V9.5h5a4 4 0 0 1 4 4V16"/>',
     thought: '<path d="M8 15a4 4 0 0 1-.6-7.9 5.5 5.5 0 0 1 10.4.9 3.6 3.6 0 0 1-.3 7z"/><path d="M8.5 18.5h.01M5 21h.01"/>',
     // Lesson tools
+    bell: '<path d="M6 10a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 15 6 10z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/>',
     thermometer: '<path d="M10 5a2 2 0 0 1 4 0v8.5a4 4 0 1 1-4 0z"/><path d="M12 9v8"/>',
     ice: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
     note: '<path d="M12 4H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18.5 3.5a1.77 1.77 0 0 1 2.5 2.5L12 15l-3.5 1 1-3.5z"/>',
@@ -172,6 +173,7 @@
     '✨': ['sparkle', 'green'],
     '✍': ['pen', 'blue'],
     '🗓': ['calendar', 'blue'],
+    '🔔': ['bell', 'slate'],
     '📋': ['clipboard', 'blue'],
     '🏅': ['medal', 'green'],
     '🕯': ['candle', 'indigo'],
