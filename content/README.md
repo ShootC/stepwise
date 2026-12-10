@@ -1,6 +1,6 @@
 # Stepwise content format
 
-Each Grow area is one JSON file in this folder, named after its id (for example `anger.json`). The app loads it when you open that area and caches it for offline use. Check a file with:
+Each Grow area is one JSON file in this folder, named after its id (for example `anger.json`). The app loads it when you open that area and caches it for offline use. `recipes.json` is different: see [Recipes](#recipes) at the end. Check a file with:
 
 ```
 node scripts/validate-content.js content/anger.json
@@ -130,3 +130,32 @@ Notes:
 - **Safety:** content about anger, mood or relationships includes crisis resources where relevant.
 - **Copyright:** write everything in your own words. Quote only from public-domain translations, copied exactly, with a link to the source text.
 - **Accuracy:** don't invent statistics or studies. Every factual claim should be supported by a listed source.
+
+## Recipes
+
+`recipes.json` holds every recipe and every ingredient. Calories, protein and fiber aren't typed in: the app adds them up from the ingredients, so they stay right when something is swapped. Check it with:
+
+```
+node scripts/validate-recipes.js
+```
+
+Add `-v` to print every swap. The check tries each recipe with every food avoided, alone and in pairs, and fails if an avoided food is still in the recipe, its steps or the shopping list.
+
+| Key | What it is |
+|---|---|
+| `meals`, `aisles` | The four meals, and the order of the shopping list |
+| `avoid` | Foods people can avoid: `[key, label, group]`, where the group is `allergen`, `meat` or `food` |
+| `foods` | Every ingredient by id: name, aisle, USDA nutrition per 100 g, grams per unit, what it contains, and its swaps |
+| `recipes` | `{ id, m: meal, t: title, sv: servings, min, wait, ic: icon, tags, i: ingredients, st: steps, tip }` |
+
+In a step, write foods as tokens so the words follow a swap:
+
+| Token | Shows |
+|---|---|
+| `{chx}` | The name of the food really being used |
+| `{chx@}` | How to tell that food is cooked, such as its safe inside temperature |
+| `{shrimp#2 minutes a side}` | That time for shrimp, or the swapped food's own time |
+
+- Never type an inside temperature for meat or fish. Use `{id@}`, or a swap could show the wrong one.
+- Never offer raw meat as a swap in a recipe that isn't cooked. The check fails if you do.
+- If a packaged food can hide an allergen, say so in its `may` notes. The app shows them to people who avoid that allergen.

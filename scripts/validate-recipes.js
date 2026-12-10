@@ -1,0 +1,96 @@
+// Checks content/recipes.json with the same code the app uses. Run: node scripts/validate-recipes.js
+// Pass -v to list every swap made for each food on the avoid list.
+const fs = require('fs'), path = require('path');
+require('../recipe-math.js');
+const M = globalThis.StepwiseRecipeMath, V = process.argv.includes('-v');
+const D = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'content', 'recipes.json'), 'utf8'));
+const errs = [], bad = m => errs.push(m), F = D.foods, aisles = new Set(D.aisles.map(a => a[0])), keys = new Set(D.avoid.map(a => a[0]));
+const UNITS = new Set(['each', 'cup', 'tbsp', 'tsp', 'oz', 'lb', 'can', 'clove', 'slice', 'taste']);
+const BEEF = /\b(beef|steak|veal|tallow|suet|brisket|bresaola|gelatin|oxtail|worcestershire|meatloaf)\b/i;
+
+/* foods */
+for (const id in F) {
+  const d = F[id];
+  if (!d.n || !aisles.has(d.g) && d.g !== 'sauce' && d.g !== 'spice') bad(`${id}: name or aisle`);
+  if ((d.g === 'sauce' || d.g === 'spice') && !d.pantry && id !== 'nooch') bad(`${id}: sauces and spices are pantry foods`);
+  if (![d.k, d.p, d.f].every(n => typeof n === 'number' && n >= 0) || d.k > 900 || d.p > 60) bad(`${id}: nutrition`);
+  if (!['sp', 'salt', 'bpowder'].includes(id) && !d.k) bad(`${id}: no calories`);
+  for (const u in d.u) if (!UNITS.has(u) || !(d.u[u] > 0)) bad(`${id}: unit ${u}`);
+  if (d.b && !d.u[d.b]) bad(`${id}: is sold by ${d.b} but has no such unit`);
+  if (d.u.each && !d.o) bad(`${id}: needs singular and plural names`);
+  if (d.u.can && !d.can) bad(`${id}: needs a can size`);
+  (d.w || []).forEach(([to]) => { if (!F[to]) bad(`${id}: unknown swap ${to}`); });
+  (d.t || []).forEach(t => { if (!keys.has(t) && !F[t] && t !== 'garlic') bad(`${id}: tag ${t} is not on the avoid list`); });
+  Object.keys(d.may || {}).forEach(t => { if (!keys.has(t)) bad(`${id}: label note for unknown ${t}`); if ((d.t || []).includes(t)) bad(`${id}: label note for ${t}, which it contains`); });
+  if (BEEF.test([d.n, d.s, d.sn, ...(d.o || [])].join(' '))) bad(`${id}: beef`);
+}
+// Foods that contain an allergen by their name must carry its tag.
+const MUST = { milk: /\b(yogurt|cheese|cheddar|feta|mozzarella|parmesan|ricotta|low-fat milk|butter$)/i, egg: /\begg/i, wheat: /\b(whole-wheat|flour|bulgur|couscous|soy sauce|cracker)/i, soy: /\b(soy|tofu|edamame|tamari|miso|tempeh)/i, sesame: /\b(sesame|tahini|hummus)/i, fish: /\b(salmon|tuna|cod|tilapia|anchov|sardine)/i, shellfish: /\b(shrimp|crab|lobster|clam)/i, peanut: /\bpeanut/i, treenut: /\b(almond|walnut|pistachio|cashew|pecan|hazelnut)/i, chicken: /\bchicken\b/i, turkey: /\bturkey\b/i, pork: /\bpork\b|\bham\b|\bbacon\b/i };
+const NOT = { milk: ['soyyog', 'cocoyog', 'pb', 'almb', 'sunb'], wheat: ['gfflour'] };
+for (const id in F) for (const t in MUST) if (MUST[t].test(F[id].n) && !(F[id].t || []).includes(t) && id !== t && !(NOT[t] || []).includes(id)) bad(`${id} (${F[id].n}) should be tagged ${t}`);
+
+/* recipes */
+const ids = new Set(), per = {};
+const RANGE = { breakfast: [270, 460], lunch: [310, 500], dinner: [350, 530], snack: [80, 230] };
+for (const r of D.recipes) {
+  const at = r.t;
+  if (ids.has(r.id)) bad(`${at}: id used twice`); ids.add(r.id);
+  per[r.m] = (per[r.m] || 0) + 1;
+  if (!RANGE[r.m] || !(r.sv > 0) || !(r.min > 0) || !r.ic || r.st.length < 1 || r.i.length < 2) bad(`${at}: missing parts`);
+  const seen = new Set();
+  r.i.forEach(l => { if (seen.has(l.f)) bad(`${at}: ${l.f} listed twice`); seen.add(l.f); [l, ...(l.w || [])].forEach(x => { if (!F[x.f]) bad(`${at}: unknown food ${x.f}`); else if (!F[x.f].u[x.u] || !(x.q > 0)) bad(`${at}: amount of ${x.f}`); }); });
+  const txt = r.st.join(' '), tok = new Set([...txt.matchAll(/\{(\w+)(?:@|#[^}]+)?\}/g)].map(m => m[1]));
+  tok.forEach(t => { if (!seen.has(t)) bad(`${at}: a step uses ${t}, which is not an ingredient`); });
+  seen.forEach(f => { if (!tok.has(f)) bad(`${at}: ${f} is never used in the steps`); });
+  if (/[{}]/.test(txt.replace(/\{\w+(?:@|#[^}]+)?\}/g, ''))) bad(`${at}: stray bracket`);
+  const raw = r.i.find(l => ['chx', 'thigh', 'gturk', 'gchx', 'pork', 'salmon', 'cod', 'tilapia', 'shrimp'].includes(l.f));
+  if (raw && !txt.includes(`{${raw.f}@}`)) bad(`${at}: no step says how to tell the ${raw.f} is cooked`);
+  if (/\b1\d\d°F/.test(txt.replace(/\((160|165)°F\)/g, ''))) bad(`${at}: an inside temperature is typed into a step. Use {food@}`);
+  const n = M.nutrition(D, r.i, r.sv), [lo, hi] = RANGE[r.m];
+  if (n.cal < lo || n.cal > hi) bad(`${at}: ${n.cal} calories is outside ${lo} to ${hi}`);
+  if (r.tags.includes('nocook') && /\b(oven|simmer|boil|bake|roast|fry|microwave|heat the)\b/i.test(txt)) bad(`${at}: marked no-cook but a step cooks`);
+  if (BEEF.test(at) || BEEF.test(txt)) bad(`${at}: beef`);
+}
+for (const [m] of D.meals) if (per[m] !== 30) bad(`${m}: ${per[m]} recipes, expected 30`);
+
+/* the avoid list: nothing avoided may ever come through, alone or in pairs */
+const opts = D.avoid.map(a => a[0]).concat(Object.keys(F).filter(i => !['sp', 'salt'].includes(i)));
+const core = D.avoid.filter(a => a[2] !== 'food').map(a => a[0]);
+let runs = 0;
+// Raw meat may only stand in for other raw meat, or for tofu in a recipe that cooks it and says when it's done.
+function rawOK(r, from, to) {
+  if (from === to || !M.isRaw(D, to) || M.isRaw(D, from)) return;
+  if (r.tags.includes('nocook') || !r.st.join(' ').includes(`{${from}@}`)) bad(`${r.t}: ${from} could become raw ${to}`);
+}
+function check(list) {
+  const avoid = new Set(list), left = {};
+  for (const r of D.recipes) {
+    const x = M.resolve(D, r, avoid); runs++;
+    if (!x.ok) continue;
+    left[r.m] = (left[r.m] || 0) + 1;
+    x.lines.forEach(l => {
+      if (!l.out) rawOK(r, l.of, l.f);
+      if (!l.out && M.hit(D, l.f, avoid)) bad(`${r.t}: still has ${l.f} when avoiding ${list}`);
+      if (!F[l.f].u[l.u] || !(l.q > 0)) bad(`${r.t}: swap to ${l.f} has no amount`);
+      const a = M.amount(D, l, 1); if (/undefined|NaN/.test(a.amt + a.name)) bad(`${r.t}: ${l.f} reads "${a.amt} ${a.name}"`);
+    });
+    const st = r.st.map(s => M.step(D, s, x.lines)).join(' ');
+    if (/undefined|\{|\}/.test(st)) bad(`${r.t}: step text breaks when avoiding ${list}`);
+    const n = M.nutrition(D, x.lines, r.sv); if (!(n.cal > 40 && n.cal < 650)) bad(`${r.t}: ${n.cal} calories when avoiding ${list}`);
+  }
+  return left;
+}
+opts.forEach(k => check([k]));
+console.log('Recipes left for each food on the avoid list (breakfast, lunch, dinner, snacks):');
+core.forEach(k => { const l = check([k]); console.log(`  ${k.padEnd(10)} ${D.meals.map(([m]) => String(l[m] || 0).padStart(3)).join(' ')}`); if (D.meals.some(([m]) => (l[m] || 0) < 15)) bad(`only a few recipes left when avoiding ${k}`); });
+for (let i = 0; i < core.length; i++) for (let j = i + 1; j < core.length; j++) check([core[i], core[j]]);
+check(core);
+// every swap offered by hand must be one the maths can show
+for (const r of D.recipes) for (const l of r.i) for (const o of M.options(D, l)) { rawOK(r, l.f, o.f); const x = M.resolve(D, r, new Set(), { [l.f]: o.f }); if (!x.lines.some(y => y.of === l.f && y.f === o.f)) bad(`${r.t}: picking ${o.f} for ${l.f} does nothing`); }
+// the shopping list for everything at once
+const list = M.shopping(D, D.recipes.map(r => ({ lines: M.resolve(D, r, new Set()).lines, scale: 1, title: r.t })));
+list.forEach(a => a.items.forEach(i => { if (/undefined|NaN/.test(i.name + i.amt) || (a.id !== 'pantry' && F[i.id].b && !i.amt)) bad(`shopping list: ${i.name} "${i.amt}"`); }));
+
+if (V) { const seen = new Set(); for (const r of D.recipes) for (const l of r.i) for (const o of M.options(D, l)) { const a = M.amount(D, l, 1), b = M.amount(D, o, 1), t = `${a.amt} ${a.name} -> ${b.amt} ${b.name}`; if (!seen.has(t)) { seen.add(t); console.log('  ' + t); } } }
+if (errs.length) { [...new Set(errs)].slice(0, 60).forEach(e => console.log('✗ ' + e)); console.log(`${new Set(errs).size} problems`); process.exit(1); }
+console.log(`OK: ${D.recipes.length} recipes, ${Object.keys(F).length} foods, ${runs} checks with foods avoided. None of them contain beef.`);

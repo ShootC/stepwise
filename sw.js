@@ -1,6 +1,6 @@
 /* Stepwise service worker: makes the app work offline, and shows reminders.
    Network first (so updates show up), falling back to the cache when offline or slow. */
-const CACHE = 'stepwise-v21';
+const CACHE = 'stepwise-v22';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,8 @@ const ASSETS = [
   './app.js',
   './journal.js',
   './grow.js',
+  './recipe-math.js',
+  './recipes.js',
   './life.js',
   './insights.js',
   './harddays.js',
@@ -34,6 +36,7 @@ const ASSETS = [
   './content/focus.json',
   './content/relationships.json',
   './content/run.json',
+  './content/recipes.json',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',

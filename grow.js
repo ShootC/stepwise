@@ -99,6 +99,7 @@
     return `<div class="hdr"><div><div class="eyebrow">Learn, practice, reflect</div><h1>Grow</h1></div></div>
       ${quoteCard()}
       ${act ? practiceCard(act) : `<div class="card practice"><div class="lbl">Start here</div><p class="small">Pick a path below. You'll get one short lesson a day, a few minutes each, with tools you can use right away.</p></div>`}
+      ${homeCards.map(f => { try { return f() || ''; } catch (e) { return ''; } }).join('')}
       <h2 class="gh">Paths</h2><div class="card list-card">${rows}</div>
       ${toolGroups.length ? `<h2 class="gh">Tools</h2>${toolGroups.map(c => `<div class="tgroup"><div class="lbl">${A.glyph(c.icon)} ${esc(c.title)}</div><div class="chips">${c.tools.map(t => `<button class="chip" data-act="growTool" data-tool="${t.id}" data-from="grow">${A.glyph(t.icon)} ${esc(t.title)}</button>`).join('')}</div></div>`).join('')}` : ''}
       <p class="muted small center" style="margin:22px 8px">Stepwise teaches self-help skills. It isn't therapy. If you're struggling, talk to a doctor or counselor, or call or text <a href="tel:988">988</a>.</p>`;
@@ -107,6 +108,8 @@
   /* ---------- path ---------- */
   // Cards other files add near the top of a path (run.js: the Walk to run program); f(path id).
   const pathCards = [];
+  // Cards other files add on the Grow page, above the paths (recipes.js).
+  const homeCards = [];
   function pathHTML() {
     const back = '<button class="back" data-act="tab" data-tab="grow">‹ Grow</button>';
     if (!A.content.get(cur.area) && A.content.failed(cur.area)) return `${back}${A.emptyHTML('🌐', "Couldn't load this path", 'Its lessons show up here once they load. Check your connection and try again.', '<button class="primary" data-act="growRetry">Try again</button>')}`;
@@ -422,5 +425,5 @@
     return practiceCard(c);
   });
 
-  A.grow = { openTool, areas: AREAS, addPathCard: f => pathCards.push(f) };
+  A.grow = { openTool, areas: AREAS, addPathCard: f => pathCards.push(f), addHomeCard: f => homeCards.push(f) };
 })();

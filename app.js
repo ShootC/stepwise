@@ -2157,7 +2157,7 @@
   /* ---------- motion ---------- */
   // A new page slides or fades in. On the same page, bars and rings move to their new values, dots that
   // just filled pop in, and a card that just reached its goal celebrates. Nothing moves with reduced motion.
-  const DEPTH = { today: 0, habits: 0, grow: 0, journal: 0, sos: 0, lesson: 2, tool: 2, run: 2, wellbeing: 2 };
+  const DEPTH = { today: 0, habits: 0, grow: 0, journal: 0, sos: 0, lesson: 2, tool: 2, run: 2, wellbeing: 2, recipes: 2, recipe: 3, shopping: 3 };
   let shown = null; // the page on screen: the view, plus the habit for a habit page
   function turnPage(root, page) {
     const was = shown;
@@ -2268,6 +2268,8 @@
     if (!inTrap()) stepBack();
     syncBack();
   });
+  // The app puts the page where it belongs after Back (recipes.js returns to your place in the list), so the browser shouldn't.
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   // A reload keeps the extra entry. Start clean.
   if (inTrap()) { try { history.replaceState(null, ''); } catch (e) { /* ignore */ } }
 
@@ -2881,7 +2883,7 @@
   }
   // The first time a new version opens, save a copy of the data exactly as the last version left it, before
   // anything new runs. Bump VERSION with CACHE in sw.js on every release.
-  const VERSION = 21, VER_KEY = 'stepwise:version';
+  const VERSION = 22, VER_KEY = 'stepwise:version';
   function updateSnap() {
     let seen = 0;
     try { seen = num(localStorage.getItem(VER_KEY), 0); } catch (e) { /* ignore */ }
