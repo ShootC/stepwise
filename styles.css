@@ -1064,7 +1064,13 @@ html, body { overflow-x: clip; }
 /* ---------- recipes and the shopping list ---------- */
 .rc-filters { margin: 10px 0 4px; }
 .rc-count { margin: 14px 4px -4px; }
+.rc-sugar { margin: 8px 4px -2px; }
+.rc-count + .rc-sugar { margin-top: 8px; }
+.rc-held { margin: 12px 0 0; }
+.rc-ways { margin: 10px 0 12px; }
+#rc-say .tipbox { margin: 10px 0 0; }
 .rc-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.rc-tags .tag { white-space: normal; max-width: 100%; text-align: left; border-radius: 12px; }
 .rc-do { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin: 0 0 14px; }
 .rc-do > button { padding-left: 14px; padding-right: 14px; min-height: 48px; }
 .rc-sv { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

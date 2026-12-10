@@ -11,6 +11,12 @@
     const t = (D.foods[id] && D.foods[id].t) || [];
     return t.find(x => avoid.has(x)) || null;
   }
+  // The keys a list covers: avoiding legumes also means peanut and soy warnings on packages matter.
+  function covers(D, avoid) {
+    const out = new Set(avoid);
+    D.avoid.forEach(a => { if (avoid.has(a[0]) && a[3]) a[3].forEach(k => out.add(k)); });
+    return out;
+  }
   const grams = (D, l) => l.q * (D.foods[l.f].u[l.u] || 0);
   const isRaw = (D, id) => D.foods[id].g === 'meat' && !!D.foods[id].done;
 
@@ -45,11 +51,13 @@
 
   // A recipe with every avoided food swapped or left out. ok is false when a food it can't do without has no safe swap.
   // picks: swaps chosen by hand, { food id: the id to use instead }.
-  function resolve(D, r, avoid, picks) {
+  // limit: foods to keep to a minimum. They are never swapped out, but a swap won't bring one in if there's another choice.
+  function resolve(D, r, avoid, picks, limit) {
     const lines = [], blocked = [];
     r.i.forEach(l => {
       const why = hit(D, l.f, avoid), base = { of: l.f, f: l.f, q: l.q, u: l.u, x: l.x || '', opt: !!l.opt };
-      const safe = options(D, l).filter(o => !hit(D, o.f, avoid));
+      let safe = options(D, l).filter(o => !hit(D, o.f, avoid));
+      if (limit && limit.size) safe = safe.filter(o => !hit(D, o.f, limit)).concat(safe.filter(o => hit(D, o.f, limit)));
       const pick = picks && picks[l.f] && safe.find(o => o.f === picks[l.f]);
       if (pick) return lines.push(Object.assign(base, { f: pick.f, q: pick.q, u: pick.u, x: keep(l, pick), note: pick.note, why: why || 'pick' }));
       if (!why) return lines.push(base);
@@ -59,18 +67,22 @@
     });
     return { ok: !blocked.length, blocked, lines, changed: lines.filter(l => l.why) };
   }
+  // The foods in these lines that you keep to a minimum, as their keys.
+  const limited = (D, lines, limit) => [...new Set(lines.filter(l => !l.out).map(l => hit(D, l.f, limit)).filter(Boolean))];
   // "sliced" or "chopped" still fits a swap. A note about buying or opening the first food does not.
   function keep(l, o) {
     if ((l.w || []).some(w => w.f === o.f)) return '';
     return /^(finely |thinly )?(chopped|sliced|shredded|halved|chopped small|warm|warmed|to serve|toasted|toasted, to serve)$/.test(l.x || '') ? l.x : '';
   }
 
-  /* ---------- calories, protein and fiber for one serving ---------- */
+  /* ---------- calories, protein, fiber and sugar for one serving ---------- */
   function nutrition(D, lines, servings) {
-    let k = 0, p = 0, f = 0;
-    lines.forEach(l => { if (l.out) return; const d = D.foods[l.f], g = grams(D, l) / 100; k += d.k * g; p += d.p * g; f += d.f * g; });
-    return { cal: Math.round(k / servings / 10) * 10, protein: Math.round(p / servings), fiber: Math.round(f / servings) };
+    let k = 0, p = 0, f = 0, s = 0, a = 0;
+    lines.forEach(l => { if (l.out) return; const d = D.foods[l.f], g = grams(D, l) / 100; k += d.k * g; p += d.p * g; f += d.f * g; s += (d.su || 0) * g; if (d.ad) a += (d.su || 0) * g; });
+    return { cal: Math.round(k / servings / 10) * 10, protein: Math.round(p / servings), fiber: Math.round(f / servings), sugar: Math.round(s / servings), added: Math.round(a / servings) };
   }
+  // Low sugar: 10 g or less in a serving, with no more than a teaspoon of it added.
+  const lowSugar = n => n.sugar <= 10 && n.added <= 4;
 
   /* ---------- amounts ---------- */
   const FR = [[0, ''], [.125, '⅛'], [.25, '¼'], [.333, '⅓'], [.5, '½'], [.667, '⅔'], [.75, '¾'], [1, '']];
@@ -114,8 +126,8 @@
   /* ---------- steps ---------- */
   // {chx} is the name of the food really being used, {chx@} is how to tell it's cooked, and {shrimp#2 minutes a side} is a time
   // that only holds for shrimp, so a swap shows its own. A food that was left out is marked.
-  // wrap(kind, text) lets the app style the pieces; kind is 'swap' or 'out'.
-  function step(D, text, lines, wrap) {
+  // wrap(kind, text) lets the app style the pieces; kind is 'swap' or 'out'. way is 'air' in air fryer steps, which have their own times.
+  function step(D, text, lines, wrap, way) {
     const w = wrap || ((k, t) => k === 'out' ? `[skip the ${t}]` : t);
     const by = {};
     lines.forEach(l => { by[l.of] = l; });
@@ -125,7 +137,7 @@
       const l = by[m[1]];
       if (!l) return w('text', '');
       if (m[2] === '@') return w('text', D.foods[l.f].done || "it's cooked through");
-      if (m[2]) return w(l.f === l.of ? 'text' : 'swap', l.f === l.of ? m[2].slice(1) : D.foods[l.f].pan || 'a few minutes');
+      if (m[2]) return w(l.f === l.of ? 'text' : 'swap', l.f === l.of ? m[2].slice(1) : (way && D.foods[l.f][way]) || D.foods[l.f].pan || 'a few minutes');
       if (l.out) return w('out', shortName(D, l.of));
       return w(l.why ? 'swap' : 'text', shortName(D, l.f));
     }).join('');
@@ -168,14 +180,14 @@
 
   // Package warnings for the foods being avoided, for the lines really being used.
   function labels(D, lines, avoid) {
-    const out = [];
+    const out = [], all = covers(D, avoid);
     lines.forEach(l => {
       if (l.out) return;
       const may = D.foods[l.f].may || {};
-      Object.keys(may).filter(k => avoid.has(k)).forEach(k => { if (!out.some(o => o.txt === may[k])) out.push({ f: l.f, k, name: cap(shortName(D, l.f)), txt: may[k] }); });
+      Object.keys(may).filter(k => all.has(k)).forEach(k => { if (!out.some(o => o.txt === may[k])) out.push({ f: l.f, k, name: cap(shortName(D, l.f)), txt: may[k] }); });
     });
     return out;
   }
 
-  root.StepwiseRecipeMath = { hit, isRaw, options, resolve, nutrition, amount, frac, step, shopping, labels, label, shortName, buy, cap };
+  root.StepwiseRecipeMath = { hit, covers, isRaw, options, resolve, limited, nutrition, lowSugar, amount, frac, step, shopping, labels, label, shortName, buy, cap };
 })(typeof window !== 'undefined' ? window : globalThis);

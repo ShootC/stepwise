@@ -1,6 +1,6 @@
-/* Stepwise recipes: 120 recipes in Grow > Eating well, swaps for foods you avoid, and a shopping list.
+/* Stepwise recipes: 160 recipes in Grow > Eating well, swaps for foods you avoid, and a shopping list.
    The recipes are in content/recipes.json and the sums are in recipe-math.js.
-   Saved in S.recipes, and only once you use something: { set, avoid: [keys], nocal, fav: { id: time }, swap: { recipe: { food: food } },
+   Saved in S.recipes, and only once you use something: { set, avoid: [keys], limit: [keys], lowsugar, nocal, fav: { id: time }, swap: { recipe: { food: food } },
    list: { recipe: servings }, got: { food: grams when ticked }, extra: [{ id, t, done }] } */
 'use strict';
 (function () {
@@ -42,10 +42,13 @@
   const avoidList = () => (Array.isArray(R().avoid) ? R().avoid : []);
   const extras = () => (Array.isArray(R().extra) ? R().extra : []);
   const avoidSet = () => new Set(avoidList());
+  const limitList = () => (Array.isArray(R().limit) ? R().limit : []); // foods to keep to a minimum
+  const limitSet = () => new Set(limitList());
   const nameOf = id => { const d = D.foods[id]; return d.o ? d.o[1] : d.n; }; // "peeled shrimp", without shopping tips
   const keyName = k => { const a = D.avoid.find(x => x[0] === k); return a ? a[1] : D.foods[k] ? M.label(D, k).replace(/ \(.*/, '') : k; };
   const recipe = id => D.recipes.find(r => r.id === id);
-  const solve = (r, av) => M.resolve(D, r, av || avoidSet(), part('swap')[r.id]);
+  const solve = (r, av) => M.resolve(D, r, av || avoidSet(), part('swap')[r.id], limitSet());
+  const hasLimited = x => M.limited(D, x.lines, limitSet());
   const nums = (x, r) => M.nutrition(D, x.lines, r.sv);
   const calTxt = n => (R().nocal ? '' : `${n.cal} cal · `);
   const listCount = () => Object.keys(part('list')).length + extras().length;
@@ -53,53 +56,78 @@
   const and = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
 
   /* ---------- the list of recipes ---------- */
-  const FILTERS = [['quick', '15 min or less'], ['nocook', 'No cooking'], ['protein', 'High protein'], ['pack', 'Packs well'], ['saved', 'Saved']];
+  const FILTERS = [['quick', '15 min or less'], ['nocook', 'No cooking'], ['air', 'Air fryer'], ['slow', 'Slow cooker'], ['protein', 'High protein'], ['sugar', 'Low sugar'], ['pack', 'Packs well'], ['saved', 'Saved']];
+  // Low sugar stays on until you turn it off, so it is saved. The others are for this visit.
+  const filterOn = v => (v === 'sugar' ? !!R().lowsugar : !!ui.f[v]);
+  // A recipe can be written for the air fryer or slow cooker, or have a second way that uses one.
+  const own = r => (r.tags.includes('air') ? 'air' : r.tags.includes('slow') ? 'slow' : '');
+  const can = (r, w) => own(r) === w || !!(r.ways && r.ways[w]);
+  const wayFor = r => ['air', 'slow'].find(w => ui.f[w] && r.ways && r.ways[w]) || '';
+  const how = (r, w) => (w && r.ways && r.ways[w] ? r.ways[w] : r);
+  const WAY = { air: 'Air fryer', slow: 'Slow cooker' };
+  const usual = r => WAY[own(r)] || (/\boven\b/i.test(r.st.join(' ')) ? 'Oven' : 'Stovetop');
+  const waitShort = t => { const m = /^\d+ (hours?|minutes)/.exec(t || ''); return m ? ` + ${m[0]}` : t ? ' + wait' : ''; };
   const hour = new Date().getHours();
   let ui = { meal: hour < 10 ? 'breakfast' : hour < 15 ? 'lunch' : 'dinner', q: '', f: {}, y: 0, from: 'path' };
-  let cur = { id: null, sv: 0, back: 'recipes' };
+  let cur = { id: null, sv: 0, back: 'recipes', way: '' };
   const highProtein = (r, n) => n.protein >= (r.m === 'snack' ? 10 : r.m === 'breakfast' ? 20 : 30);
 
+  // "Tofu peanut bowls" made with chicken should say so. Looks for a swapped food that is in the recipe's name.
+  const DULL = /^(greek|fresh|low|sodium|whole|wheat|ground|lean|plain|butter|sauce|part|skim|large|with|reduced|sugar|free|cooked|sliced|shredded|dried|canned|green|milk|white)$/;
+  function nameSwap(r, x) {
+    const t = r.t.toLowerCase(), l = x.changed.find(c => (c.out || M.shortName(D, c.f) !== M.shortName(D, c.of)) && `${M.shortName(D, c.of)} ${D.foods[c.of].n}`.toLowerCase().split(/[^a-z]+/).map(w => w.replace(/s$/, '')).some(w => w.length > 3 && !DULL.test(w) && new RegExp(`\\b${w}`).test(t)));
+    return !l ? '' : l.out ? `No ${M.shortName(D, l.of)}` : `${M.cap(M.shortName(D, l.f))} instead of ${M.shortName(D, l.of)}`;
+  }
   function rowHTML(r, x, showMeal) {
     const n = nums(x, r), on = part('list')[r.id], fav = part('fav')[r.id];
-    const swapped = x.changed.some(l => l.why !== 'pick');
-    return `<button class="hrow" data-act="rcShow" data-id="${r.id}" data-from="recipes">${A.ico(r.ic)}<span class="grow"><b>${esc(r.t)}</b><small>${showMeal ? `${esc(D.meals.find(m => m[0] === r.m)[1])} · ` : ''}${r.min} min${r.wait ? ' + wait' : ''} · ${calTxt(n)}${n.protein} g protein</small>
-      ${swapped || on || fav ? `<span class="rc-tags">${on ? '<span class="tag good">On your list</span>' : ''}${fav ? '<span class="tag">Saved</span>' : ''}${swapped ? '<span class="tag">Swapped for you</span>' : ''}</span>` : ''}</span><span class="chev">›</span></button>`;
+    const swapped = x.changed.some(l => l.why !== 'pick'), lim = hasLimited(x), h = how(r, wayFor(r));
+    return `<button class="hrow" data-act="rcShow" data-id="${r.id}" data-from="recipes">${A.ico(r.ic)}<span class="grow"><b>${esc(r.t)}</b><small>${showMeal ? `${esc(D.meals.find(m => m[0] === r.m)[1])} · ` : ''}${h.min} min${waitShort(h.wait)} · ${calTxt(n)}${n.protein} g protein${R().lowsugar ? ` · ${n.sugar} g sugar` : ''}</small>
+      ${swapped || on || fav || lim.length ? `<span class="rc-tags">${on ? '<span class="tag good">On your list</span>' : ''}${fav ? '<span class="tag">Saved</span>' : ''}${swapped ? '<span class="tag">' + esc(nameSwap(r, x) || 'Swapped for you') + '</span>' : ''}${lim.length ? `<span class="tag">Has ${esc(and(lim.map(k => low(keyName(k)))))}</span>` : ''}</span>` : ''}</span><span class="chev">›</span></button>`;
   }
   function listHTML() {
     const av = avoidSet(), q = ui.q.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean), f = ui.f;
     let hidden = 0;
+    const held = []; // recipes set aside because they have a food you keep to a minimum
     const rows = D.recipes.filter(r => q || f.saved || r.m === ui.meal).map(r => ({ r, x: solve(r, av) })).filter(({ r, x }) => {
       if (words.length) {
         const hay = (r.t + ' ' + x.lines.filter(l => !l.out).map(l => D.foods[l.f].n + ' ' + M.label(D, l.f)).join(' ')).toLowerCase();
         if (!words.every(w => hay.includes(w))) return false;
       }
-      if (f.quick && (r.min > 15 || r.wait)) return false;
+      if ((f.air || f.slow) && !['air', 'slow'].some(w => f[w] && can(r, w))) return false;
+      const h = how(r, wayFor(r));
+      if (f.quick && (h.min > 15 || h.wait)) return false;
       if (f.nocook && !r.tags.includes('nocook')) return false;
       if (f.pack && !r.tags.includes('pack')) return false;
       if (f.saved && !part('fav')[r.id]) return false;
       if (!x.ok) { hidden++; return false; }
-      return !f.protein || highProtein(r, nums(x, r));
+      const n = nums(x, r);
+      if ((f.protein && !highProtein(r, n)) || (R().lowsugar && !M.lowSugar(n))) return false;
+      if (!q && !f.saved && hasLimited(x).length) { held.push(x); return !!ui.lim; }
+      return true;
     });
+    const heldKeys = [...new Set(held.flatMap(hasLimited))], heldBy = and(heldKeys.map(k => low(keyName(k))));
+    const less = held.length ? `<div class="tipbox small rc-held">${ui.lim ? `Showing ${plural(held.length, 'recipe')} with ${esc(heldBy)} too.` : `${plural(held.length, 'recipe')} with ${esc(heldBy)} set aside, because you keep ${heldKeys.length > 1 ? 'them' : 'it'} to a minimum.`} <button class="link small" data-act="rcLim" aria-pressed="${!!ui.lim}">${ui.lim ? 'Set them aside' : 'Show them'}</button></div>` : '';
+    const sugar = R().lowsugar ? '<p class="muted small rc-sugar">Low sugar means 10 g or less in a serving, counting what is naturally in fruit and milk, with no more than 1 teaspoon added.</p>' : '';
     const note = hidden ? `<p class="muted small center" style="margin:10px 8px">${plural(hidden, 'recipe')} hidden, because ${hidden === 1 ? 'it needs' : 'they need'} a food you avoid and there's no good swap.</p>` : '';
     if (!rows.length) {
-      return f.saved && !q ? A.emptyHTML('⭐', 'Nothing saved here yet', 'Open a recipe and tap Save to keep it here.') + note
-        : A.emptyHTML('🔍', 'No recipes match', 'Try fewer filters or a different word.', '<button class="ghost" data-act="rcClear">Clear filters</button>') + note;
+      return f.saved && !q && !Object.keys(part('fav')).length ? A.emptyHTML('⭐', 'Nothing saved here yet', 'Open a recipe and tap Save to keep it here.') + note
+        : A.emptyHTML('🔍', 'No recipes match', 'Try fewer filters or a different word.', '<button class="ghost" data-act="rcClear">Clear filters</button>') + sugar + less + note;
     }
-    return `<p class="muted small rc-count">${plural(rows.length, 'recipe')}</p><div class="card list-card">${rows.map(({ r, x }) => rowHTML(r, x, q || f.saved)).join('')}</div>${note}`;
+    return `<p class="muted small rc-count">${plural(rows.length, 'recipe')}</p>${sugar}<div class="card list-card">${rows.map(({ r, x }) => rowHTML(r, x, q || f.saved)).join('')}</div>${less}${note}`;
   }
   function recipesHTML() {
     const back = ui.from === 'grow' ? '<button class="back" data-act="tab" data-tab="grow">‹ Grow</button>' : '<button class="back" data-act="growPath" data-area="eating">‹ Eating well</button>';
     if (!need()) return back + waiting();
-    const av = avoidList(), c = listCount();
+    const av = avoidList(), li = limitList(), c = listCount(), names = a => esc(and(a.map((k, i) => (i ? low(keyName(k)) : keyName(k)))));
     return `${back}
       <div class="phead">${A.ico('🍽️', 'lg')}<div class="grow"><div class="eyebrow">Healthy, filling, mostly 30 minutes or less</div><h1>Recipes</h1></div></div>
-      ${R().set ? `<div class="card list-card"><button class="hrow" data-act="rcAvoid">${A.ico('🛡️')}<span class="grow"><b>Foods you avoid</b><small>${av.length ? esc(and(av.map((k, i) => i ? low(keyName(k)) : keyName(k)))) : 'None set'}</small></span><span class="chev">›</span></button>
+      ${R().set ? `<div class="card list-card"><button class="hrow" data-act="rcAvoid">${A.ico('🛡️')}<span class="grow"><b>Foods you avoid</b><small>${av.length ? names(av) : li.length ? 'None' : 'None set'}</small>${li.length ? `<small>Keeping to a minimum: ${esc(and(li.map(k => low(keyName(k)))))}</small>` : ''}</span><span class="chev">›</span></button>
         <button class="hrow" data-act="rcList" data-from="recipes">${A.ico('🛒')}<span class="grow"><b>Shopping list</b><small>${c ? esc(listLine()) : 'Empty. Add a recipe to start one.'}</small></span><span class="chev">›</span></button></div>`
-        : `<div class="card"><div class="lbl">Before you start</div><h2 style="margin:4px 0 6px">Any foods you don't eat?</h2><p class="small">Pick allergies or foods you dislike. Recipes will swap them for something safe, or hide the recipe if there's no good swap.</p>
+        : `<div class="card"><div class="lbl">Before you start</div><h2 style="margin:4px 0 6px">Any foods you don't eat?</h2><p class="small">Pick allergies, foods you dislike, or foods you want less of. Recipes will swap them for something safe, or hide the recipe if there's no good swap.</p>
           <div class="row-btns" style="justify-content:flex-start"><button class="primary sm" data-act="rcAvoid">Choose foods</button><button class="ghost sm" data-act="rcNone">I eat everything</button></div></div>`}
       <div class="seg" role="group" aria-label="Meal">${D.meals.map(([v, l]) => `<button class="${ui.meal === v && !ui.q && !ui.f.saved ? 'on' : ''}" data-act="rcMeal" data-v="${v}" aria-pressed="${ui.meal === v && !ui.q && !ui.f.saved}">${l}</button>`).join('')}</div>
       <input id="rc-q" type="search" value="${esc(ui.q)}" placeholder="Search all recipes or ingredients" aria-label="Search all recipes or ingredients" autocomplete="off" enterkeyhint="search">
-      <div class="chips rc-filters">${FILTERS.map(([v, l]) => `<button class="chip${ui.f[v] ? ' on' : ''}" data-act="rcFilter" data-v="${v}" aria-pressed="${!!ui.f[v]}">${l}</button>`).join('')}</div>
+      <div class="chips rc-filters">${FILTERS.map(([v, l]) => `<button class="chip${filterOn(v) ? ' on' : ''}" data-act="rcFilter" data-v="${v}" aria-pressed="${filterOn(v)}">${l}</button>`).join('')}</div>
       <div id="rc-list">${listHTML()}</div>
       <p class="muted small center" style="margin:22px 8px">Ideas for everyday meals, not a diet plan or medical advice. If you have a health condition, check with your doctor or a dietitian.</p>`;
   }
@@ -121,24 +149,31 @@
     if (!r) return back + A.emptyHTML('🔍', "That recipe isn't here", '');
     const av = avoidSet(), x = solve(r, av), n = nums(x, r), sv = cur.sv || part('list')[r.id] || r.sv, scale = sv / r.sv;
     const on = !!part('list')[r.id], fav = !!part('fav')[r.id], lab = M.labels(D, x.lines, av), meal = D.meals.find(m => m[0] === r.m)[1];
+    const way = cur.way && r.ways && r.ways[cur.way] ? cur.way : '', h = how(r, way), kind = way || own(r), lim = hasLimited(x);
     const wrap = (k, t) => (k === 'swap' ? `<b class="rc-sw">${esc(t)}</b>` : k === 'out' ? `<s class="muted">${esc(t)}</s> <span class="muted">(leave out)</span>` : esc(t));
     const row = l => {
-      const a = M.amount(D, l, scale), can = (D.foods[l.of].g !== 'spice' || l.why) && M.options(D, r.i.find(i => i.f === l.of)).some(o => !M.hit(D, o.f, av));
+      const a = M.amount(D, l, scale), other = (D.foods[l.of].g !== 'spice' || l.why) && M.options(D, r.i.find(i => i.f === l.of)).some(o => !M.hit(D, o.f, av));
       const text = l.out ? `<s class="muted">${esc(M.amount(D, { f: l.of, q: l.q, u: l.u }, scale).name)}</s> <span class="muted small">leave out</span>`
         : `${a.amt ? `<b>${esc(a.amt)}</b> ` : ''}${esc(a.name)}${l.x ? `<span class="muted">, ${esc(l.x)}</span>` : ''}${l.opt ? ' <span class="muted">(optional)</span>' : ''}`;
-      return `<li><span class="grow">${text}</span>${can ? `<button class="tbtn rc-swap" data-act="rcSwap" data-f="${l.of}" aria-label="Swap ${esc(M.shortName(D, l.f))}">${A.glyph('🔄')}</button>` : ''}</li>`;
+      return `<li><span class="grow">${text}</span>${other ? `<button class="tbtn rc-swap" data-act="rcSwap" data-f="${l.of}" aria-label="Swap ${esc(M.shortName(D, l.f))}">${A.glyph('🔄')}</button>` : ''}</li>`;
     };
     const blocked = x.ok ? '' : `<div class="card warncard"><div class="lbl">Not for you</div><p class="small" style="margin:0">This recipe needs ${esc(and(x.blocked.map(b => low(M.label(D, b.f).replace(/ \(.*/, '')))))}, and you avoid ${esc(and([...new Set(x.blocked.map(b => low(keyName(b.why))))]))}. There's no good swap, so pick another recipe.</p></div>`;
-    const stats = [...(R().nocal ? [] : [[n.cal, 'calories']]), [`${n.protein} g`, 'protein'], [`${n.fiber} g`, 'fiber']];
+    const stats = [...(R().nocal ? [] : [[n.cal, 'calories']]), [`${n.protein} g`, 'protein'], [`${n.fiber} g`, 'fiber'], [`${n.sugar} g`, 'sugar']];
+    const ways = r.ways ? `<div class="seg rc-ways" role="group" aria-label="How to cook it">${[['', usual(r)], ...Object.keys(r.ways).map(w => [w, WAY[w]])].map(([v, l]) => `<button class="${way === v ? 'on' : ''}" data-act="rcWay" data-v="${v}" aria-pressed="${way === v}">${l}</button>`).join('')}</div>` : '';
+    const meat = x.lines.some(l => !l.out && M.isRaw(D, l.f) && l.f !== 'tofu');
+    const care = kind === 'slow' ? `${meat ? 'Thaw meat or fish before it goes in, never from frozen. ' : ''}Keep the lid on while it cooks. Reheat leftovers on the stove or in the microwave, not in the slow cooker.` : kind === 'air' ? 'Air fryers vary, so check a few minutes early the first time. Leave space around the food so the hot air can reach it.' : '';
+    const spare = lim.length && x.lines.some(l => !l.out && M.hit(D, l.f, limitSet()) && M.options(D, r.i.find(i => i.f === l.of)).some(o => !M.hit(D, o.f, av) && !M.hit(D, o.f, limitSet())));
     return `${back}
-      <div class="phead">${A.ico(r.ic, 'lg')}<div class="grow"><div class="eyebrow">${esc(meal)} · ${r.min} min${r.wait ? ` + ${esc(r.wait)}` : ''}</div><h1>${esc(r.t)}</h1></div></div>
+      <div class="phead">${A.ico(r.ic, 'lg')}<div class="grow"><div class="eyebrow">${esc(meal)} · ${h.min} min${h.wait ? ` + ${esc(h.wait)}` : ''}</div><h1>${esc(r.t)}</h1></div></div>
       ${blocked || `<div class="card statcard">${stats.map(([v, l]) => `<div><div class="tv">${v}</div><div class="tl">${l}</div></div>`).join('')}</div>
       <p class="muted small center" style="margin:-4px 8px 10px">About this much in one serving</p>
       <div class="rc-do"><button class="${on ? 'ghost' : 'primary'}" data-act="rcPick" data-id="${r.id}" aria-pressed="${on}">${on ? 'On your list ✓' : 'Add to shopping list'}</button><button class="ghost" data-act="rcFav" data-id="${r.id}" aria-pressed="${fav}">${fav ? 'Saved ✓' : 'Save'}</button></div>
+      ${lim.length ? `<div class="tipbox small">This has ${esc(and(lim.map(k => low(keyName(k)))))}, which you keep to a minimum.${spare ? ` Tap ${A.glyph('🔄')} beside it below to use something else.` : ''}</div>` : ''}
       ${x.changed.length ? `<div class="card"><div class="lbl">Changed for you</div><ul class="rc-ch">${x.changed.map(changeLine).join('')}</ul></div>` : ''}
       <div class="card"><div class="rc-sv"><div class="lbl">Ingredients</div><div class="rc-step"><button class="tbtn" data-act="rcServ" data-v="-1" aria-label="Fewer servings"${sv <= 1 ? ' disabled' : ''}>−</button><span aria-live="polite">${plural(sv, 'serving')}</span><button class="tbtn" data-act="rcServ" data-v="1" aria-label="More servings"${sv >= 24 ? ' disabled' : ''}>+</button></div></div>
         <ul class="rc-ing">${x.lines.map(row).join('')}</ul></div>
-      <div class="card"><div class="lbl">Steps</div><ol class="rc-steps">${r.st.map(s => `<li>${M.step(D, s, x.lines, wrap)}</li>`).join('')}</ol>
+      <div class="card"><div class="lbl">Steps</div>${ways}<ol class="rc-steps">${h.st.map(s => `<li>${M.step(D, s, x.lines, wrap, kind)}</li>`).join('')}</ol>
+        ${care ? `<p class="muted small" style="margin:10px 0 0">${care}</p>` : ''}
         ${sv !== r.sv ? `<p class="muted small" style="margin:10px 0 0">Times, pan sizes and water in the steps are for ${plural(r.sv, 'serving')}.</p>` : ''}</div>
       ${r.tip ? `<div class="tipbox">${esc(r.tip)}</div>` : ''}
       ${lab.length ? `<div class="card"><div class="lbl">Check the label</div><ul class="rc-ch">${lab.map(l => `<li><b>${esc(l.name)}.</b> ${esc(l.txt)}</li>`).join('')}</ul></div>` : ''}
@@ -149,35 +184,53 @@
 
   // Choose a swap by hand. Foods you avoid are never offered.
   function swapSheet(fid) {
-    const r = recipe(cur.id), l = r.i.find(i => i.f === fid), av = avoidSet(), scale = (cur.sv || r.sv) / r.sv;
+    const r = recipe(cur.id), l = r.i.find(i => i.f === fid), av = avoidSet(), lim = limitSet(), scale = (cur.sv || r.sv) / r.sv;
     const now = (solve(r, av).lines.find(x => x.of === fid) || {}).f, why = M.hit(D, fid, av);
-    const opts = (why ? [] : [{ f: fid, q: l.q, u: l.u, note: 'As written' }]).concat(M.options(D, l).filter(o => !M.hit(D, o.f, av)).slice(0, 5));
+    const opts = (why ? [] : [{ f: fid, q: l.q, u: l.u, note: 'As written' }]).concat(M.options(D, l).filter(o => !M.hit(D, o.f, av)).sort((a, b) => !!M.hit(D, a.f, lim) - !!M.hit(D, b.f, lim)).slice(0, 5));
     A.modal(`<h2>Swap ${esc(nameOf(fid))}</h2>
       ${why ? `<p class="muted small">You avoid ${esc(low(keyName(why)))}, so only safe swaps are shown.</p>` : ''}
       <div class="rc-opts">${opts.map(o => { const a = M.amount(D, o, scale); return `<button class="hrow" data-act="rcUse" data-f="${fid}" data-v="${o.f}" aria-pressed="${o.f === now}"><span class="grow"><b>${esc(`${a.amt} ${a.name}`.trim())}</b>${o.note ? `<small>${esc(o.note)}</small>` : ''}</span>${o.f === now ? '<span class="tag good">Using</span>' : ''}</button>`; }).join('')}</div>
       <div class="setup-nav"><button class="ghost" data-act="closeModal">Close</button></div>`);
   }
 
-  /* ---------- foods you avoid ---------- */
-  let sel = null;
-  function avoidSheet() {
-    sel = avoidSet();
-    const chips = g => `<div class="chips">${D.avoid.filter(a => a[2] === g).map(([k, l]) => `<button class="chip${sel.has(k) ? ' on' : ''}" data-act="rcKey" data-v="${k}" aria-pressed="${sel.has(k)}">${l}</button>`).join('')}</div>`;
-    A.modal(`<h2>Foods you avoid</h2><p class="muted small">Recipes swap these for something safe, or hide the recipe.</p>
-      <div class="lbl" style="margin-top:12px">Common allergies</div>${chips('allergen')}
+  /* ---------- foods you avoid, and foods you keep to a minimum ---------- */
+  let sel = null, mode = 'avoid'; // sel: Map of key to 'avoid' or 'limit'. mode: which of the two a tap sets.
+  const COVERS = {
+    legume: 'Legumes covers beans, lentils, chickpeas, peas, peanuts and soy, including tofu and soy sauce. Green beans stay.',
+    bread: 'Bread covers bread, pita, English muffins and flour tortillas, even gluten-free ones. Corn tortillas stay.',
+    redmeat: 'Red meat covers beef, pork, lamb and other land mammals. Chicken, turkey and fish stay.'
+  };
+  const say = t => { const b = $('#rc-say'); if (b) b.innerHTML = t ? `<div class="tipbox small">${esc(t)}</div>` : ''; };
+  // keep: the sheet is already open and only the Avoid / Keep to a minimum switch changed.
+  function avoidSheet(keep) {
+    if (!keep) { mode = 'avoid'; sel = new Map(limitList().map(k => [k, 'limit']).concat(avoidList().map(k => [k, 'avoid']))); }
+    const lim = mode === 'limit', chips = g => `<div class="chips">${D.avoid.filter(a => a[2] === g).map(([k, l]) => `<button class="chip" data-act="rcKey" data-v="${k}" data-l="${esc(l)}">${l}</button>`).join('')}</div>`;
+    const html = `<h2>Your foods</h2>
+      <div class="seg" role="group" aria-label="What to do with the foods you pick"><button class="${lim ? '' : 'on'}" data-act="rcMode" data-v="avoid" aria-pressed="${!lim}">Avoid</button><button class="${lim ? 'on' : ''}" data-act="rcMode" data-v="limit" aria-pressed="${lim}">Keep to a minimum</button></div>
+      <p class="muted small">${lim ? 'Recipes with these are set aside until you ask for them. The food is not swapped, so if you are allergic to it, use Avoid.' : 'Recipes swap these for something safe, or hide the recipe.'}</p>
+      <div class="lbl" style="margin-top:12px">Whole groups</div>${chips('kind')}
+      <div id="rc-say" aria-live="polite"></div>
+      <div class="lbl" style="margin-top:16px">${lim ? 'Common foods' : 'Common allergies'}</div>${chips('allergen')}
       <div class="lbl" style="margin-top:16px">Meat</div>${chips('meat')}
       <div id="rc-beef"></div>
       <div class="lbl" style="margin-top:16px">Anything else</div>
-      <input id="rc-food" placeholder="Type a food, like mushrooms" aria-label="Type a food to avoid" autocomplete="off">
+      <input id="rc-food" placeholder="Type a food, like mushrooms" aria-label="${lim ? 'Type a food to keep to a minimum' : 'Type a food to avoid'}" autocomplete="off">
       <div id="rc-found"></div><div id="rc-mine"></div>
       <p class="warnmsg">This helps you choose recipes. It can't check the packages in your kitchen, so always read labels. If a reaction could be serious, ask your doctor or allergist what's safe.</p>
-      <div class="setup-nav"><button class="ghost" data-act="closeModal">Cancel</button><button class="primary" data-act="rcAvoidSave">Save</button></div>`);
+      <div class="setup-nav"><button class="ghost" data-act="closeModal">Cancel</button><button class="primary" data-act="rcAvoidSave">Save</button></div>`, open = keep && $('#modal-root.open .sheet');
+    if (open) open.innerHTML = html; else A.modal(html); // switching doesn't slide the sheet in again
     avoidParts();
   }
   function avoidParts() {
-    const beef = $('#rc-beef'), mine = $('#rc-mine');
-    if (beef) beef.innerHTML = sel.has('beef') ? `<div class="tipbox small">None of these recipes use beef, beef broth or gelatin. Recipes will also point out packaged foods that can hide it.<br><br>If your beef allergy came from a tick bite (alpha-gal syndrome), pork, lamb and gelatin can cause it too, and so can dairy for some people. Ask your doctor or allergist. <a href="https://www.cdc.gov/alpha-gal-syndrome/about/index.html" target="_blank" rel="noopener">CDC: alpha-gal syndrome</a></div>` : '';
-    const own = [...sel].filter(k => !D.avoid.some(a => a[0] === k && a[2] !== 'food'));
+    const beef = $('#rc-beef'), mine = $('#rc-mine'), avoided = new Set([...sel].filter(x => x[1] === 'avoid').map(x => x[0])), all = M.covers(D, avoided);
+    // Each chip says where the food stands, including when a whole group already covers it.
+    document.querySelectorAll('.sheet .chip[data-l]').forEach(b => {
+      const k = b.dataset.v, s = sel.get(k), on = s === mode;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+      b.textContent = b.dataset.l + (on ? '' : s === 'limit' ? ' · minimum' : s === 'avoid' ? ' · avoided' : all.has(k) ? ' · covered' : '');
+    });
+    if (beef) beef.innerHTML = mode === 'avoid' && (avoided.has('beef') || avoided.has('redmeat')) ? `<div class="tipbox small">None of these recipes use beef, beef broth or gelatin. Recipes will also point out packaged foods that can hide it.<br><br>If your beef allergy came from a tick bite (alpha-gal syndrome), pork, lamb and gelatin can cause it too, and so can dairy for some people. Ask your doctor or allergist. <a href="https://www.cdc.gov/alpha-gal-syndrome/about/index.html" target="_blank" rel="noopener">CDC: alpha-gal syndrome</a></div>` : '';
+    const own = [...sel].filter(x => x[1] === mode).map(x => x[0]).filter(k => !D.avoid.some(a => a[0] === k && a[2] !== 'food'));
     if (mine) mine.innerHTML = own.length ? `<div class="chips" style="margin-top:10px">${own.map(k => `<button class="chip on" data-act="rcKey" data-v="${esc(k)}" aria-pressed="true" aria-label="Remove ${esc(keyName(k))}">${esc(keyName(k))} ✕</button>`).join('')}</div>` : '';
   }
   // Foods whose name matches what was typed: groups first ("Beans and chickpeas"), then single foods.
@@ -195,7 +248,7 @@
   function foundParts(q) {
     const box = $('#rc-found');
     if (!box) return;
-    const all = findFoods(q), f = all.filter(x => !sel.has(x[0]));
+    const all = findFoods(q), f = all.filter(x => sel.get(x[0]) !== mode);
     box.innerHTML = q.trim().length < 2 ? '' : all.length && !f.length ? '<p class="muted small" style="margin:10px 2px">Already on your list.</p>' : f.length ? `<div class="chips" style="margin-top:10px">${f.map(([k, l]) => `<button class="chip" data-act="rcKey" data-v="${k}" aria-pressed="false">+ ${esc(l)}</button>`).join('')}</div>`
       : `<p class="muted small" style="margin:10px 2px">No recipe uses “${esc(q.trim())}”, so there's nothing to avoid.</p>`;
   }
@@ -277,26 +330,36 @@
   A.addActs({
     rcRetry: () => { failed = false; load().catch(() => toast("Still can't load them. Check your connection.")).then(() => A.render()); },
     rcOpen: el => { ui.from = el.dataset.from || 'path'; ui.y = 0; A.go('recipes'); },
-    rcShow: el => { if (el.dataset.from === 'recipes') ui.y = window.scrollY; else if (cur.lback === 'recipe') cur.lback = 'recipes'; cur = Object.assign(cur, { id: el.dataset.id, sv: 0, back: el.dataset.from }); A.go('recipe'); },
+    rcShow: el => { if (el.dataset.from === 'recipes') ui.y = window.scrollY; else if (cur.lback === 'recipe') cur.lback = 'recipes'; cur = Object.assign(cur, { id: el.dataset.id, sv: 0, back: el.dataset.from, way: el.dataset.from === 'recipes' ? wayFor(recipe(el.dataset.id)) : '' }); A.go('recipe'); },
     rcBack: () => (cur.back === 'shopping' ? A.go('shopping') : toList(ui.y)),
     rcList: el => { const f = el.dataset.from; if (f === 'recipes') ui.y = window.scrollY; cur.lback = f; A.go('shopping'); },
     rcListBack: () => (cur.lback === 'grow' ? A.go('grow') : cur.lback === 'path' ? A.run('growPath', { area: 'eating' }) : cur.lback === 'recipe' && cur.id ? A.go('recipe') : toList(ui.y)),
     rcFind: () => { cur.lback = cur.lback === 'recipe' ? 'recipes' : cur.lback; toList(ui.y); },
     rcMeal: el => { ui.meal = el.dataset.v; ui.q = ''; delete ui.f.saved; A.render(); },
-    rcFilter: el => { const v = el.dataset.v; if (ui.f[v]) delete ui.f[v]; else ui.f[v] = 1; A.render(); },
-    rcClear: () => { ui.q = ''; ui.f = {}; A.render(); },
+    rcFilter: el => { const v = el.dataset.v; if (v === 'sugar') { const w = W(); if (w.lowsugar) delete w.lowsugar; else w.lowsugar = true; A.save(); } else if (ui.f[v]) delete ui.f[v]; else ui.f[v] = 1; A.render(); },
+    rcClear: () => { ui.q = ''; ui.f = {}; if (R().lowsugar) { delete W().lowsugar; A.save(); } A.render(); },
+    rcLim: () => { ui.lim = !ui.lim; relist(); const b = $('[data-act="rcLim"]'); if (b) b.focus({ preventScroll: true }); },
+    rcWay: el => { cur.way = el.dataset.v; A.render(); const b = $(`[data-act="rcWay"][data-v="${cur.way}"]`); if (b) b.focus({ preventScroll: true }); },
     rcNone: () => { const w = W(); w.set = true; w.avoid = avoidList(); A.save(); A.render(); },
-    rcAvoid: avoidSheet,
+    rcAvoid: () => avoidSheet(),
     rcKey: el => {
-      const k = el.dataset.v, on = !sel.has(k);
-      if (on) sel.add(k); else sel.delete(k);
-      document.querySelectorAll(`.sheet [data-act="rcKey"][data-v="${CSS.escape(k)}"]`).forEach(b => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+      const k = el.dataset.v, was = sel.get(k);
+      // A food you avoid never turns into one you only limit by a stray tap. Take it off Avoid first.
+      if (mode === 'limit' && was === 'avoid') return say(`You avoid ${low(keyName(k))}. To change that, tap Avoid above and turn it off first.`);
+      if (was === mode) sel.delete(k); else sel.set(k, mode);
+      say(sel.get(k) === mode ? COVERS[k] || '' : '');
       avoidParts();
       const i = $('#rc-food'), typed = !!el.closest('#rc-found');
       if (typed && i) { i.value = ''; i.focus(); }
       if (i) foundParts(i.value);
     },
-    rcAvoidSave: () => { const w = W(); w.avoid = [...sel]; w.set = true; A.save(); A.closeModal(); A.render(); toast(sel.size ? 'Saved. Recipes now work around those foods.' : 'Saved'); },
+    rcMode: el => { mode = el.dataset.v; avoidSheet(true); const b = $(`[data-act="rcMode"][data-v="${mode}"]`); if (b) b.focus(); },
+    rcAvoidSave: () => {
+      const w = W(), of = m => [...sel].filter(x => x[1] === m).map(x => x[0]), l = of('limit');
+      w.avoid = of('avoid'); w.set = true;
+      if (l.length) w.limit = l; else delete w.limit;
+      A.save(); A.closeModal(); A.render(); toast(sel.size ? 'Saved. Recipes now work around those foods.' : 'Saved');
+    },
     rcServ: el => {
       const r = recipe(cur.id), sv = Math.min(24, Math.max(1, (cur.sv || part('list')[r.id] || r.sv) + +el.dataset.v));
       cur.sv = sv;
@@ -346,7 +409,7 @@
   const entry = from => {
     const c = listCount();
     if (c && !D && !failed) need();
-    return `<div class="card list-card"><button class="hrow" data-act="rcOpen" data-from="${from}">${A.ico('🍽️')}<span class="grow"><b>Recipes</b><small>120 healthy breakfasts, lunches, dinners and snacks</small></span><span class="chev">›</span></button>
+    return `<div class="card list-card"><button class="hrow" data-act="rcOpen" data-from="${from}">${A.ico('🍽️')}<span class="grow"><b>Recipes</b><small>160 healthy breakfasts, lunches, dinners and snacks</small></span><span class="chev">›</span></button>
       ${c ? `<button class="hrow" data-act="rcList" data-from="${from}">${A.ico('🛒')}<span class="grow"><b>Shopping list</b><small>${D ? esc(listLine()) : 'Your meals and what to buy'}</small></span><span class="chev">›</span></button>` : ''}</div>`;
   };
   if (A.grow && A.grow.addPathCard) A.grow.addPathCard(area => (area === 'eating' ? entry('path') : ''));

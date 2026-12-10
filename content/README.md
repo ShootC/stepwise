@@ -133,20 +133,22 @@ Notes:
 
 ## Recipes
 
-`recipes.json` holds every recipe and every ingredient. Calories, protein and fiber aren't typed in: the app adds them up from the ingredients, so they stay right when something is swapped. Check it with:
+`recipes.json` holds every recipe and every ingredient. Calories, protein, fiber and sugar aren't typed in: the app adds them up from the ingredients, so they stay right when something is swapped. Check it with:
 
 ```
 node scripts/validate-recipes.js
 ```
 
-Add `-v` to print every swap. The check tries each recipe with every food avoided, alone and in pairs, and fails if an avoided food is still in the recipe, its steps or the shopping list.
+Add `-v` to print every swap. The check tries each recipe with every food avoided, alone and in pairs, and fails if an avoided food is still in the recipe, its steps or the shopping list. It also tries some common mixes, such as no dairy and no wheat, and makes sure each still leaves at least 30 recipes for every meal.
 
 | Key | What it is |
 |---|---|
 | `meals`, `aisles` | The four meals, and the order of the shopping list |
-| `avoid` | Foods people can avoid: `[key, label, group]`, where the group is `allergen`, `meat` or `food` |
-| `foods` | Every ingredient by id: name, aisle, USDA nutrition per 100 g, grams per unit, what it contains, and its swaps |
-| `recipes` | `{ id, m: meal, t: title, sv: servings, min, wait, ic: icon, tags, i: ingredients, st: steps, tip }` |
+| `avoid` | Foods people can avoid: `[key, label, group, covers]`, where the group is `allergen`, `meat`, `kind` (a whole group such as legumes) or `food`. `covers` lists the other keys a whole group includes, so their package warnings show too |
+| `foods` | Every ingredient by id: name, aisle, USDA nutrition per 100 g (`su` is sugar, and `ad` marks foods whose sugar is added), grams per unit, what it contains, and its swaps |
+| `recipes` | `{ id, m: meal, t: title, sv: servings, min, wait, ic: icon, tags, i: ingredients, st: steps, tip, ways }` |
+
+`ways` holds a second set of steps for an air fryer or slow cooker: `{ air: { min, st } }` or `{ slow: { min, wait, st } }`. A recipe written for one of them from the start has the tag `air` or `slow` instead. The same checks run on both sets of steps.
 
 In a step, write foods as tokens so the words follow a swap:
 
@@ -154,7 +156,7 @@ In a step, write foods as tokens so the words follow a swap:
 |---|---|
 | `{chx}` | The name of the food really being used |
 | `{chx@}` | How to tell that food is cooked, such as its safe inside temperature |
-| `{shrimp#2 minutes a side}` | That time for shrimp, or the swapped food's own time |
+| `{shrimp#2 minutes a side}` | That time for shrimp, or the swapped food's own time (`air` in air fryer steps, `pan` everywhere else) |
 
 - Never type an inside temperature for meat or fish. Use `{id@}`, or a swap could show the wrong one.
 - Never offer raw meat as a swap in a recipe that isn't cooked. The check fails if you do.
