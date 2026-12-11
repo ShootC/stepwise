@@ -1115,3 +1115,30 @@ html, body { overflow-x: clip; }
 .rc-meal small { display: block; color: var(--muted); font-size: 13px; }
 .rc-add { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
 .rc-add input { flex: 1; min-width: 0; margin: 0; }
+
+/* Tonight's dinner, on Today */
+.rc-dh { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rc-dh .lbl { margin: 0; }
+.rc-dh .link { color: var(--muted); padding: 0 6px; margin-right: -6px; }
+#rc-dinner .hrow { padding: 10px 0 14px; border-bottom: 0; }
+#rc-dinner .rc-do { margin: 0; grid-template-columns: 1fr 1fr; }
+#rc-dinner .rc-do > button { min-height: 44px; padding: 10px 8px; }
+.rc-dwait { margin: 10px 0 0; min-height: 110px; }
+
+/* Weekly weigh-in */
+.wt-in { display: flex; align-items: center; gap: 10px; }
+.wt-in input { flex: 1; min-width: 0; margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wt-in input::placeholder { font-weight: 500; }
+.wt-in b { color: var(--muted); font-weight: 650; }
+.wt-in .primary { min-height: 48px; padding: 0 22px; }
+.fld > .wt-in { display: flex; margin: 0; }
+.wt-opt { padding: 10px 0; }
+.wt-opt:last-of-type { border-bottom: 0; }
+.wt-dot { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--muted); }
+.wt-opt[aria-pressed="true"] .wt-dot { border: 7px solid var(--accent); }
+.wt-row b { font-variant-numeric: tabular-nums; }
+.lc-raw { fill: var(--card); stroke: var(--c-n); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.lc-keys { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--muted); margin-top: 6px; }
+.lc-keys span { display: inline-flex; align-items: center; gap: 8px; }
+.lc-keys .k-line { width: 18px; border-top: 2px solid var(--accent); }
+.lc-keys .k-raw { width: 8px; height: 8px; margin: 0 5px; border-radius: 50%; border: 1.5px solid var(--c-n); }

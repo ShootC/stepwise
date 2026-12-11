@@ -1,6 +1,7 @@
 /* Stepwise recipes: 160 recipes in Grow > Eating well, sauces and spice mixes, swaps for foods you avoid, and a shopping list.
    The recipes are in content/recipes.json and the sums are in recipe-math.js.
-   Saved in S.recipes, and only once you use something: { set, avoid: [keys], limit: [keys], lowsugar, bold, nocal, fav: { id: time }, swap: { recipe: { food: food } },
+   Today also gets one dinner idea a day (see "Tonight's dinner").
+   Saved in S.recipes, and only once you use something: { set, avoid: [keys], limit: [keys], lowsugar, bold, nocal, dinner: { day, id, n }, nodinner, fav: { id: time }, swap: { recipe: { food: food } },
    list: { recipe: servings }, got: { food: grams when ticked }, extra: [{ id, t, done }] } */
 'use strict';
 (function () {
@@ -126,7 +127,7 @@
       <div class="phead">${A.ico('🍽️', 'lg')}<div class="grow"><div class="eyebrow">Healthy, filling, mostly 30 minutes or less</div><h1>Recipes</h1></div></div>
       ${R().set ? `<div class="card list-card"><button class="hrow" data-act="rcAvoid">${A.ico('🛡️')}<span class="grow"><b>Foods you avoid</b><small>${av.length ? names(av) : li.length ? 'None' : 'None set'}</small>${li.length ? `<small>Keeping to a minimum: ${esc(and(li.map(k => low(keyName(k)))))}</small>` : ''}</span><span class="chev">›</span></button>
         <button class="hrow" data-act="rcList" data-from="recipes">${A.ico('🛒')}<span class="grow"><b>Shopping list</b><small>${c ? esc(listLine()) : 'Empty. Add a recipe to start one.'}</small></span><span class="chev">›</span></button>
-        ${saucesRow()}</div>`
+        ${saucesRow()}${R().nodinner ? `<button class="hrow" data-act="rcDinnerOn">${A.ico('🍽️')}<span class="grow"><b>Dinner idea on Today</b><small>Off. Tap to turn it on.</small></span></button>` : ''}</div>`
         : `<div class="card"><div class="lbl">Before you start</div><h2 style="margin:4px 0 6px">Any foods you don't eat?</h2><p class="small">Pick allergies, foods you dislike, or foods you want less of. Recipes will swap them for something safe, or hide the recipe if there's no good swap.</p>
           <div class="row-btns" style="justify-content:flex-start"><button class="primary sm" data-act="rcAvoid">Choose foods</button><button class="ghost sm" data-act="rcNone">I eat everything</button></div></div><div class="card list-card">${saucesRow()}</div>`}
       <div class="seg" role="group" aria-label="Meal">${D.meals.map(([v, l]) => `<button class="${ui.meal === v && !ui.q && !ui.f.saved ? 'on' : ''}" data-act="rcMeal" data-v="${v}" aria-pressed="${ui.meal === v && !ui.q && !ui.f.saved}">${l}</button>`).join('')}</div>
@@ -173,7 +174,7 @@
   }
   function recipeHTML() {
     const from = trail.length && recipe(trail[trail.length - 1].id);
-    const back = `<button class="back" data-act="rcBack">‹ ${cur.back === 'recipe' && from ? esc(from.t) : cur.back === 'shopping' ? 'Shopping list' : cur.back === 'sauces' ? 'Sauces and spice mixes' : 'Recipes'}</button>`;
+    const back = `<button class="back" data-act="rcBack">‹ ${cur.back === 'recipe' && from ? esc(from.t) : cur.back === 'shopping' ? 'Shopping list' : cur.back === 'sauces' ? 'Sauces and spice mixes' : cur.back === 'today' ? 'Today' : 'Recipes'}</button>`;
     if (!need()) return back + waiting();
     const r = recipe(cur.id);
     if (!r) return back + A.emptyHTML('🔍', "That recipe isn't here", '');
@@ -285,6 +286,57 @@
       : `<p class="muted small" style="margin:10px 2px">No recipe uses “${esc(q.trim())}”, so there's nothing to avoid.</p>`;
   }
 
+  /* ---------- Tonight's dinner (a card on Today) ---------- */
+  // Dinners that fit your foods, without a long wait in the slow cooker. High-protein ones only, when there are enough.
+  let poolKey = '', poolIds = [];
+  function dinners() {
+    const key = JSON.stringify([avoidList(), limitList(), part('swap'), !!R().lowsugar]);
+    if (key === poolKey) return poolIds;
+    const av = avoidSet(), all = D.recipes.filter(r => r.m === 'dinner' && own(r) !== 'slow' && !r.wait).map(r => ({ r, x: solve(r, av) })).filter(o => o.x.ok && !hasLimited(o.x).length);
+    const some = (rows, test) => { const a = rows.filter(test); return a.length >= 8 ? a : rows; };
+    const sweet = R().lowsugar ? some(all, o => M.lowSugar(nums(o.x, o.r))) : all;
+    // Mixed up, in an order that stays the same, so each one comes round once before any repeats.
+    const mix = id => { let h = 2166136261; for (const c of 'dinner ' + id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822507); return (h ^ (h >>> 13)) >>> 0; };
+    poolIds = some(sweet, o => highProtein(o.r, nums(o.x, o.r))).map(o => o.r.id).sort((a, b) => mix(a) - mix(b));
+    poolKey = key;
+    return poolIds;
+  }
+  const picked = () => { const d = part('dinner'); return d.day === A.today() ? d : {}; }; // today's choice, if you made one
+  function tonight() {
+    const p = picked(), r = p.id && recipe(p.id), ids = dinners();
+    if (r && solve(r).ok) return r;
+    return ids.length ? recipe(ids[A.daysBetween('2026-01-01', A.today()) % ids.length]) : null;
+  }
+  // "Something else" starts half way round the list, so it doesn't use up tomorrow's idea.
+  function another() {
+    const ids = dinners(), n = (picked().n || 0) + 1, i = A.daysBetween('2026-01-01', A.today()), now = tonight();
+    let k = n, id = null;
+    do { id = ids[(i + Math.floor(ids.length / 2) + k - 1) % ids.length]; k++; } while (now && id === now.id && k <= n + ids.length);
+    W().dinner = { day: A.today(), id, n: k - 1 };
+    A.save();
+  }
+  function dinnerCard() {
+    if (R().nodinner) return '';
+    const head = '<div class="rc-dh"><div class="lbl">What\'s for dinner</div><button class="link small" data-act="rcDinnerOff" aria-label="Hide dinner ideas">Hide</button></div>';
+    if (!R().set) {
+      if (A.daysBetween(A.calc.trackStart(), A.today()) < 3) return '';
+      return `<div class="card news"><div class="lbl">New</div><h2>What's for dinner?</h2><p class="small">Get one dinner idea a day, picked from the recipes. First, are there any foods you don't eat?</p>
+        <div class="row-btns" style="justify-content:flex-start"><button class="primary sm" data-act="rcDinnerSet">Choose foods</button><button class="ghost sm" data-act="rcNone">I eat everything</button></div>
+        <button class="link small" data-act="rcDinnerOff">No thanks</button></div>`;
+    }
+    if (!D) {
+      if (failed) return '';
+      // Swaps in just this card when the recipes arrive, so nothing you're typing on Today is lost.
+      load().catch(() => {}).then(() => { const c = $('#rc-dinner'); if (c) c.outerHTML = dinnerCard(); });
+      return `<div class="card" id="rc-dinner">${head}<p class="muted small rc-dwait">Picking a dinner…</p></div>`;
+    }
+    const r = tonight();
+    if (!r) return '';
+    const on = !!part('list')[r.id];
+    return `<div class="card" id="rc-dinner">${head}${rowHTML(r, solve(r), false, 'today')}
+      <div class="rc-do"><button class="ghost sm" data-act="rcTonight" data-id="${r.id}" aria-pressed="${on}">${on ? 'On your list ✓' : 'Add to shopping list'}</button>${dinners().length > 1 ? '<button class="ghost sm" data-act="rcOther">Something else</button>' : ''}</div></div>`;
+  }
+
   /* ---------- My go-to meals (the tool on the Eating well page) ---------- */
   const PLAN = { breakfast: 'breakfasts', lunch: 'lunches', dinner: 'dinners', snack: 'snacks' }, PLAN_MAX = { breakfasts: 5, lunches: 5, dinners: 6, snacks: 6 };
   const planArr = r => { const p = A.S.grow && A.S.grow.plans && A.S.grow.plans['meal-plan'], a = p && p.ans && p.ans[PLAN[r.m]]; return Array.isArray(a) ? a : []; };
@@ -320,7 +372,7 @@
   }
   const tick = (on, act, id, name, sub, x) => `<div class="rc-row${on ? ' on' : ''}"><button class="rc-tick" role="checkbox" aria-checked="${on}" data-act="${act}" data-id="${esc(id)}"><span class="rc-box" aria-hidden="true">${on ? '✓' : ''}</span><span class="grow">${esc(name)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>${x || ''}</div>`;
   function shoppingHTML() {
-    const back = `<button class="back" data-act="rcListBack">‹ ${cur.lback === 'grow' ? 'Grow' : cur.lback === 'recipe' ? 'Recipe' : cur.lback === 'path' ? 'Eating well' : 'Recipes'}</button>`;
+    const back = `<button class="back" data-act="rcListBack">‹ ${cur.lback === 'grow' ? 'Grow' : cur.lback === 'recipe' ? 'Recipe' : cur.lback === 'path' ? 'Eating well' : cur.lback === 'today' ? 'Today' : 'Recipes'}</button>`;
     if (!need()) return back + waiting();
     const s = shop(), ex = extras(), any = s.meals.length || ex.length;
     const add = `<div class="card"><div class="lbl">Add your own</div><div class="rc-add"><input id="rc-own" placeholder="Paper towels, coffee…" aria-label="Add your own item" maxlength="80" enterkeyhint="done"><button class="primary sm" data-act="rcOwn">Add</button></div>
@@ -368,12 +420,13 @@
       if (f === 'recipe') trail.push({ id: cur.id, sv: cur.sv, back: cur.back, way: cur.way, y: window.scrollY }); else trail = [];
       if (f === 'recipes') ui.y = window.scrollY; else if (f === 'sauces') ui.sy = window.scrollY; else if (f === 'shopping' && cur.lback === 'recipe') cur.lback = 'recipes';
       cur = Object.assign(cur, { id: el.dataset.id, sv: 0, back: el.dataset.from, way: f === 'recipes' ? wayFor(recipe(el.dataset.id)) : '' });
+      if (f !== 'recipe') A.addView('recipe', recipeHTML, f === 'today' ? 'today' : 'grow'); // light up the tab it was opened from
       A.go('recipe');
     },
     rcBack: () => {
       const p = cur.back === 'recipe' && trail.pop();
       if (p) { cur = Object.assign(cur, { id: p.id, sv: p.sv, back: p.back, way: p.way }); A.go('recipe'); return window.scrollTo(0, p.y); }
-      if (cur.back === 'shopping') return A.go('shopping');
+      if (cur.back === 'shopping' || cur.back === 'today') return A.go(cur.back);
       if (cur.back === 'sauces') { A.go('sauces'); return window.scrollTo(0, ui.sy || 0); }
       toList(ui.y);
     },
@@ -381,7 +434,7 @@
     rcSaucesBack: () => toList(ui.y),
     rcBold: el => { const w = W(); if (el.dataset.v) w.bold = true; else delete w.bold; A.save(); A.render(); const b = $(`[data-act="rcBold"][data-v="${el.dataset.v}"]`); if (b) b.focus({ preventScroll: true }); },
     rcList: el => { const f = el.dataset.from; if (f === 'recipes') ui.y = window.scrollY; cur.lback = f; A.go('shopping'); },
-    rcListBack: () => (cur.lback === 'grow' ? A.go('grow') : cur.lback === 'path' ? A.run('growPath', { area: 'eating' }) : cur.lback === 'recipe' && cur.id ? A.go('recipe') : toList(ui.y)),
+    rcListBack: () => (cur.lback === 'grow' || cur.lback === 'today' ? A.go(cur.lback) : cur.lback === 'path' ? A.run('growPath', { area: 'eating' }) : cur.lback === 'recipe' && cur.id ? A.go('recipe') : toList(ui.y)),
     rcFind: () => { cur.lback = cur.lback === 'recipe' ? 'recipes' : cur.lback; toList(ui.y); },
     rcMeal: el => { ui.meal = el.dataset.v; ui.q = ''; delete ui.f.saved; A.render(); },
     rcFilter: el => { const v = el.dataset.v; if (v === 'sugar') { const w = W(); if (w.lowsugar) delete w.lowsugar; else w.lowsugar = true; A.save(); } else if (ui.f[v]) delete ui.f[v]; else ui.f[v] = 1; A.render(); },
@@ -429,6 +482,19 @@
       toast('Added to your shopping list', 'See list', () => { cur.lback = 'recipe'; A.go('shopping'); });
     },
     rcFav: el => { const f = W('fav'), id = el.dataset.id; if (f[id]) delete f[id]; else f[id] = Date.now(); A.save(); A.render(); toast(f[id] ? 'Saved. Find it with the Saved filter.' : 'No longer saved'); },
+    rcTonight: el => {
+      const id = el.dataset.id, list = W('list');
+      if (list[id]) { delete list[id]; A.save(); A.render(); return toast('Taken off your shopping list'); }
+      list[id] = recipe(id).sv;
+      W().dinner = { day: A.today(), id, n: picked().n || 0 }; // it stays tonight's dinner, even if your food settings change
+      A.save(); A.render();
+      toast('Added to your shopping list', 'See list', () => { cur.lback = 'today'; A.go('shopping'); });
+    },
+    rcOther: () => { another(); A.render(); const b = $('[data-act="rcOther"]'); if (b) b.focus({ preventScroll: true }); },
+    rcDinnerOff: () => { W().nodinner = true; A.save(); A.render(); toast('Dinner ideas are off. Turn them on in Recipes.', 'Undo', () => { delete W().nodinner; A.save(); A.render(); }); },
+    rcDinnerOn: () => { delete W().nodinner; A.save(); A.render(); toast("Today's dinner idea is back on Today"); },
+    rcDinnerSet: () => load().then(() => avoidSheet(), () => toast("Can't load the recipes. Check your connection.")),
+    rcDinners: () => { ui.meal = 'dinner'; ui.q = ''; ui.f = { protein: 1 }; ui.y = 0; ui.from = 'grow'; A.go('recipes'); },
     rcGoto: el => togglePlan(recipe(el.dataset.id)),
     rcCal: () => { const w = W(); if (w.nocal) delete w.nocal; else w.nocal = true; A.save(); A.render(); },
     rcTick: el => { const g = W('got'), id = el.dataset.id, i = shop().aisles.flatMap(a => a.items).find(x => x.id === id); if (!i) return; if (i.on) delete g[id]; else g[id] = Math.round(i.g * 10) / 10 + .1; A.save(); A.render(); },
@@ -462,4 +528,5 @@
   };
   if (A.grow && A.grow.addPathCard) A.grow.addPathCard(area => (area === 'eating' ? entry('path') : ''));
   if (A.grow && A.grow.addHomeCard) A.grow.addHomeCard(() => entry('grow'));
+  A.addTodayCard(dinnerCard);
 })();

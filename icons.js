@@ -48,6 +48,7 @@
     wave: '<path d="M2 17c1.5-6 5.5-10.5 11-10.5 3.5 0 6 2.2 6 5 0 2-1.5 3.5-3.3 3.5-1.5 0-2.7-1-2.7-2.5"/><path d="M2 21c2.5 0 2.5-1.5 5-1.5s2.5 1.5 5 1.5 2.5-1.5 5-1.5 2.5 1.5 5 1.5"/>',
     heart: '<path d="M12 20.5C7 16.5 3 13 3 8.8A4.8 4.8 0 0 1 12 6.5 4.8 4.8 0 0 1 21 8.8c0 4.2-4 7.7-9 11.7z"/>',
     strength: '<rect x="5.5" y="3" width="6" height="5" rx="2"/><path d="M6.5 8v6.5a5.5 5.5 0 0 0 5.5 5.5h9v-4.5a5.2 5.2 0 0 0-10-1.5L10.5 8"/><path d="M14 16.5c1.2-.8 2.8-.8 4 0"/>',
+    weigh: '<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M7.5 11a4.8 4.8 0 0 1 9 0z"/><path d="M12 11l1.6-2.4"/>',
     scale: '<path d="M12 4v16M8 20h8M5 7h14"/><path d="M5 7l-3 7a3 3 0 0 0 6 0z"/><path d="M19 7l-3 7a3 3 0 0 0 6 0z"/>',
     // UI and status
     party: '<path d="M3 21l5-12 7 7z"/><path d="M14 3v3M21 10h-3M19.5 4.5L17 7"/>',
@@ -183,6 +184,7 @@
     '❤': ['heart', 'violet'],
     '💪': ['strength', 'green'],
     '⚖': ['scale', 'blue'],
+    '⏲': ['weigh', 'teal'], // a bathroom scale; there is no emoji for one
     // UI and status
     '🎉': ['party', 'green'],
     '📲': ['install', 'slate'],

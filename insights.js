@@ -121,11 +121,14 @@
   /* ---------- line chart ---------- */
   // One series: 2px line, 8px dots ringed in the card colour, hairline grid. Tapping (or hovering) snaps a
   // crosshair to the nearest point and fills the readout above the chart. Gaps (null) break the line.
+  // A point can also carry at (a day number, so uneven gaps show as they were) and raw (a second value, drawn as
+  // a small ring behind the line: one weigh-in next to the trend). o.ends draws only the line's last dot.
   const charts = {};
   let chartN = 0;
   function lineChart(pts, o) {
     const W = 320, H = 150, L = o.padL || 30, R = 16, T = 18, B = 24, pw = W - L - R, ph = H - T - B, n = pts.length;
-    const X = i => L + (n === 1 ? pw / 2 : (i * pw) / (n - 1)), Y = v => T + ((o.max - v) / (o.max - o.min)) * ph;
+    const span = n > 1 && pts[0].at != null ? pts[n - 1].at - pts[0].at : 0;
+    const X = i => L + (n === 1 ? pw / 2 : span ? ((pts[i].at - pts[0].at) * pw) / span : (i * pw) / (n - 1)), Y = v => T + ((o.max - v) / (o.max - o.min)) * ph;
     const id = 'lc' + ++chartN;
     charts[id] = { xs: pts.map((p, i) => X(i)), tips: pts.map(p => p.tip), W, def: o.def || '' };
     const grid = o.ticks.map(t => `<line class="lc-grid" x1="${L}" x2="${W - R}" y1="${Y(t.v)}" y2="${Y(t.v)}"/>${t.icon ? A.glyphAt(t.icon, L - 24, Y(t.v) - 9, 18, 'lc-face') : `<text class="lc-y" x="${L - 6}" y="${Y(t.v) + 4}">${esc(t.label)}</text>`}`).join('');
@@ -137,7 +140,8 @@
       d += `${pen ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(p.v).toFixed(1)}`;
       pen = true; last = i;
     });
-    const dots = pts.map((p, i) => (p.v == null ? '' : `<circle class="lc-dot" cx="${X(i).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="4"/>`)).join('');
+    const raw = pts.map((p, i) => (p.raw == null ? '' : `<circle class="lc-raw" cx="${X(i).toFixed(1)}" cy="${Y(p.raw).toFixed(1)}" r="3"/>`)).join('');
+    const dots = pts.map((p, i) => (p.v == null || (o.ends && i !== last) ? '' : `<circle class="lc-dot" cx="${X(i).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="4"/>`)).join('');
     const xl = (o.xLabels || [0, n - 1]).filter((i, j, a) => i >= 0 && i < n && a.indexOf(i) === j)
       .map(i => `<text class="lc-x" x="${X(i)}" y="${H - 6}" text-anchor="${n > 1 && i === 0 ? 'start' : n > 1 && i === n - 1 ? 'end' : 'middle'}">${esc(pts[i].x)}</text>`).join('');
     // The last value, above its dot, or below it when the line comes down into it (or there's no room above).
@@ -146,7 +150,7 @@
     const ly = last >= 0 ? Y(pts[last].v) : 0, under = last >= 0 && ((prev >= 0 && Y(pts[prev].v) < ly - 2) || ly - 9 < T) && ly + 18 <= T + ph + 4;
     const end = last >= 0 ? `<text class="lc-end" x="${X(last)}" y="${under ? ly + 18 : ly - 9}" text-anchor="${n > 1 && last === n - 1 ? 'end' : 'middle'}">${esc(o.fmt(pts[last].v))}</text>` : '';
     return `<div class="lc" data-id="${id}"><div class="lc-read" aria-live="polite">${esc(o.def || '')}</div>
-      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria)}" tabindex="0">${grid}${ref}<path class="lc-line" d="${d}"/>${dots}${xl}${end}
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria)}" tabindex="0">${grid}${ref}${raw}<path class="lc-line" d="${d}"/>${dots}${xl}${end}
       <line class="lc-xh" x1="0" x2="0" y1="${T - 6}" y2="${T + ph}" visibility="hidden"/></svg>${o.ref && o.ref.label ? `<div class="lc-key"><i aria-hidden="true"></i>${esc(o.ref.label)}</div>` : ''}</div>`;
   }
   function bindCharts() {
