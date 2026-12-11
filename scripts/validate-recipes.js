@@ -17,6 +17,7 @@ for (const id in F) {
   if (!['sp', 'salt', 'bpowder'].includes(id) && !d.k) bad(`${id}: no calories`);
   if (d.su !== undefined && !(d.su >= 0 && d.su <= 100 && d.su * 3.6 <= d.k + 15)) bad(`${id}: ${d.su} g of sugar does not fit ${d.k} calories`);
   for (const u in d.u) if (!UNITS.has(u) || !(d.u[u] > 0)) bad(`${id}: unit ${u}`);
+  if (d.sz && (d.g !== 'spice' || !d.u.tsp || !d.u.tbsp)) bad(`${id}: a seasoning needs tsp and tbsp`);
   if (d.b && !d.u[d.b]) bad(`${id}: is sold by ${d.b} but has no such unit`);
   if (d.u.each && !d.o) bad(`${id}: needs singular and plural names`);
   if (d.u.can && !d.can) bad(`${id}: needs a can size`);
@@ -50,8 +51,9 @@ function steps(at, r, st, seen, way) {
   if (way !== 'air' && !way && /\{(chx|thigh|salmon|cod|tilapia|shrimp|tofu)#/.test(txt) && !r.tags.includes('air') && /air fry/i.test(txt)) bad(`${at}: uses the air fryer but isn't tagged`);
   return txt;
 }
-const ids = new Set(), per = {};
-const RANGE = { breakfast: [270, 460], lunch: [310, 500], dinner: [350, 530], snack: [80, 230] };
+const ids = new Set(), per = {}; // per: recipes of each kind
+const RANGE = { breakfast: [270, 460], lunch: [310, 500], dinner: [350, 530], snack: [80, 230], sauce: [10, 140], mix: [5, 40] };
+const EXTRA = new Set(D.extras.map(a => a[0])), SEASON = { lunch: 2, dinner: 2 };
 for (const r of D.recipes) {
   const at = r.t;
   if (ids.has(r.id)) bad(`${at}: id used twice`); ids.add(r.id);
@@ -66,6 +68,15 @@ for (const r of D.recipes) {
   if (n.cal < lo || n.cal > hi) bad(`${at}: ${n.cal} calories is outside ${lo} to ${hi}`);
   if (r.tags.includes('nocook') && /\b(oven|simmer|boil|bake|roast|fry|microwave|air fry|slow cooker|heat the)\b/i.test(txt)) bad(`${at}: marked no-cook but a step cooks`);
   if (BEEF.test(at) || BEEF.test(r.tip || '')) bad(`${at}: beef`);
+  if (EXTRA.has(r.m) !== !!r.per) bad(`${at}: a sauce or mix says how big a serving is, and a meal does not`);
+  (r.go || []).forEach(g => { const x = D.recipes.find(y => y.id === g); if (!x || !EXTRA.has(x.m)) bad(`${at}: goes with ${g}, which is not a sauce or mix`); });
+  // Savory food needs seasoning: 2 or more for lunch and dinner, and something wherever salt and pepper go.
+  const sz = r.i.filter(l => F[l.f].sz);
+  if (sz.length < (SEASON[r.m] || (seen.has('sp') && !['soy', 'hot'].some(f => seen.has(f)) && !EXTRA.has(r.m) ? 1 : 0))) bad(`${at}: only ${sz.length} seasonings`);
+  const bold = M.resolve(D, r, new Set(), null, null, true).lines;
+  r.i.forEach((l, i) => { const up = bold[i].q / l.q, want = F[l.f].sz && r.m !== 'mix'; if (want ? !(up >= 1.5 && up <= 2) : up !== 1) bad(`${at}: Bold changes ${l.f} by ${up}`); const a = M.amount(D, bold[i], 1); if (/undefined|NaN/.test(a.amt + a.name)) bad(`${at}: Bold ${l.f} reads "${a.amt} ${a.name}"`); });
+  if (EXTRA.has(r.m) && ['milk', 'wheat', 'legume', 'redmeat'].some(t => r.i.some(l => (F[l.f].t || []).includes(t)))) bad(`${at}: sauces and mixes are made without milk, wheat, legumes or red meat`);
+  if (EXTRA.has(r.m) && !M.lowSugar(n)) bad(`${at}: ${n.sugar} g of sugar is not low sugar`);
 }
 for (const [m] of D.meals) if (!(per[m] >= 30)) bad(`${m}: ${per[m]} recipes, expected at least 30`);
 
@@ -92,7 +103,7 @@ function check(list, limit) {
     });
     const st = r.st.map(s => M.step(D, s, x.lines)).concat(...Object.entries(r.ways || {}).map(([w, y]) => y.st.map(s => M.step(D, s, x.lines, null, w)))).join(' ');
     if (/undefined|\{|\}/.test(st)) bad(`${r.t}: step text breaks when avoiding ${list}`);
-    const n = M.nutrition(D, x.lines, r.sv); if (!(n.cal > 40 && n.cal < 650)) bad(`${r.t}: ${n.cal} calories when avoiding ${list}`);
+    const n = M.nutrition(D, x.lines, r.sv); if (!(n.cal > 40 && n.cal < 650) && !EXTRA.has(r.m)) bad(`${r.t}: ${n.cal} calories when avoiding ${list}`);
   }
   return left;
 }
@@ -117,5 +128,6 @@ list.forEach(a => a.items.forEach(i => { if (/undefined|NaN/.test(i.name + i.amt
 if (V) { const seen = new Set(); for (const r of D.recipes) for (const l of r.i) for (const o of M.options(D, l)) { const a = M.amount(D, l, 1), b = M.amount(D, o, 1), t = `${a.amt} ${a.name} -> ${b.amt} ${b.name}`; if (!seen.has(t)) { seen.add(t); console.log('  ' + t); } } }
 if (errs.length) { [...new Set(errs)].slice(0, 60).forEach(e => console.log('✗ ' + e)); console.log(`${new Set(errs).size} problems`); process.exit(1); }
 const ways = w => D.recipes.filter(r => r.tags.includes(w) || (r.ways && r.ways[w])).length;
-console.log(`Air fryer: ${ways('air')} recipes. Slow cooker: ${ways('slow')}. Low sugar as written: ${D.recipes.filter(r => M.lowSugar(M.nutrition(D, r.i, r.sv))).length}.`);
-console.log(`OK: ${D.recipes.length} recipes, ${Object.keys(F).length} foods, ${runs} checks with foods avoided. None of them contain beef.`);
+console.log(`Air fryer: ${ways('air')} recipes. Slow cooker: ${ways('slow')}. Low sugar as written: ${D.recipes.filter(r => !EXTRA.has(r.m) && M.lowSugar(M.nutrition(D, r.i, r.sv))).length}.`);
+console.log(`Sauces: ${per.sauce}. Spice mixes: ${per.mix}.`);
+console.log(`OK: ${D.recipes.length - per.sauce - per.mix} recipes, ${Object.keys(F).length} foods, ${runs} checks with foods avoided. None of them contain beef.`);

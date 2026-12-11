@@ -144,11 +144,14 @@ Add `-v` to print every swap. The check tries each recipe with every food avoide
 | Key | What it is |
 |---|---|
 | `meals`, `aisles` | The four meals, and the order of the shopping list |
+| `extras` | The two kinds of recipe that aren't meals, sauces and spice mixes: `[key, heading, name]` |
 | `avoid` | Foods people can avoid: `[key, label, group, covers]`, where the group is `allergen`, `meat`, `kind` (a whole group such as legumes) or `food`. `covers` lists the other keys a whole group includes, so their package warnings show too |
-| `foods` | Every ingredient by id: name, aisle, USDA nutrition per 100 g (`su` is sugar, and `ad` marks foods whose sugar is added), grams per unit, what it contains, and its swaps |
-| `recipes` | `{ id, m: meal, t: title, sv: servings, min, wait, ic: icon, tags, i: ingredients, st: steps, tip, ways }` |
+| `foods` | Every ingredient by id: name, aisle, USDA nutrition per 100 g (`su` is sugar, and `ad` marks foods whose sugar is added), grams per unit, what it contains, and its swaps. `sz` marks a seasoning, which Bold raises by half. `hot` marks one that adds heat |
+| `recipes` | `{ id, m: meal, t: title, sv: servings, min, wait, ic: icon, tags, i: ingredients, st: steps, tip, ways, go, per }`. `go` lists the sauces and mixes that suit a meal. `per` says how much one serving of a sauce or mix is, such as "2 tablespoons" |
 
 `ways` holds a second set of steps for an air fryer or slow cooker: `{ air: { min, st } }` or `{ slow: { min, wait, st } }`. A recipe written for one of them from the start has the tag `air` or `slow` instead. The same checks run on both sets of steps.
+
+Lunches and dinners need at least two seasonings, and other savory recipes at least one. Sauces and mixes have to be free of dairy, wheat and legumes, and low in sugar. The check fails if they aren't.
 
 In a step, write foods as tokens so the words follow a swap:
 
@@ -158,6 +161,7 @@ In a step, write foods as tokens so the words follow a swap:
 | `{chx@}` | How to tell that food is cooked, such as its safe inside temperature |
 | `{shrimp#2 minutes a side}` | That time for shrimp, or the swapped food's own time (`air` in air fryer steps, `pan` everywhere else) |
 
+- Don't type an amount of a spice in a step. Bold changes the amounts in the ingredients, and the step would no longer match.
 - Never type an inside temperature for meat or fish. Use `{id@}`, or a swap could show the wrong one.
 - Never offer raw meat as a swap in a recipe that isn't cooked. The check fails if you do.
 - If a packaged food can hide an allergen, say so in its `may` notes. The app shows them to people who avoid that allergen.

@@ -2157,7 +2157,7 @@
   /* ---------- motion ---------- */
   // A new page slides or fades in. On the same page, bars and rings move to their new values, dots that
   // just filled pop in, and a card that just reached its goal celebrates. Nothing moves with reduced motion.
-  const DEPTH = { today: 0, habits: 0, grow: 0, journal: 0, sos: 0, lesson: 2, tool: 2, run: 2, wellbeing: 2, recipes: 2, recipe: 3, shopping: 3 };
+  const DEPTH = { today: 0, habits: 0, grow: 0, journal: 0, sos: 0, lesson: 2, tool: 2, run: 2, wellbeing: 2, recipes: 2, sauces: 2.5, recipe: 3, shopping: 3 };
   let shown = null; // the page on screen: the view, plus the habit for a habit page
   function turnPage(root, page) {
     const was = shown;
@@ -2883,7 +2883,7 @@
   }
   // The first time a new version opens, save a copy of the data exactly as the last version left it, before
   // anything new runs. Bump VERSION with CACHE in sw.js on every release.
-  const VERSION = 23, VER_KEY = 'stepwise:version';
+  const VERSION = 24, VER_KEY = 'stepwise:version';
   function updateSnap() {
     let seen = 0;
     try { seen = num(localStorage.getItem(VER_KEY), 0); } catch (e) { /* ignore */ }

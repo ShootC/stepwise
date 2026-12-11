@@ -52,7 +52,8 @@
   // A recipe with every avoided food swapped or left out. ok is false when a food it can't do without has no safe swap.
   // picks: swaps chosen by hand, { food id: the id to use instead }.
   // limit: foods to keep to a minimum. They are never swapped out, but a swap won't bring one in if there's another choice.
-  function resolve(D, r, avoid, picks, limit) {
+  // bold: use about half again as much of every seasoning. Salt stays the same.
+  function resolve(D, r, avoid, picks, limit, bold) {
     const lines = [], blocked = [];
     r.i.forEach(l => {
       const why = hit(D, l.f, avoid), base = { of: l.f, f: l.f, q: l.q, u: l.u, x: l.x || '', opt: !!l.opt };
@@ -65,8 +66,13 @@
       if (l.opt || (D.foods[l.f].skip && !l.must)) return lines.push(Object.assign(base, { out: true, why }));
       blocked.push({ f: l.f, why });
     });
+    if (bold && canBold(D, r)) lines.forEach(l => { if (!l.out && D.foods[l.f].sz) { l.q = bolder(l.q); l.bold = true; } });
     return { ok: !blocked.length, blocked, lines, changed: lines.filter(l => l.why) };
   }
+  // Half again as much, rounded up to a quarter spoon so it can be measured: 1 tsp becomes 1½, and ½ becomes ¾.
+  const bolder = q => Math.ceil(q * 6 - .01) / 4;
+  // A spice mix is already all spice, and some recipes have nothing to turn up.
+  const canBold = (D, r) => r.m !== 'mix' && r.i.some(l => D.foods[l.f].sz);
   // The foods in these lines that you keep to a minimum, as their keys.
   const limited = (D, lines, limit) => [...new Set(lines.filter(l => !l.out).map(l => hit(D, l.f, limit)).filter(Boolean))];
   // "sliced" or "chopped" still fits a swap. A note about buying or opening the first food does not.
@@ -112,7 +118,7 @@
     const d = D.foods[l.f];
     if (l.u === 'taste') return { amt: '', name: cap(d.n) + ', to taste' };
     let q = l.q * (scale || 1), u = l.u;
-    if (scale && scale !== 1) [q, u] = tidy(d, q, u);
+    if ((scale && scale !== 1) || l.bold) [q, u] = tidy(d, q, u);
     if (d.whole && u === 'each') q = Math.max(1, Math.round(q));
     const txt = frac(q), many = q > 1.06;
     if (u === 'each') return { amt: txt, name: d.o ? d.o[many ? 1 : 0] : d.n };
@@ -148,6 +154,10 @@
   // What to buy for an amount in grams, in the way a store sells it.
   function buy(d, g) {
     const u = d.b;
+    if (d.sz) { // seasonings: roughly how much, so you can tell if the jar has enough
+      const t = g / d.u.tsp;
+      return t < 3 ? `about ${frac(Math.max(.25, Math.ceil(t * 4 - .01) / 4))} tsp` : `about ${frac(Math.ceil(t / 3 * 2 - .01) / 2)} tbsp`;
+    }
     if (d.pantry || !u) return '';
     const n = g / d.u[u];
     if (u === 'each') return String(up(n, 1));
@@ -189,5 +199,5 @@
     return out;
   }
 
-  root.StepwiseRecipeMath = { hit, covers, isRaw, options, resolve, limited, nutrition, lowSugar, amount, frac, step, shopping, labels, label, shortName, buy, cap };
+  root.StepwiseRecipeMath = { hit, covers, isRaw, options, resolve, canBold, limited, nutrition, lowSugar, amount, frac, step, shopping, labels, label, shortName, buy, cap };
 })(typeof window !== 'undefined' ? window : globalThis);
