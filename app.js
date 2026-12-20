@@ -607,12 +607,23 @@
     return p.grow === 'days' ? { goal: Math.max(1, Math.round(num(p.goal, 1))), perWeek: clamp(v, 1, 7) } : { goal: Math.max(1, v), perWeek: clamp(p.perWeek || 7, 1, 7) };
   }
   const valOn = (h, k) => num(h.days[k], 0);
-  function hitOn(h, k) { const g = goalFor(h, k); return !!g && valOn(h, k) >= g.goal; }
+  // A day's goal is met, or (planner.js) a week plan block of it that day is done: short versions count in full.
+  function hitOn(h, k) {
+    const g = goalFor(h, k);
+    if (!g) return false;
+    if (valOn(h, k) >= g.goal) return true;
+    if (!EXT.plan.length || valOn(h, k) <= 0) return false;
+    const r = planOn(h, k);
+    return !!(r && r.due && r.done);
+  }
   function weekInfo(h, k) {
     const ws = weekStart(k), t = today(), g = goalFor(h, k) || goalFor(h, addDays(ws, 6)) || { perWeek: 7, goal: 1 };
     const start = h.plans[0] ? h.plans[0].start : ws;
     const avail = 7 - clamp(daysBetween(ws, start), 0, 7);
-    const target = Math.min(g.perWeek, avail);
+    // Blocks let go in a week plan (planner.js) come off that week's target. off: there was nothing left to do.
+    let less = 0;
+    for (const f of EXT.less) { try { less += Math.max(0, Number(f(h, ws)) || 0); } catch (e) { /* ignore */ } }
+    const target = Math.max(0, Math.min(g.perWeek, avail) - less);
     const days = [];
     let hits = 0, open = 0;
     for (let i = 0; i < 7; i++) {
@@ -622,7 +633,7 @@
       days.push({ k: d, hit, v: d <= t ? valOn(h, d) : 0, fut: d > t, today: d === t, pre: d < start });
     }
     const left = Math.max(0, target - hits);
-    return { hits, perWeek: target, full: g.perWeek, on: target > 0 && hits >= target, days, left, reachable: left <= open };
+    return { hits, perWeek: target, full: g.perWeek, on: target > 0 && hits >= target, off: target === 0 && less > 0, days, left, reachable: left <= open };
   }
   function buildStreak(h) {
     const t = today(), start = h.plans[0] ? h.plans[0].start : t, g = goalFor(h, t);
@@ -636,7 +647,9 @@
     }
     let n = weekInfo(h, t).on ? 1 : 0;
     for (let ws = addDays(weekStart(t), -7); ws >= weekStart(start); ws = addDays(ws, -7)) {
-      if (weekInfo(h, ws).on) n++; else break;
+      const w = weekInfo(h, ws);
+      if (w.off) continue; // everything let go that week: it neither adds nor breaks
+      if (w.on) n++; else break;
     }
     return { n, unit: 'week' };
   }
@@ -752,12 +765,16 @@
     if (h.kind === 'clock') return { h: h.id, tone: 'warn', text: `You worked late ${plural(cur.over, 'time')}. A boundary plan can help you stop on time.`, label: 'Make a boundary plan', tool: 'boundary-plan' };
     return null;
   }
-  function setGoal(h, value) {
+  // fixed: the goal stays at this value instead of growing on its own (the week plan sets it, planner.js).
+  // days: value is days a week for any habit (planner.js), keeping its daily amount and how that grows.
+  function setGoal(h, value, fixed, days) {
     if (!h || h.kind !== 'build') return;
     const d = draftFromHabit(h);
     if (h.type === 'check') { d.from = clamp(Math.round(value), 1, 7); d.grow = !!(d.grow && num(d.to) > d.from); }
+    else if (days && d.growBy !== 'days') d.perWeek = clamp(Math.round(value), 1, 7);
     else if (d.growBy === 'days') { d.perWeek = clamp(Math.round(value), 1, 7); d.grow = !!(d.grow && num(d.daysTo) > d.perWeek); }
     else { d.from = Math.max(1, Math.round(value)); d.grow = !!(d.grow && num(d.to) > d.from); }
+    if (fixed) d.grow = false;
     commitDraft(h, d);
   }
 
@@ -1384,6 +1401,9 @@
       } else if (h.kind === 'build') {
         const g = goalFor(h, y);
         if (!g) return;
+        // In a week plan a block that didn't happen moves to another day, so only a done one shows here.
+        const pl = planOn(h, y);
+        if (pl) { if (pl.done) items.push(`<span class="ychip ok">${glyph(h.icon)} ✓</span>`); return; }
         const hit = hitOn(h, y);
         if (g.perWeek >= 7 || hit) items.push(`<span class="ychip ${hit ? 'ok' : 'bad'}">${glyph(h.icon)} ${hit ? '✓' : '✗'}</span>`);
       } else {
@@ -1413,7 +1433,10 @@
   const gearBtn = () => `<button class="gear" data-act="tab" data-tab="more" aria-label="Settings and help">${glyph('⚙')}</button>`;
   /* ---------- Today: summary ---------- */
   // Good habits that count on day d, by the same rule as the old "x of y done" chip.
-  const dueOn = (builds, d) => builds.filter(h => { const g = goalFor(h, d); return g && (g.perWeek >= 7 || hitOn(h, d) || !weekInfo(h, d).on); });
+  // A week plan (planner.js) can say a habit is due only on the days it's planned, and when its block is done.
+  function planOn(h, d) { for (const f of EXT.plan) { try { const r = f(h, d); if (r) return r; } catch (e) { /* ignore */ } } return null; }
+  const doneOn = (h, d) => { const r = planOn(h, d); return r ? !!r.done : hitOn(h, d); };
+  const dueOn = (builds, d) => builds.filter(h => { const r = planOn(h, d); if (r) return !!r.due; const g = goalFor(h, d); return g && (g.perWeek >= 7 || hitOn(h, d) || !weekInfo(h, d).on); });
   function arcRing(frac, size, sw, key) {
     const r = (size - sw) / 2, c = 2 * Math.PI * r, m = size / 2, len = clamp(frac, 0, 1) * c;
     return `<svg class="mring" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle class="track" cx="${m}" cy="${m}" r="${r}" stroke-width="${sw}"/><circle class="prog" cx="${m}" cy="${m}" r="${r}" stroke-width="${sw}"${key ? ` data-k="${key}"` : ''} style="stroke-dasharray:${len.toFixed(2)} ${c.toFixed(2)}${len > 0 ? '' : ';opacity:0'}" transform="rotate(-90 ${m} ${m})"/></svg>`;
@@ -1421,11 +1444,11 @@
   function summaryCard(builds, k) {
     const due = dueOn(builds, k);
     if (!due.length) return '';
-    const left = due.filter(h => !hitOn(h, k)), done = due.length - left.length, nm = left.map(h => h.name);
+    const left = due.filter(h => !doneOn(h, k)), done = due.length - left.length, nm = left.map(h => h.name);
     const next = !nm.length ? "Everything's done for today." : nm.length === 1 ? `${nm[0]} is next.` : nm.length === 2 ? `${nm[0]} and ${nm[1]} are next.` : `${nm[0]}, ${nm[1]} and ${nm.length - 2} more are next.`;
     const ws = weekStart(k);
     const cells = WD.map((w, i) => {
-      const d = addDays(ws, i), fut = d > k, du = fut ? [] : dueOn(builds, d), n = du.length, dn = du.filter(h => hitOn(h, d)).length;
+      const d = addDays(ws, i), fut = d > k, du = fut ? [] : dueOn(builds, d), n = du.length, dn = du.filter(h => doneOn(h, d)).length;
       const say = `${fmtDay(d)}: ${fut ? 'still to come' : n ? `${dn} of ${n} done` : 'nothing due'}`;
       const tag = fut ? 'div' : 'button', how = fut ? `role="img" aria-label="${esc(say)}"` : `data-act="dayOpen" data-k="${d}" aria-label="${esc(say)}. Show this day"`;
       return `<${tag} class="wd${d === k ? ' today' : ''}${fut ? ' fut' : ''}${n && dn === n ? ' full' : ''}" ${how}><span class="wl">${w[1]}</span><span class="wn">${Number(d.slice(8))}</span>${arcRing(n ? dn / n : 0, 24, 4, `wd:${d}`)}</${tag}>`;
@@ -1451,12 +1474,16 @@
     if (cuts.length || clocks.length || spends.length) tiles.push([winsOn(k), 'urges beaten today']);
     tiles.push([best.n, `best ${best.unit} streak going`]);
     const extra = EXT.today.map(f => { try { return f() || ''; } catch (e) { return ''; } }).join('');
+    const top = EXT.todayTop.map(f => { try { return f() || ''; } catch (e) { console.error(e); return ''; } }).join('');
+    const own = h => EXT.own.some(f => { try { return !!f(h); } catch (e) { return false; } });
+    const shownB = builds.filter(h => !own(h));
     return `${installBanner()}
       <div class="hdr"><div><div class="eyebrow">${esc(fmtDay(k))}</div><h1>Today</h1></div><div class="hdr-r">${gearBtn()}</div></div>
       ${summaryCard(builds, k)}
+      ${top}
       ${cuts.length || clocks.length || spends.length ? `<div class="sec">Cutting back</div>${cuts.map(cutCard).join('')}${clocks.map(clockCard).join('')}${spends.map(spendCard).join('')}
         <button class="sosbtn" data-act="goSOS">${glyph('🌊')} Urge? Ride it out with SOS</button>` : ''}
-      ${builds.length || oc ? `<div class="sec">Building</div>${oc}${builds.map(buildCard).join('')}` : ''}
+      ${shownB.length || oc ? `<div class="sec">Building</div>${oc}${shownB.map(buildCard).join('')}` : ''}
       <button class="ghost block addrow" data-act="openAdd">+ Add a habit</button>
       ${backupCard()}
       ${extra}
@@ -2140,7 +2167,7 @@
   }
 
   /* ---------- render ---------- */
-  const EXT = { views: {}, tabs: {}, acts: {}, ticks: [], sos: [], backups: [], resets: [], today: [], dayInfo: [], after: [], habit: [], habitsTop: [], boot: [], store: [], more: [], saved: [], dos: [], welcome: [], ci: [], sosCards: [], why: [], tiles: [], slip: null, kinds: {} };
+  const EXT = { views: {}, tabs: {}, acts: {}, ticks: [], sos: [], backups: [], resets: [], today: [], dayInfo: [], after: [], habit: [], habitsTop: [], boot: [], store: [], more: [], saved: [], dos: [], welcome: [], ci: [], sosCards: [], why: [], tiles: [], todayTop: [], own: [], plan: [], less: [], slip: null, kinds: {} };
   /* ---------- appearance ---------- */
   // Light, Dark, or Match phone (no saved value). Mirrored to localStorage so index.html can apply it before the first paint.
   const THEME_KEY = 'stepwise:theme', BAR = { dark: '#0b0f0d', light: '#f3f5f4' };
@@ -2157,7 +2184,7 @@
   /* ---------- motion ---------- */
   // A new page slides or fades in. On the same page, bars and rings move to their new values, dots that
   // just filled pop in, and a card that just reached its goal celebrates. Nothing moves with reduced motion.
-  const DEPTH = { today: 0, habits: 0, grow: 0, journal: 0, sos: 0, lesson: 2, tool: 2, run: 2, wellbeing: 2, recipes: 2, sauces: 2.5, recipe: 3, shopping: 3 };
+  const DEPTH = { today: 0, habits: 0, grow: 0, journal: 0, sos: 0, lesson: 2, tool: 2, run: 2, wellbeing: 2, recipes: 2, sauces: 2.5, recipe: 3, shopping: 3, week: 1, plansetup: 2 };
   let shown = null; // the page on screen: the view, plus the habit for a habit page
   function turnPage(root, page) {
     const was = shown;
@@ -2322,7 +2349,7 @@
   // The whole day: every habit, the check-in, then what the other screens add (urges beaten, lessons, journal...).
   function dayHTML(k) {
     const t = today(), hs = active().filter(h => h.created <= k), first = active().reduce((m, h) => (h.created < m ? h.created : m), t);
-    const due = dueOn(hs.filter(h => h.kind === 'build'), k), dn = due.filter(h => hitOn(h, k)).length;
+    const due = dueOn(hs.filter(h => h.kind === 'build'), k), dn = due.filter(h => doneOn(h, k)).length;
     const rows = hs.map(h => { const x = dayOf(h, k); return x ? `<button class="hrow" data-act="dayHabit" data-h="${h.id}">${ico(h.icon)}<span class="grow"><b>${esc(h.name)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${dayTag(x)}</button>` : ''; }).join('');
     const ci = S.checkins[k] || {}, cis = CI_ROWS.filter(r => ci[r.f] >= 1 && ci[r.f] <= 5);
     const ciHTML = cis.length
@@ -2883,7 +2910,7 @@
   }
   // The first time a new version opens, save a copy of the data exactly as the last version left it, before
   // anything new runs. Bump VERSION with CACHE in sw.js on every release.
-  const VERSION = 25, VER_KEY = 'stepwise:version';
+  const VERSION = 26, VER_KEY = 'stepwise:version';
   function updateSnap() {
     let seen = 0;
     try { seen = num(localStorage.getItem(VER_KEY), 0); } catch (e) { /* ignore */ }
@@ -3056,6 +3083,14 @@
     addBackup(o) { EXT.backups.push(o); },
     onReset(f) { EXT.resets.push(f); },
     addTodayCard(f) { EXT.today.push(f); },
+    // A card right under the summary at the top of Today (planner.js: today's plan).
+    addTodayTop(f) { EXT.todayTop.push(f); },
+    // f(habit) true: that habit's card stays off Today's Building list, because another card shows it.
+    ownToday(f) { EXT.own.push(f); },
+    // f(habit, day) returns { due, done } for the summary ring and the day sheet, or null to leave it to the habit's goal.
+    planDay(f) { EXT.plan.push(f); },
+    // f(habit, week start) returns how many of that habit's blocks were let go that week; they come off its target.
+    planLess(f) { EXT.less.push(f); },
     // More lines for the day sheet: f(day) returns a list of { icon, t, s, act, data } or nothing.
     addDayInfo(f) { EXT.dayInfo.push(f); },
     // Redraws the day sheet if it is open (when something it shows has just loaded).
@@ -3077,7 +3112,7 @@
     weekSummary, suggestFor, smsLink, totalSaved, cash,
     // The app's own sums, for the progress screen and reviews (progress.js, reviews.js). Read-only.
     calc: { perUnit, savings, spendSavings, sched, quitKey, curPlan, planFor, stepInfo, quitSince, outMin, isWorkday, uWord, bUnit, buildStreak, cutStreak, spendWeek, budgetFor, trackStart, isAlcohol, amtText },
-    setGoal(id, v) { setGoal(H(id), v); },
+    setGoal(id, v, fixed, days) { setGoal(H(id), v, fixed, days); },
     // A new kind of habit (sleep.js). def holds that kind's own parts, each optional except editor and preview:
     // draft(d, tpl), fromHabit(h, d), errors(d, preview), commit(h, d, pushPlan), editor(d), preview(d), card(h),
     // status(h), page(h), settings(h), ychip(h, day), fix(h, day), week(h, ws, days), suggest(h, ws, cur, prev),

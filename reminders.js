@@ -81,7 +81,8 @@
         const g = A.goalFor(h, k), d = mask(h.remind.days), ts = timesOf(h.remind);
         if (!g || !d || !ts.length) continue;
         goals[h.id] = g.goal;
-        const until = g.perWeek < 7 && A.weekInfo(h, k).on ? weekEnd : A.hitOn(h, k) ? k : '';
+        // In a week plan (planner.js), only on days with a block still to do.
+        const until = A.planner && A.planner.owns(h) ? A.planner.skipUntil(h, k) : g.perWeek < 7 && A.weekInfo(h, k).on ? weekEnd : A.hitOn(h, k) ? k : '';
         ts.forEach(t => {
           // One a day keeps the plain id. Several have the time in it, so changing one leaves the others alone.
           const rid = 'h:' + h.id + (ts.length > 1 ? '@' + t : '');
@@ -508,7 +509,7 @@
   const helpHTML = () => (A.isIOS()
     ? '<p><b>Shown, but you missed it:</b> in Settings, Notifications, Stepwise, turn on sounds and the lock screen. Check that a Focus or Sleep mode is not hiding it.</p><p><b>Not shown:</b> turn reminders off and on again, then send a test.</p>'
     : "<p><b>Shown, but you missed it:</b> your phone kept it quiet. In your phone's settings, turn on sound for Stepwise notifications, and check Do Not Disturb and Bedtime mode.</p><p><b>Late or not shown:</b> your phone may be holding them back to save battery. In Settings, Apps, Chrome, Battery, pick Unrestricted. On a Samsung phone, also take Chrome off the Sleeping apps list.</p>")
-    + "<p><b>Skipped:</b> you'd already done it. For the evening check-in, that means within the 4 hours before it.</p>";
+    + "<p><b>Skipped:</b> you'd already done it. For the evening check-in, that means within the 4 hours before it. For a habit in your week plan, it also means nothing was left to do for it that day.</p>";
   function logHTML() {
     const list = recent(), out = [], n = new Date(), from = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1).getTime();
     const some = logv && logv.all ? list : list.filter(o => o.at >= from);

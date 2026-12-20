@@ -301,7 +301,8 @@
         const start = h.plans[0].start, thisWs = weekStart(t);
         let run = 0, got = 0;
         for (let ws = weekStart(start); ws <= t; ws = addDays(ws, 7)) {
-          const on = A.weekInfo(h, ws).on, cur = ws === thisWs;
+          const w = A.weekInfo(h, ws), on = w.on, cur = ws === thisWs;
+          if (w.off) continue; // everything let go in the week plan: it neither adds nor breaks
           if (on) {
             run++;
             while (got < WEEKS.length && run >= WEEKS[got]) { add(`bwk:${h.id}:${WEEKS[got]}`, cur ? t : addDays(ws, 6), `${WEEKS[got]} weeks in a row on target`, h.name, h.icon, 0.25 + (0.65 * got) / (WEEKS.length - 1)); got++; }

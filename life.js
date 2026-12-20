@@ -275,6 +275,7 @@
         <div class="tiles3"><div class="tile"><div class="tv">${n.good}<span class="muted" style="font-size:15px">/${n.habits.length}</span></div><div class="tl">habits on target</div></div>
         <div class="tile"><div class="tv">${n.wins}</div><div class="tl">urges beaten</div></div><div class="tile"><div class="tv">${n.lessons}</div><div class="tl">lessons done</div></div></div>
         <div class="card list-card">${n.habits.length ? n.habits.map(({ h, s }) => `<button class="hrow" data-act="openHabit" data-h="${h.id}">${dot(s.status)}${A.ico(h.icon)}<span class="grow"><b>${esc(h.name)}</b><small>${esc(s.text)}</small></span></button>`).join('') : '<p class="muted small">No habits to score yet this week.</p>'}</div>
+        ${A.planner ? A.planner.reviewCard(ws) : ''}
         ${A.active('cut').length || A.active('spend').length ? `<p class="center small">Money saved so far: <b class="okc">${money(A.totalSaved())}</b></p>` : ''}
         <p class="muted small center">Progress, not perfection. A mixed week you learn from still counts.</p>${nav()}`;
     }
@@ -284,12 +285,14 @@
         <label class="fld"><span>What got in the way?</span><textarea rows="3" data-rv="hard" placeholder="Late nights, a stressful Thursday…">${esc(rv.hard)}</textarea></label></div>${nav()}`;
     }
     if (id === 'adjust') {
-      if (!rv.sug) rv.sug = A.active().map(h => A.suggestFor(h, ws)).filter(Boolean);
-      const sug = rv.sug;
+      // Habits in a week plan get the plan's own suggestions instead (planner.js), so their goals keep matching it.
+      if (!rv.sug) rv.sug = A.active().filter(h => !(A.planner && A.planner.owns(h))).map(h => A.suggestFor(h, ws)).filter(Boolean);
+      const sug = rv.sug, plSug = A.planner ? A.planner.reviewSugg(ws) : '';
       return `${dots}${head}<h1>Adjust your plan</h1>
         ${sug.length ? sug.map(x => { const done = rv.applied.includes(x.h); return `<div class="card sugg ${x.tone}"><p style="margin-top:0">${esc(x.text)}</p>
           ${done ? '<span class="chip-s accent">Done ✓</span>' : x.value != null ? `<button class="primary sm" data-act="rvApply" data-h="${x.h}" data-v="${x.value}">${esc(x.label)}</button>` : x.tool ? `<button class="ghost sm" data-act="growTool" data-tool="${x.tool}" data-from="grow">${esc(x.label)}</button>` : `<button class="ghost sm" data-act="openHabit" data-h="${x.h}">${esc(x.label)}</button>`}</div>`; }).join('')
-          : '<div class="card"><p style="margin:0">Nothing needs changing. Your goals look the right size. Keep going.</p></div>'}
+          : plSug ? '' : '<div class="card"><p style="margin:0">Nothing needs changing. Your goals look the right size. Keep going.</p></div>'}
+        ${plSug}
         <p class="muted small">Goals should feel doable on a bad day and still a little bit of a stretch on a good one.</p>${nav()}`;
     }
     if (id === 'life') {

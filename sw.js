@@ -1,6 +1,6 @@
 /* Stepwise service worker: makes the app work offline, and shows reminders.
    Network first (so updates show up), falling back to the cache when offline or slow. */
-const CACHE = 'stepwise-v25';
+const CACHE = 'stepwise-v26';
 const ASSETS = [
   './',
   './index.html',
@@ -20,6 +20,7 @@ const ASSETS = [
   './reviews.js',
   './sleep.js',
   './run.js',
+  './planner.js',
   './values.js',
   './reminders.js',
   './backup-crypto.js',
@@ -186,7 +187,10 @@ function reminderNote(rid, S, P, at) {
   const v = Number(h.days && h.days[k]) || 0, goal = P && P.goals ? Number(P.goals[h.id]) || 0 : 0, check = h.type === 'check';
   if (check ? v >= 1 : goal && v >= goal) return { title: icon + name, body: 'Done for today ✓ Nice work.', url };
   const plan = Array.isArray(S.ifThen) ? S.ifThen.find(x => x && x.h === h.id && x.when && x.action) : null;
-  const tip = plan ? `${plan.when}, ${plan.action}.` : '';
+  // In a week plan, the next step written last time (planner.js keeps it in S.planner.next).
+  const nx = S.planner && S.planner.on && S.planner.next && S.planner.next[h.id];
+  const step = nx && typeof nx === 'object' ? (nx.text ? `Next step${nx.part ? ` (${nx.part})` : ''}: ${String(nx.text).replace(/[.!?]?$/, '.')}` : nx.part ? `Next up: ${String(nx.part).replace(/[.!?]?$/, '.')}` : '') : '';
+  const tip = step || (plan ? `${plan.when}, ${plan.action}.` : '');
   const units = n => (h.type === 'min' ? 'min' : (n === 1 ? h.unit || h.units : h.units) || '');
   let body;
   if (check) body = tip || `Time for ${name.toLowerCase()}. Tap Done when you have.`;
