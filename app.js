@@ -2184,7 +2184,7 @@
   /* ---------- motion ---------- */
   // A new page slides or fades in. On the same page, bars and rings move to their new values, dots that
   // just filled pop in, and a card that just reached its goal celebrates. Nothing moves with reduced motion.
-  const DEPTH = { today: 0, habits: 0, grow: 0, journal: 0, sos: 0, lesson: 2, tool: 2, run: 2, wellbeing: 2, recipes: 2, sauces: 2.5, recipe: 3, shopping: 3, week: 1, plansetup: 2 };
+  const DEPTH = { today: 0, habits: 0, grow: 0, journal: 0, sos: 0, lesson: 2, tool: 2, run: 2, wellbeing: 2, recipes: 2, sauces: 2.5, recipe: 3, shopping: 3, week: 1, plansetup: 2, juststart: 1, jsrun: 2 };
   let shown = null; // the page on screen: the view, plus the habit for a habit page
   function turnPage(root, page) {
     const was = shown;
@@ -2194,8 +2194,9 @@
     const depth = p => { const d = DEPTH[p.split(':')[0]]; return d == null ? 1 : d; };
     const a = depth(was), b = depth(page);
     void root.offsetWidth;
-    // SOS only fades: its full-screen timer can't sit inside a sliding page.
-    root.classList.add(page === 'sos' || was === 'sos' || a === b ? 'v-fade' : b > a ? 'v-push' : 'v-pop');
+    // SOS and Just start only fade: their full-screen timers can't sit inside a sliding page.
+    const full = p => p === 'sos' || p === 'jsrun';
+    root.classList.add(full(page) || full(was) || a === b ? 'v-fade' : b > a ? 'v-push' : 'v-pop');
   }
   function motionSnap(root) {
     const m = new Map();
@@ -2910,7 +2911,7 @@
   }
   // The first time a new version opens, save a copy of the data exactly as the last version left it, before
   // anything new runs. Bump VERSION with CACHE in sw.js on every release.
-  const VERSION = 26, VER_KEY = 'stepwise:version';
+  const VERSION = 27, VER_KEY = 'stepwise:version';
   function updateSnap() {
     let seen = 0;
     try { seen = num(localStorage.getItem(VER_KEY), 0); } catch (e) { /* ignore */ }
