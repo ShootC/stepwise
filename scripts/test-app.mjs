@@ -914,6 +914,126 @@ test('fix30: a Sunday that has passed keeps the plan it had', async use => {
   assert.equal(await lim(p, '2026-06-21', 'drinks'), 3);
 });
 
+/* ---------- points (v31) ---------- */
+const pts = p => p.run(() => { const x = Stepwise.points; return x ? { bal: x.balance(), today: x.day(Stepwise.today()) } : null; });
+const setDay = (p, h, k, v) => p.run((h, k, v) => { const d = Stepwise.H(h).days; if (v) d[k] = v; else delete d[k]; Stepwise.save(); Stepwise.render(); }, h, k, v);
+const goals = (n, o = {}) => Array.from({ length: n }, (_, i) => build(Object.assign({ id: 'g' + i, name: 'Goal ' + i }, o)));
+
+test('points: a goal earns 10, half again beyond it 5 more, and good habits stop at 40 a day', async use => {
+  const p = await use(appAt(WED, { habits: goals(5) }));
+  assert.deepEqual(await pts(p), { bal: 0, today: 0 }, 'days before v31 earn nothing');
+  const seen = [];
+  for (const v of [19, 20, 29, 30]) { await setDay(p, 'g0', '2026-06-17', v); seen.push((await pts(p)).today); }
+  assert.deepEqual(seen, [0, 10, 10, 15]);
+  for (const h of ['g1', 'g2', 'g3', 'g4']) await setDay(p, h, '2026-06-17', 60);
+  assert.deepEqual(await pts(p), { bal: 40, today: 40 });
+  await nextDays(p, 1); assert.deepEqual(await pts(p), { bal: 40, today: 0 }, 'points stay');
+});
+test('points: a short version on the week plan earns the full 10', async use => {
+  const p = await use(appAt(WED, { habits: [build({ days: { '2026-06-17': 5 } })], planner: plan('2026-06-15', [2]) }));
+  assert.equal(await p.run(() => Stepwise.hitOn(Stepwise.H('read'), '2026-06-17')), true); assert.equal((await pts(p)).today, 10);
+});
+test('points: vaping earns once the day is over: 10 within, 5 caught, 0 past the line or not logged', async use => {
+  const v = vape(span('2026-06-16', [14, 14, 14, 20, 20, 20, 14]));
+  const p = await use(appAt(TUE, { habits: [v] }));
+  assert.equal(await lim(p), 14);
+  await puffs(p, 14); assert.equal((await pts(p)).bal, 0, 'not before the day ends');
+  await nextDays(p, 1); assert.equal((await pts(p)).bal, 10);
+  await puffs(p, 16); await nextDays(p, 1); assert.equal((await pts(p)).bal, 15);
+  await puffs(p, 40); await nextDays(p, 1); assert.equal((await pts(p)).bal, 15);
+  await nextDays(p, 1); assert.equal((await pts(p)).bal, 15, 'nothing logged');
+  await p.run(() => T.tap('[data-act=limNone]')); assert.equal((await pts(p)).bal, 25, 'said none');
+});
+test('points: sober days and planned drinking days earn 10', async use => {
+  const p = await use(appAt('2026-06-18T12:00', { habits: [drinks({})] }));
+  await nextDays(p, 1); assert.equal((await pts(p)).bal, 10, 'sober Thursday');
+  const drink = n => p.run(async n => { for (let i = 0; i < n; i++) { T.skew += 1000; Stepwise.run('log', { h: 'drinks' }); } }, n);
+  await drink(3); await nextDays(p, 1); assert.equal((await pts(p)).bal, 20, 'Friday within the number');
+  await drink(4); await nextDays(p, 1); assert.equal((await pts(p)).bal, 20, 'Saturday over it');
+});
+test('points: a corrected log moves only that day, and nothing else takes points away', async use => {
+  const p = await use(appAt(WED, { habits: goals(3) }));
+  for (const h of ['g0', 'g1', 'g2']) await setDay(p, h, '2026-06-17', 20);
+  await nextDays(p, 1); assert.equal((await pts(p)).bal, 30);
+  await setDay(p, 'g0', '2026-06-17', 5); assert.equal((await pts(p)).bal, 20);
+  await p.run(() => { Stepwise.H('g1').archived = true; Stepwise.H('g1').archivedAt = '2026-06-17'; Stepwise.S.habits = Stepwise.S.habits.filter(h => h.id !== 'g2'); Stepwise.save(); Stepwise.render(); });
+  assert.equal((await pts(p)).bal, 20, 'archived and deleted habits keep theirs');
+  const q = await use(appAt(WED, { habits: goals(1) })); await setDay(q, 'g0', '2026-06-17', 20);
+  await q.run(() => { Stepwise.setGoal('g0', 40); Stepwise.render(); }); assert.equal(await q.run(() => Stepwise.goalFor(Stepwise.H('g0'), Stepwise.today()).goal), 40);
+  assert.equal((await pts(q)).today, 10, 'a harder goal does not take back what was earned');
+  await nextDays(q, 60); assert.equal((await pts(q)).bal, 10, 'never expire');
+});
+const rich31 = n => ({ start: '2026-01-01', days: Object.fromEntries(Array.from({ length: n / 40 }, (_, i) => [plus('2026-01-01', i), { 'g:x': [40, 1] }])), rewards: [], got: [] });
+test('points: rewards are added, cost what their size says, and can be undone', async use => {
+  const p = await use(appAt(WED, { habits: goals(1), points: rich31(120), rewardName: 'New headphones' }));
+  assert.equal((await pts(p)).bal, 120);
+  await p.run(() => T.tap('[data-act=ptOpen]'));
+  const add = async (size, name) => { await p.run(size => T.tap(`#view [data-act=ptAdd][data-s="${size}"]`), size); await typeIn(p, '#pt-name', name); await p.run(async () => { await T.tap('#pt-ok'); await T.wait(300); }); return p.run(() => Stepwise.S.points.rewards.length); };
+  assert.equal(await add('small', 'A new vape'), 0); assert.match(await p.run(() => T.q('#toast').innerText), /vapes or drinks/i); await p.run(async () => { Stepwise.closeModal(); await T.wait(300); });
+  assert.equal(await add('small', 'Bottle of wine'), 0); await p.run(async () => { Stepwise.closeModal(); await T.wait(300); });
+  assert.equal(await add('small', 'Movie <b>night'), 1); assert.equal(await add('medium', 'Nice dinner'), 2);
+  assert.match(await text(p), /Movie <b>night/); assert.match(await text(p), /380 to go/);
+  const get = p.run(() => document.querySelectorAll('#view [data-act=ptGet]').length); assert.equal(await get, 1, 'only what you can afford');
+  await p.run(() => T.tap('[data-act=ptGet]')); await confirm(p); assert.equal((await pts(p)).bal, 20); assert.match(await text(p), /Movie <b>night.*100/);
+  await p.run(() => T.tap('#toast button')); assert.equal((await pts(p)).bal, 120);
+  await p.run(() => T.tap('[data-act=ptGet]')); await confirm(p); await p.run(() => Stepwise.db.flush());
+  assert.equal((await p.run(() => T.disk('state'))).points.got[0].cost, 100);
+  await p.run(async () => { await T.tap('[data-act=ptEdit]'); await T.tap('#pt-del'); await T.wait(300); }); assert.equal((await pts(p)).bal, 20, 'removing a reward changes no points');
+});
+test('points: spending never shows below zero after a correction', async use => {
+  const p = await use(appAt(WED, { habits: goals(1, { days: { '2026-06-16': 20 } }), points: { start: '2026-06-16', days: { '2026-06-10': { 'g:x': [40, 1] }, '2026-06-11': { 'g:x': [40, 1] }, '2026-06-12': { 'g:x': [10, 1] }, '2026-06-16': { 'g:g0': [10, 20] } }, rewards: [], got: [{ id: 'a', t: 1, name: 'Film', cost: 100 }] } }));
+  assert.equal((await pts(p)).bal, 0); await setDay(p, 'g0', '2026-06-16', 0); assert.equal((await pts(p)).bal, 0);
+});
+test('points: the screen shows what is left to earn today, and odd data does no harm', async use => {
+  const p = await use(appAt(TUE, { habits: [build(), vape(span('2026-06-16', [14, 14, 14, 20, 20, 20, 14])), drinks({})], points: { days: { bad: 5, '2026-06-22': null, '2026-06-21': { 'g:x': 'no' } }, rewards: [null, { id: 'r' }], got: 'x' } }));
+  await p.run(() => T.tap('[data-act=ptOpen]')); const t = await text(p);
+  assert.match(t, /Reading.*20 min/); assert.match(t, /Vape.*14/); assert.match(t, /Drinks.*sober/i); assert.doesNotMatch(t, /undefined|NaN|null/);
+  assert.equal((await pts(p)).bal, 0);
+});
+
+test('points fix: raising a goal and then doing more never lowers the day', async use => {
+  const p = await use(appAt(WED, { habits: goals(1) })), D = '2026-06-17';
+  await setDay(p, 'g0', D, 20); await p.run(() => { Stepwise.setGoal('g0', 40); Stepwise.render(); });
+  const seen = []; for (const v of [25, 30, 21, 10, 20]) { await setDay(p, 'g0', D, v); seen.push((await pts(p)).today); }
+  assert.deepEqual(seen, [10, 15, 10, 0, 10]);
+});
+test('points fix: deleting a habit and adding it again keeps what it earned', async use => {
+  const p = await use(appAt(WED, { habits: goals(1) })); await setDay(p, 'g0', '2026-06-17', 20);
+  await p.run(() => { const h = JSON.parse(JSON.stringify(Stepwise.H('g0'))); Stepwise.S.habits = []; Stepwise.save(); Stepwise.render(); h.days = {}; h.created = Stepwise.today(); Stepwise.S.habits = [h]; Stepwise.save(); Stepwise.render(); });
+  assert.equal((await pts(p)).bal, 10); await setDay(p, 'g0', '2026-06-17', 20); assert.equal((await pts(p)).bal, 20);
+});
+test('points fix: moving the day start changes no past points, and a wrong clock does not stop them', async use => {
+  const late = vape({}); late.ts = ['2026-06-14', '2026-06-15', '2026-06-16'].flatMap(k => Array.from({ length: 14 }, (_, i) => ms(plus(k, 1) + 'T01:00') + i * 1000)).concat(Array.from({ length: 10 }, (_, i) => ms('2026-06-17T09:00') + i));
+  for (const c of [0, 6]) {
+    const p = await use(appAt(WED, { habits: [late], points: { start: '2026-06-12', days: {}, rewards: [], got: [] } })), was = (await pts(p)).bal;
+    assert.equal(was, 30);
+    await p.run(c => { Stepwise.S.resetHour = c; Stepwise.run('log', { h: 'vape' }); Stepwise.run('undoCut', { h: 'vape' }); Stepwise.render(); }, c);
+    assert.equal((await pts(p)).bal, was, 'start at ' + c); await nextDays(p, 1); assert.ok((await pts(p)).bal >= was);
+  }
+  const q = await use(appAt(WED, { habits: goals(1), points: { start: '2027-06-17', days: {}, rewards: [], got: [] } })); await setDay(q, 'g0', '2026-06-17', 20); assert.equal((await pts(q)).bal, 10);
+});
+test('points fix: after a correction, new points show at once', async use => {
+  const p = await use(appAt(WED, { habits: goals(2, { days: { '2026-06-16': 20 } }), points: { start: '2026-06-10', days: { '2026-06-10': { 'g:x': [40, 1] }, '2026-06-11': { 'g:x': [40, 1] } }, rewards: [], got: [{ id: 'a', t: 1, name: 'Film', cost: 100 }] } }));
+  assert.equal((await pts(p)).bal, 0); await setDay(p, 'g0', '2026-06-16', 0); await setDay(p, 'g0', '2026-06-17', 30); assert.equal((await pts(p)).bal, 15);
+});
+test('points fix: reward names for vapes and drinks are refused, others are not', async use => {
+  const p = await use(appAt(WED, { habits: goals(1) }));
+  const ok = await p.run(names => names.filter(n => Stepwise.points.allowed(n)), ['Bottle of champagne', 'Case of White Claw', 'Gin and tonic', 'Bourbon', 'Margaritas', 'Lagers with Sam', 'Elf Bar', 'Zyn', 'New vaporizer', 'Vape pod', 'A drink', 'Smoke-free dinner out', 'Rum cake', 'Movie night', 'Coffee drink', 'Ginger tea', 'Disposable camera']);
+  assert.deepEqual(ok, ['Smoke-free dinner out', 'Rum cake', 'Movie night', 'Coffee drink', 'Ginger tea', 'Disposable camera']);
+});
+test('points fix: a short version on the day a moved block came from earns 10', async use => {
+  const pl = plan('2026-06-15', [2]); pl.weeks = { '2026-06-15': { mv: { s2: { day: '2026-06-19', part: 'eve', n: 1 } } } };
+  const p = await use(appAt(WED, { habits: [build()], planner: pl })); assert.equal(await p.run(() => Stepwise.planner.blocks('2026-06-15')[0].day), '2026-06-19');
+  await setDay(p, 'read', '2026-06-17', 5); assert.equal((await pts(p)).today, 10);
+});
+test('points fix: the screen says what counts', async use => {
+  const open = async (iso, st) => { const p = await use(appAt(iso, st)); await p.run(() => T.tap('[data-act=ptOpen]')); return [p, await text(p)]; };
+  assert.match((await open(WED, { habits: goals(5, { days: { '2026-06-17': 30 } }) }))[1], /reached today's 40/);
+  const [m, t] = await open(WED, { habits: [vape({}, { phase: 'measure', measureStart: '2026-06-16', plans: [] })] }); assert.match(t, /start when your limit does/i); assert.match(t, /None today/);
+  const v = vape(span('2026-06-10', [5])); v.adapts = true;
+  const q = await use(appAt('2026-06-17T19:00', { habits: [v] })); assert.ok(await q.run(() => !!T.q('[data-act=limNone]')), 'a limit on a schedule can say none too');
+});
+
 /* ---------- run ---------- */
 let failed = 0;
 const t0 = Date.now(), queue = tests.slice(), done = new Map();

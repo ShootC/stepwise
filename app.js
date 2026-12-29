@@ -1447,7 +1447,7 @@
   // "None" is worth a tap: a day with nothing logged could also be a day you forgot.
   function noneRow(h) {
     const t = today(), y = addDays(t, -1), p = curPlan(h);
-    if (!adapts(h)) return '';
+    if (!adapts(h) && !(isNicotine(h) && limitFor(h, t) > 0)) return '';
     if (p && h.plans[0].start <= y && h.created <= y && !awayOn(h, y) && !loggedDay(h, y)) {
       return `<div class="hc-x small">Nothing logged yesterday. <button class="link small" data-act="limNone" data-h="${h.id}" data-k="${y}">I had none</button> · <button class="link small" data-act="fixDay" data-h="${h.id}" data-k="${y}">I forgot to log</button></div>`;
     }
@@ -3157,7 +3157,7 @@
   }
   // The first time a new version opens, save a copy of the data exactly as the last version left it, before
   // anything new runs. Bump VERSION with CACHE in sw.js on every release.
-  const VERSION = 30, VER_KEY = 'stepwise:version';
+  const VERSION = 31, VER_KEY = 'stepwise:version';
   function updateSnap() {
     let seen = 0;
     try { seen = num(localStorage.getItem(VER_KEY), 0); } catch (e) { /* ignore */ }
