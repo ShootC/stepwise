@@ -236,6 +236,7 @@
       const f = findTool(id);
       if (!f) return toast("Couldn't load that tool. Check your connection.");
       const g = G();
+      cur = Object.assign({}, cur); // a new run: one still waiting to be saved keeps its own
       cur.back = { view: ['lesson', 'path', 'journal', 'sos', 'today', 'habit', 'runplan'].includes(from) ? from : 'grow' };
       cur.tool = id; cur.step = 0; cur.finished = false; cur.saved = ''; cur.timer = null; cur.t0 = Date.now();
       cur.ans = f.t.save === 'plan' && g.plans[id] ? JSON.parse(JSON.stringify(g.plans[id].ans || {})) : {};
@@ -257,7 +258,8 @@
     const answers = t.steps.filter(s => s.key && fmt(s, cur.ans)).map(s => ({ q: s.title, a: fmt(s, cur.ans) }));
     if (t.save === 'journal') {
       if (!answers.length) { toast('Nothing to save. Answer at least one step.'); return; }
-      A.journal.add({ kind: 'tool', title: t.title, ref: t.id, answers }).then(() => { cur.finished = true; cur.saved = 'Saved to your journal.'; A.render(); window.scrollTo(0, 0); });
+      const run = cur;
+      A.journal.add({ kind: 'tool', title: t.title, ref: t.id, answers }, run).then(() => { run.finished = true; run.saved = 'Saved to your journal.'; if (cur === run && A.view === 'tool') { A.render(); window.scrollTo(0, 0); } });
     } else if (t.save === 'plan') {
       G().plans[t.id] = { ans: JSON.parse(JSON.stringify(cur.ans)), t: Date.now() };
       // Only the cool-down plan shows in SOS; the wind-down plan also shows on a Sleep schedule habit.

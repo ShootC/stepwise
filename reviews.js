@@ -198,7 +198,7 @@
     if (mr.change.trim()) answers.push({ q: 'One thing to change', a: mr.change.trim() });
     if (mr.focus.trim()) answers.push({ q: `Focus for ${mName(nextM(mr.id))}`, a: mr.focus.trim() });
     const cur = mr, done = () => { if (mr !== cur) return; mr.step = mr.steps.length - 1; A.render(); window.scrollTo(0, 0); };
-    if (A.journal) A.journal.add({ kind: 'tool', title: mr.q ? 'Quarterly review' : 'Monthly review', ref: mr.q ? 'quarterly-review' : 'monthly-review', answers }).then(() => { cur.saved = 'Saved to your journal.'; done(); });
+    if (A.journal) A.journal.add({ kind: 'tool', title: mr.q ? 'Quarterly review' : 'Monthly review', ref: mr.q ? 'quarterly-review' : 'monthly-review', answers }, cur).then(() => { cur.saved = 'Saved to your journal.'; done(); });
     else { mr.saved = 'Saved.'; done(); }
   }
   const move = d => { mr.step = Math.max(0, Math.min(mr.steps.length - 1, mr.step + d)); A.render(); window.scrollTo(0, 0); };

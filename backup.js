@@ -39,7 +39,7 @@
     return `${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${t}`;
   }
   // "today at 7:25 PM", "yesterday at 7:25 PM", "on Dec 5 at 7:25 PM", for use inside a sentence.
-  const whenIn = ts => when(ts).replace(/^Today, /, 'today at ').replace(/^Yesterday, /, 'yesterday at ').replace(/^(w+ d+), /, 'on $1 at ');
+  const whenIn = ts => when(ts).replace(/^Today, /, 'today at ').replace(/^Yesterday, /, 'yesterday at ').replace(/^(\w+ \d+), /, 'on $1 at ');
 
   /* ---------- talking to the server ---------- */
   async function api(path, k, o) {

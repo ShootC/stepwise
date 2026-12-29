@@ -7,6 +7,8 @@
   // Keys used before the move to IndexedDB. Fallback mode keeps using them.
   const LS_KEYS = { state: 'stepwise:v2', journal: 'stepwise:journal' };
   const KEEP = { daily: 14, other: 5, update: 3 };
+  // Set in localStorage once this phone's data is known to live in IndexedDB.
+  const HERE = 'stepwise:idb';
   const mem = {};
   let db = null, mode = 'none', last = Promise.resolve();
   let onError = () => {}, onChange = () => {};
@@ -16,9 +18,23 @@
   const lsKey = k => LS_KEYS[k] || `stepwise:${k}`;
   const lsGet = k => { try { const raw = localStorage.getItem(lsKey(k)); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } };
 
-  function open() {
+  // True if this phone already has data in IndexedDB, so an empty start would be wrong.
+  // Versions before 28 didn't leave HERE, but they did leave their own number, or the date of the move.
+  // That number alone only makes it 'likely': v27 also left it in a browser with no IndexedDB, before any setup.
+  function hasIdbData() {
+    try {
+      if (localStorage.getItem(HERE) || localStorage.getItem('stepwise:movedToIDB')) return 'sure';
+      const ver = Number(localStorage.getItem('stepwise:version')) || 0;
+      return ver > 0 && ver < 28 && !localStorage.getItem(LS_KEYS.state) ? 'likely' : '';
+    } catch (e) { return ''; }
+  }
+  const markIdb = () => { try { localStorage.setItem(HERE, '1'); } catch (e) { /* ignore */ } };
+
+  const soon = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('The database took too long to open')), ms))]);
+  function open(asked) {
     return new Promise((res, rej) => {
       const r = indexedDB.open(DB_NAME, DB_VER);
+      asked();
       r.onupgradeneeded = () => {
         const d = r.result;
         if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
@@ -27,7 +43,6 @@
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
       r.onblocked = () => rej(new Error('IndexedDB is blocked by another tab'));
-      setTimeout(() => rej(new Error('IndexedDB took too long to open')), 5000);
     });
   }
 
@@ -47,16 +62,25 @@
     return p;
   }
 
+  // Rejects if this phone's data is in IndexedDB but can't be opened. Falling back to localStorage then would look
+  // like all data was gone, and lose whatever was logged next. app.js shows "couldn't open your data" instead.
   async function init(keys) {
+    const known = hasIdbData();
+    let none = true; // this browser has no IndexedDB at all, or refuses it outright
     try {
       if (!('indexedDB' in window) || !indexedDB) throw new Error('No IndexedDB');
-      db = await open();
+      const opening = open(() => { none = false; });
+      const [d, vals] = await soon(opening.then(async o => {
+        const t = o.transaction('kv', 'readonly').objectStore('kv');
+        return [o, await Promise.all(keys.map(k => done(t.get(k))))];
+      }), known ? 12000 : 5000);
+      db = d;
       db.onversionchange = () => db.close();
       mode = 'idb';
-      const t = db.transaction('kv', 'readonly').objectStore('kv');
-      const vals = await Promise.all(keys.map(k => done(t.get(k))));
       keys.forEach((k, i) => { mem[k] = vals[i] === undefined ? null : vals[i]; });
+      if (mem.state) markIdb();
     } catch (e) {
+      if (known === 'sure' || (known && !none)) throw e;
       console.warn('Stepwise: using localStorage because IndexedDB is unavailable.', e);
       db = null; mode = 'ls';
       keys.forEach(k => { mem[k] = lsGet(k); });
@@ -79,7 +103,7 @@
   // Resolves true once saved, false if saving failed (onError has been told).
   function set(k, v) {
     mem[k] = v;
-    if (mode === 'idb') return write('kv', t => t.objectStore('kv').put(v, k)).then(told(k));
+    if (mode === 'idb') return write('kv', t => t.objectStore('kv').put(v, k)).then(ok => { if (ok && k === 'state') markIdb(); return told(k)(ok); });
     if (mode === 'ls') {
       try { localStorage.setItem(lsKey(k), JSON.stringify(v)); return Promise.resolve(told(k)(true)); } catch (e) { onError(e); }
     }

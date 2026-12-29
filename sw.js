@@ -1,6 +1,6 @@
 /* Stepwise service worker: makes the app work offline, and shows reminders.
    Network first (so updates show up), falling back to the cache when offline or slow. */
-const CACHE = 'stepwise-v27';
+const CACHE = 'stepwise-v28';
 const ASSETS = [
   './',
   './index.html',
@@ -54,8 +54,11 @@ const ASSETS = [
   './icons/badge.png'
 ];
 
+// All or nothing: if any file can't be fetched the update stops here, the old version keeps its full offline copy,
+// and the browser tries again later. 'reload' skips the browser's own cache, which GitHub Pages lets keep a file for
+// 10 minutes, so the new copy never gets files from the version before.
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => Promise.all(ASSETS.map(u => c.add(u).catch(() => null)))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -73,7 +76,7 @@ self.addEventListener('fetch', e => {
     const cache = await caches.open(CACHE);
     try {
       const res = await Promise.race([
-        fetch(req),
+        fetch(req, { cache: 'no-cache' }), // always asks the server if the file changed
         new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000))
       ]);
       // Pages opened with ?do=... (home-screen shortcuts) are the same page, so only the plain URL is cached.

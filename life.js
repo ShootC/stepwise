@@ -343,8 +343,8 @@
     if (rv.hard.trim()) answers.push({ q: 'What got in the way', a: rv.hard.trim() });
     if (rv.focus.trim()) answers.push({ q: 'Focus for next week', a: rv.focus.trim() });
     if (rv.change.trim()) answers.push({ q: 'What I will do differently', a: rv.change.trim() });
-    const done = () => { rv.step = RV_STEPS.length - 1; A.render(); window.scrollTo(0, 0); };
-    if (A.journal) A.journal.add({ kind: 'tool', title: 'Weekly review', ref: 'weekly-review', answers }).then(() => { rv.saved = 'Saved to your journal.'; done(); });
+    const run = rv, done = () => { run.step = RV_STEPS.length - 1; if (rv === run && A.view === 'review') { A.render(); window.scrollTo(0, 0); } };
+    if (A.journal) A.journal.add({ kind: 'tool', title: 'Weekly review', ref: 'weekly-review', answers }, run).then(() => { run.saved = 'Saved to your journal.'; done(); });
     else { rv.saved = 'Saved.'; done(); }
   }
 

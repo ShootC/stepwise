@@ -361,6 +361,20 @@
     s.v = 2;
     return s;
   }
+  // Takes in data saved by another tab, or by a notification button (sw.js). Habits that are still there keep being the
+  // same objects, because an open sheet or an Undo holds on to the habit it was opened for.
+  function adopt(o) {
+    const was = S, had = new Map(was.habits.map(h => [h.id, h])), now = normalize(o);
+    now.habits = now.habits.map(h => {
+      const old = had.get(h.id);
+      if (!old || old.kind !== h.kind) return h;
+      had.delete(h.id);
+      Object.keys(old).forEach(k => delete old[k]);
+      return Object.assign(old, h);
+    });
+    Object.keys(was).forEach(k => delete was[k]);
+    S = Object.assign(was, now);
+  }
   function migrateV1(o) {
     const s = { v: 2, setupDone: !!o.setupDone, news: o.setupDone ? 0 : 2 };
     ['wake', 'sleep', 'resetHour', 'reasons', 'pledge', 'stakes', 'partnerName', 'partnerPhone', 'rewardName', 'rewardCost', 'checkins', 'installDismissed']
@@ -1113,6 +1127,12 @@
     const end = level > to ? `<p class="small">At <b>${cash(to)}</b> a week you'd keep about <b>${cash(Math.round((level - to) * 52))}</b> a year.</p>` : '';
     return `${save}<ul class="pv-list">${rows.map(r => `<li><span>${fmtDay(r.k)}</span><b>${cash(r.m)} a week</b></li>`).join('')}</ul>${end}`;
   }
+  // Takes out one entry: that very one, or its twin if the data was read again since.
+  function dropEnt(h, e) {
+    let i = h.ents.indexOf(e);
+    if (i < 0) i = h.ents.findIndex(x => x.t === e.t && x.amt === e.amt && x.cat === e.cat && x.note === e.note);
+    if (i >= 0) h.ents.splice(i, 1);
+  }
   function spendModal(h) {
     let cat = h.cats[0];
     modal(`<h2>${glyph(h.icon)} Log ${esc(h.name.toLowerCase())}</h2>
@@ -1130,7 +1150,7 @@
       const e = { t: day >= today() ? Date.now() : dayStartTs(day) + 8 * 36e5, amt, cat, note: $('#sp-note').value.trim() };
       h.ents.push(e); h.ents.sort((a, b) => a.t - b.t); save(); buzz('tap'); closeModal(); render();
       const w = spendWeek(h, today());
-      toast(`${money(amt)} logged${w.budget != null ? ` · ${w.left >= 0 ? `${cash(w.left)} left` : `${cash(-w.left)} over`} this week` : ''}`, 'Undo', () => { h.ents = h.ents.filter(x => x !== e); save(); render(); });
+      toast(`${money(amt)} logged${w.budget != null ? ` · ${w.left >= 0 ? `${cash(w.left)} left` : `${cash(-w.left)} over`} this week` : ''}`, 'Undo', () => { dropEnt(h, e); save(); render(); });
     };
   }
   function clockEditorHTML(d) {
@@ -1886,7 +1906,7 @@
         <button class="ghost block" data-act="editPlan" data-h="${h.id}">✎ Change budget</button></div>
       ${weeks.length ? `<div class="card"><div class="lbl">By week (starting Monday)</div>${barsSVG(weeks, false, 'week')}<div class="legend"><span><i style="background:var(--c-ok)"></i>On budget</span><span><i style="background:var(--c-over)"></i>Over</span><span><i class="lg-tick"></i>Budget</span></div></div>` : ''}
       <div class="card"><div class="lbl">Where it goes · last 30 days</div>${cats.length ? cats.map(([c, v]) => `<div class="hb"><span>${esc(c)}</span><span class="trk"><i style="width:${(v / cmax * 100).toFixed(0)}%"></i></span><span class="n">${cash(Math.round(v))}</span></div>`).join('') : '<p class="muted small">Nothing logged yet.</p>'}</div>
-      <div class="card list-card"><div class="lbl" style="padding-top:4px">Recent</div>${recent.length ? recent.map(e => `<div class="hrow"><span class="grow"><b>${money(e.amt)}</b> · ${esc(e.cat)}<small>${esc(fmtDay(dayKey(e.t)))}${e.note ? ` · ${esc(e.note)}` : ''}</small></span><button class="x" data-act="spendDel" data-h="${h.id}" data-t="${e.t}" aria-label="Delete this entry">✕</button></div>`).join('') : '<p class="muted small">Nothing logged yet.</p>'}</div>
+      <div class="card list-card"><div class="lbl" style="padding-top:4px">Recent</div>${recent.length ? recent.map(e => `<div class="hrow"><span class="grow"><b>${money(e.amt)}</b> · ${esc(e.cat)}<small>${esc(fmtDay(dayKey(e.t)))}${e.note ? ` · ${esc(e.note)}` : ''}</small></span><button class="x" data-act="spendDel" data-h="${h.id}" data-t="${e.t}" data-i="${h.ents.indexOf(e)}" aria-label="Delete this entry">✕</button></div>`).join('') : '<p class="muted small">Nothing logged yet.</p>'}</div>
       ${ifThenCard(h)}
       ${settingsCard(h)}`;
   }
@@ -2484,9 +2504,10 @@
     tab: el => { curH = null; go(el.dataset.tab); },
     spendAdd: el => { const h = hOf(el); if (h) spendModal(h); },
     spendDel: el => {
-      const h = hOf(el), e = h && h.ents.find(x => String(x.t) === el.dataset.t);
-      if (!e) return;
-      h.ents = h.ents.filter(x => x !== e); save(); render();
+      // Entries for the same past day share a time, so the place in the list says which one.
+      const h = hOf(el), e = h && h.ents[+el.dataset.i];
+      if (!e || String(e.t) !== el.dataset.t) return render();
+      dropEnt(h, e); save(); render();
       toast(`Deleted ${money(e.amt)}`, 'Undo', () => { h.ents.push(e); h.ents.sort((a, b) => a.t - b.t); save(); render(); });
     },
     openHabit: el => { curH = el.dataset.h; go('habit'); },
@@ -2911,7 +2932,7 @@
   }
   // The first time a new version opens, save a copy of the data exactly as the last version left it, before
   // anything new runs. Bump VERSION with CACHE in sw.js on every release.
-  const VERSION = 27, VER_KEY = 'stepwise:version';
+  const VERSION = 28, VER_KEY = 'stepwise:version';
   function updateSnap() {
     let seen = 0;
     try { seen = num(localStorage.getItem(VER_KEY), 0); } catch (e) { /* ignore */ }
@@ -3183,7 +3204,7 @@
     DB.onChange(k => {
       // Another tab saved. Pick up its copy.
       if (k === 'state') {
-        S = normalize(DB.get('state') || fresh()); dirty(); _sc.clear();
+        adopt(DB.get('state') || fresh()); dirty(); _sc.clear();
         if (!modalOpen() && !isTyping()) render();
       }
       EXT.store.forEach(f => { try { f(k); } catch (e) { console.error(e); } });
@@ -3209,12 +3230,14 @@
     else EXT.dos.forEach(f => { try { f(want, q); } catch (e) { console.error(e); } });
   }
   function bootFailed(e) {
+    // Without the database there may be nothing to save a copy of; an empty file would only look like a backup.
+    const have = !!((DB && DB.get('state')) || lsJSON(KEY) || lsJSON(OLD_KEY));
     $('#view').innerHTML = `<div class="card" style="margin-top:40px"><h2>Stepwise couldn't open your data</h2>
-      <p class="muted">Nothing has been changed or deleted. Close the app completely and open it again. If this keeps happening, save a copy of your data so it's safe.</p>
-      <div class="row-btns"><button class="primary sm" id="bf-retry">Try again</button><button class="ghost sm" id="bf-save">Save a copy</button></div>
+      <p class="muted">Nothing has been changed or deleted. Close the app completely and open it again.${have ? " If this keeps happening, save a copy of your data so it's safe." : ' If this keeps happening, restart the phone. Please don\'t clear the app\'s data: that would delete it.'}</p>
+      <div class="row-btns"><button class="primary sm" id="bf-retry">Try again</button>${have ? '<button class="ghost sm" id="bf-save">Save a copy</button>' : ''}</div>
       <p class="muted small">${esc(String((e && e.message) || e))}</p></div>`;
     $('#bf-retry').onclick = () => location.reload();
-    $('#bf-save').onclick = () => {
+    if (have) $('#bf-save').onclick = () => {
       let st = null, j = null;
       try { st = DB && DB.get('state'); j = DB && DB.get('journal'); } catch (err) { /* ignore */ }
       const data = Object.assign({}, st || lsJSON(KEY) || lsJSON(OLD_KEY) || {});

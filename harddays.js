@@ -136,7 +136,7 @@
     if (sl.block) answers.push({ q: 'What got in the way', a: sl.block });
     if (p) answers.push({ q: 'My plan for next time', a: `If ${p.when}, then I will ${p.action}.` });
     const cur = sl;
-    A.journal.add({ kind: 'tool', title: 'After a slip', ref: 'slip', answers }).then(() => { cur.journaled = true; if (A.view === 'slip') A.render(); });
+    A.journal.add({ kind: 'tool', title: 'After a slip', ref: 'slip', answers }, cur).then(() => { cur.journaled = true; if (A.view === 'slip') A.render(); });
   }
 
   A.addView('slip', slipHTML, 'today');

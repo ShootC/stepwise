@@ -36,7 +36,7 @@
   };
 
   /* ---------- storage + crypto ---------- */
-  let store, entries, key = null, hiddenAt = 0, query = '', promptBump = 0, jdraft = null;
+  let store, entries, key = null, hiddenAt = 0, query = '', promptBump = 0, jdraft = null, waiting = [];
   function readStore() {
     store = A.db ? A.db.get('journal') : null;
     if (!store || typeof store !== 'object') store = { v: 1, enc: false, entries: [] };
@@ -45,7 +45,7 @@
   }
   readStore();
   A.onBoot(readStore); // the database has loaded by then
-  A.onStore(k => { if (k === 'journal') { readStore(); if (A.view === 'journal' && !A.modalOpen() && !A.isTyping()) A.render(); } });
+  A.onStore(k => { if (k === 'journal') { readStore(); addWaiting(); if (A.view === 'journal' && !A.modalOpen() && !A.isTyping()) A.render(); } });
   const forget = () => { A.db.del('journal'); try { localStorage.removeItem(JKEY); } catch (e) { /* ignore */ } readStore(); };
   const isLocked = () => !!store.enc && !entries;
   const hasPass = () => !!store.enc;
@@ -56,35 +56,52 @@
     const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
     return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: iter || ITER, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   }
-  async function writeNow() {
-    if (store.enc) {
-      if (!key || !entries) return;
-      const iv = crypto.getRandomValues(new Uint8Array(12));
-      const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(entries))));
-      store = { v: 1, enc: true, it: store.it || ITER, salt: store.salt, iv: b64(iv), data: b64(data) };
-    } else store = { v: 1, enc: false, entries };
-    A.db.set('journal', store);
-  }
+  // Saves run one at a time. What to save is fixed the moment persist() is called, so locking the journal right
+  // after can't empty it. The lock itself (store and key) only changes together with the entries it belongs to:
+  // as is { key, salt } for a new passcode, or { key: null } for none; without it the lock stays as it is.
+  // Resolves true once saved. A locked journal has nothing to save, so nothing is written.
   let chain = Promise.resolve();
-  const persist = () => (chain = chain.then(writeNow).catch(e => { console.error(e); toast('Could not save the journal'); }));
-  async function unlock(pass) {
+  function persist(as) {
+    if (!entries) return Promise.resolve(false);
+    const text = JSON.stringify(entries);
+    const p = chain.then(async () => {
+      const k = as ? as.key : store.enc ? key : null;
+      if (k) {
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(text)));
+        store = { v: 1, enc: true, it: as ? ITER : store.it || ITER, salt: as ? as.salt : store.salt, iv: b64(iv), data: b64(data) };
+      } else if (as || !store.enc) store = { v: 1, enc: false, entries: JSON.parse(text) };
+      else throw new Error('The journal has no key to save with');
+      key = k;
+      return A.db.set('journal', store);
+    }).catch(e => { console.error(e); toast('Could not save the journal'); return false; });
+    chain = p;
+    return p;
+  }
+  // One at a time, and after any save still running, so it always reads the newest entries.
+  let turn = Promise.resolve();
+  const unlock = pass => (turn = turn.then(() => unlockNow(pass)));
+  async function unlockNow(pass) {
+    await chain;
+    if (!isLocked()) return true;
     try {
       const k = await derive(pass, unb64(store.salt), store.it);
       const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(store.iv) }, k, unb64(store.data));
       entries = JSON.parse(new TextDecoder().decode(pt));
       if (!Array.isArray(entries)) entries = [];
       key = k;
-      return true;
     } catch (e) { return false; }
+    addWaiting();
+    return true;
   }
-  function lock() { if (store.enc) { entries = null; key = null; } }
+  // The key goes once any save still running is done with it.
+  function lock() { if (!store.enc) return; entries = null; chain = chain.then(() => { if (!entries) key = null; }); }
+  // Both resolve false, with nothing changed, if the journal was locked in the meantime.
   async function setPass(pass) {
     const salt = crypto.getRandomValues(new Uint8Array(16));
-    key = await derive(pass, salt, ITER);
-    store = { v: 1, enc: true, it: ITER, salt: b64(salt) };
-    await persist();
+    return persist({ key: await derive(pass, salt, ITER), salt: b64(salt) });
   }
-  async function removePass() { store = { v: 1, enc: false, entries: entries || [] }; key = null; await persist(); }
+  const removePass = () => persist({ key: null });
 
   /* ---------- entries ---------- */
   const newId = () => 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
@@ -92,16 +109,28 @@
     if (!isLocked()) return fn();
     unlockModal(fn);
   }
-  function addEntry(e) {
-    return new Promise(resolve => withUnlocked(() => {
-      const entry = Object.assign({ id: newId(), t: Date.now(), kind: 'free', text: '' }, e);
-      entries.push(entry);
-      persist();
-      const h = A.markDone('journal');
-      resolve(entry);
-      if (A.view === 'journal' || A.view === 'today') A.render();
-      toast(h ? 'Saved. Journal checked off for today ✓' : 'Saved to your journal');
-    }));
+  // An entry written while the journal is locked waits in memory (never on disk, where it would be readable)
+  // until the journal is unlocked, so cancelling the unlock doesn't lose it.
+  // run: the exercise or review it comes from. Saving that same one again while it waits replaces the earlier try.
+  // Resolves once saved, which can be much later, so callers check that what they saved is still on screen.
+  function addEntry(e, run) {
+    return new Promise(resolve => {
+      const as = JSON.stringify(e), same = waiting.find(w => (run ? w.run === run : w.as === as));
+      if (same) { same.as = as; Object.assign(same.entry, e); same.tell.push(resolve); }
+      else waiting.push({ as, run, entry: Object.assign({ id: newId(), t: Date.now(), kind: 'free', text: '' }, e), tell: [resolve] });
+      if (isLocked()) unlockModal(); else addWaiting();
+      if (isLocked() && A.view === 'journal') A.render();
+    });
+  }
+  function addWaiting() {
+    if (!waiting.length || isLocked()) return;
+    const list = waiting; waiting = [];
+    list.forEach(w => entries.push(w.entry));
+    persist();
+    const h = list.some(w => dayKey(w.entry.t) === today()) ? A.markDone('journal') : null;
+    list.forEach(w => w.tell.forEach(f => f(w.entry)));
+    if (A.view === 'journal' || A.view === 'today') A.render();
+    toast(h ? 'Saved. Journal checked off for today ✓' : 'Saved to your journal');
   }
   function streak() {
     if (!entries || !entries.length) return 0;
@@ -137,6 +166,7 @@
     const inp = $('#jp-in');
     setTimeout(() => inp && inp.focus(), 60);
     const go = async () => {
+      if ($('#jp-ok').disabled) return; // Enter pressed twice
       $('#jp-ok').disabled = true;
       const ok = await unlock(inp.value);
       if (!ok) { $('#jp-ok').disabled = false; inp.value = ''; return toast('That passcode is not right'); }
@@ -208,8 +238,11 @@
       if (a.length < 4) return toast('Use at least 4 characters');
       if (a !== b) return toast("Those don't match");
       $('#ps-ok').disabled = true;
-      await setPass(a);
-      closeModal(); A.render(); toast('Journal locked with your passcode');
+      const save = async () => {
+        if (!(await setPass(a))) return isLocked() ? unlockModal(save) : closeModal();
+        closeModal(); A.render(); toast('Journal locked with your passcode');
+      };
+      withUnlocked(save);
     };
   }
 
@@ -218,6 +251,7 @@
     return `<div class="hdr"><div><div class="eyebrow">${esc(fmtDay(today()))}</div><h1>Journal</h1></div></div>
       <div class="card center lockcard">${A.ico('🔒', 'xl')}<h2>Your journal is locked</h2>
         <p class="muted small">Enter your passcode to read and write.</p>
+        ${waiting.length ? `<p class="warnmsg">${waiting.length === 1 ? '1 entry is' : `${waiting.length} entries are`} waiting to be saved. Unlock before you close the app to keep ${waiting.length === 1 ? 'it' : 'them'}.</p>` : ''}
         <input id="jl-in" type="password" autocomplete="current-password" placeholder="Passcode" style="margin:8px 0">
         <button class="primary block" data-act="jUnlock">Unlock</button>
         <button class="ghost sm" style="margin-top:14px" data-act="jForgot">Forgot it?</button></div>`;
@@ -263,11 +297,11 @@
       A.render();
     },
     jForgot: () => confirmModal('Forgot your passcode?', '<p>There is no way to recover it. The only option is to delete the locked journal and start a new one. Your habits and everything else stay.</p>', 'Delete journal', () => {
-      forget(); A.render(); toast('Journal deleted. You can start fresh.');
+      forget(); toast('Journal deleted. You can start fresh.'); addWaiting(); A.render();
     }, true),
     jPassSet: () => passModal(false),
     jPassChange: () => withUnlocked(() => passModal(true)),
-    jPassRemove: () => withUnlocked(() => confirmModal('Remove the passcode?', '<p>Your entries will be stored without encryption on this phone.</p>', 'Remove', async () => { await removePass(); A.render(); toast('Passcode removed'); }))
+    jPassRemove: () => withUnlocked(() => confirmModal('Remove the passcode?', '<p>Your entries will be stored without encryption on this phone.</p>', 'Remove', () => withUnlocked(async () => { if (await removePass()) { A.render(); toast('Passcode removed'); } })))
   });
   document.addEventListener('input', e => {
     if (e.target.id === 'j-search') {
@@ -287,15 +321,15 @@
   A.addBackup({
     key: 'journal',
     get: () => (store.enc ? store : { v: 1, enc: false, entries: entries || [] }),
-    set: v => { if (v && typeof v === 'object') { A.db.set('journal', v); readStore(); } }
+    set: v => { if (v && typeof v === 'object') { A.db.set('journal', v); readStore(); addWaiting(); } }
   });
-  A.onReset(forget);
+  A.onReset(() => { waiting = []; forget(); });
 
   // The day sheet: entries written that day. While the journal is locked, just say so.
   if (A.addDayInfo) A.addDayInfo(k => {
     if (isLocked()) return [{ icon: '🔒', t: 'Journal is locked', s: 'Unlock it in Journal to see entries from this day' }];
     return (entries || []).filter(e => e && isFinite(e.t) && dayKey(e.t) === k).sort((a, b) => a.t - b.t)
-      .map(e => ({ icon: '📓', t: `${fmtTime(e.t)} · ${e.title || KIND[e.kind] || 'Entry'}`, s: String(e.text || (Array.isArray(e.answers) ? e.answers.map(a => a.a).join(' · ') : '')).replace(/s+/g, ' ').slice(0, 90), act: 'jOpen', data: { id: e.id } }));
+      .map(e => ({ icon: '📓', t: `${fmtTime(e.t)} · ${e.title || KIND[e.kind] || 'Entry'}`, s: String(e.text || (Array.isArray(e.answers) ? e.answers.map(a => a.a).join(' · ') : '')).replace(/\s+/g, ' ').slice(0, 90), act: 'jOpen', data: { id: e.id } }));
   });
   A.journal = { add: addEntry, write: editor, isLocked, hasPass, prompt: todaysPrompt, count: () => (entries ? entries.length : null),
     // When each entry was written (milestones in progress.js); null while the journal is locked.
