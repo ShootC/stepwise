@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Data-safety tests. Runs the real app in a headless Edge or Chrome with made-up data: real IndexedDB, real
+/* Data-safety and right-result tests. Runs the real app in a headless Edge or Chrome with made-up data: real IndexedDB, real
    service worker, no packages to install. Every test gets its own server and its own empty browser profile, and
    they all run at the same time.
    Usage: node scripts/test-app.mjs [folder of the app to test] [part of a test name]
@@ -218,8 +218,8 @@ test('journal: an entry written before the auto-lock survives cancelling the unl
   const p = await use(app());
   const r = await p.run(async () => {
     await T.setPass('pass-1'); await T.until(async () => (await T.disk('journal')).enc, 'the passcode');
-    Stepwise.run('jFree'); const ta = T.q('#j-text'); ta.value = 'Do not lose me'; ta.dispatchEvent(new Event('input', { bubbles: true }));
-    T.away(6); await T.tap('#j-ok');
+    T.away(6); await T.wait(300); // locked now; a lesson's question can still be answered
+    Stepwise.journal.write({}); const ta = T.q('#j-text'); ta.value = 'Do not lose me'; ta.dispatchEvent(new Event('input', { bubbles: true })); await T.tap('#j-ok');
     const asked = !!T.q('#jp-in'); await T.tap('#modal-root .ghost[data-act=closeModal]'); await T.wait(300);
     const screen = T.q('#view').innerText;
     const plain = JSON.stringify([await T.disk('journal'), await T.disk('state'), { ...localStorage }]).includes('Do not lose me');
@@ -308,7 +308,7 @@ test('journal: an edit made before the auto-lock is saved after unlocking', asyn
   const r = await p.run(async () => {
     await T.setPass('pass-1'); await T.until(async () => (await T.disk('journal')).enc, 'the passcode');
     Stepwise.run('jOpen', { id: 'j2' }); await T.tap('#jv-edit'); const ta = T.q('#j-text'); ta.value = 'Second, edited'; ta.dispatchEvent(new Event('input', { bubbles: true }));
-    T.away(6); await T.tap('#j-ok'); await T.sheetPass('pass-1'); await T.wait(400);
+    T.away(6); await T.sheetPass('pass-1'); await T.tap('#j-ok'); await T.wait(400);
     Stepwise.run('jLock'); await T.unlock('pass-1'); return T.texts();
   });
   assert.deepEqual(r, [TEXTS[0], 'Second, edited']);
@@ -438,6 +438,304 @@ test('logging: "Add several" saved after a reminder button was tapped is kept', 
   assert.deepEqual(r, { n: 3, day: 1 });
 });
 
+/* ---------- right results (v29) ---------- */
+// Stops the app's clock at a set time and lets it run from there. T.skew and T.away still move it.
+const at = (p, iso) => p.before(`{ const R = Date, off = ${new Date(iso).getTime()} - R.now(); window.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } }; }`);
+const plus = (k, n) => { const d = new Date(k + 'T12:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const WED = '2026-06-17T12:00'; // a Wednesday
+async function appAt(iso, s, j, opts) { const p = await open(opts); await at(p, iso); await p.seed(Object.assign({ v: 2, setupDone: true, news: 2, resetHour: 4 }, s), j || journal()); await p.load(); return p; }
+const build = (o = {}) => Object.assign({ id: 'read', tpl: 'buildOther', kind: 'build', type: 'min', name: 'Reading', unit: 'min', units: 'min', quick: 10, created: '2026-01-05', days: {},
+  plans: [{ start: '2026-01-05', from: 20, to: 20, step: 0, every: 14, perWeek: 2, grow: 'goal', goal: 20 }] }, o);
+const plan = (start, dows, o = {}) => Object.assign({ on: true, start, auto: false, tpl: [{ from: start, slots: dows.map(d => ({ id: 's' + d, h: 'read', dow: d, part: 'eve' })), spots: [] }], weeks: {}, opt: { read: { ask: false } }, synced: start }, o);
+const streakOf = p => p.run(() => Stepwise.calc.buildStreak(Stepwise.H('read')));
+const confirm = p => p.run(async () => { await T.tap('#cm-ok'); await T.wait(300); });
+
+test('streaks: turning the week plan off and on again changes no streak', async use => {
+  const h = build(), pl = plan('2026-04-06', [0, 3]);
+  // Ten weeks: the full version on Mondays, the short one on Thursdays, and in one week Thursday was let go.
+  for (let i = 0; i < 10; i++) { const m = plus('2026-04-06', 7 * i); h.days[m] = 20; if (i !== 4) h.days[plus(m, 3)] = 5; else pl.weeks[m] = { gone: ['s3'], short: [], mv: {}, part: {} }; }
+  h.days['2026-06-15'] = 20;
+  const p = await use(appAt(WED, { habits: [h], planner: pl })), was = await streakOf(p);
+  assert.deepEqual(was, { n: 10, unit: 'week' });
+  await p.run(() => Stepwise.run('plOff')); await confirm(p);
+  assert.deepEqual(await streakOf(p), was, 'after turning it off');
+  await p.load();
+  assert.deepEqual(await streakOf(p), was, 'after opening the app again');
+  // Three weeks without a plan: a short day is only a short day then. Turning the plan back on doesn't rewrite them.
+  const off = await p.run(async () => { T.skew += 21 * 864e5; const h = Stepwise.H('read'); ['2026-06-18', '2026-06-22', '2026-06-25', '2026-06-29', '2026-07-02'].forEach((k, i) => { h.days[k] = i === 2 ? 5 : 20; }); Stepwise.save(); return Stepwise.calc.buildStreak(h); });
+  await p.run(async () => { Stepwise.run('plEdit', { from: 'today' }); Stepwise.run('plSave'); await T.wait(200); });
+  assert.equal((await p.run(() => Stepwise.S.planner.on)), true);
+  assert.deepEqual(await streakOf(p), off, 'after turning it on again');
+});
+
+test('streaks: taking a habit out of the week plan keeps its streak', async use => {
+  const h = build(), pl = plan('2026-04-06', [0, 3]);
+  for (let i = 0; i < 10; i++) { const m = plus('2026-04-06', 7 * i); h.days[m] = 20; h.days[plus(m, 3)] = 5; }
+  pl.tpl.push({ from: '2026-06-16', slots: [{ id: 'x', h: 'walk', dow: 1, part: 'am' }], spots: [] });
+  const p = await use(appAt(WED, { habits: [h, build({ id: 'walk', name: 'Walk' })], planner: pl }));
+  assert.deepEqual(await streakOf(p), { n: 10, unit: 'week' });
+});
+
+test('streaks: days let go on a daily habit neither add nor break', async use => {
+  const h = build({ plans: [{ start: '2026-05-04', from: 20, to: 20, step: 0, every: 14, perWeek: 7, grow: 'goal', goal: 20 }] });
+  const pl = plan('2026-05-04', [0, 1, 2, 3, 4, 5, 6], { weeks: { '2026-06-08': { gone: ['s3', 's4', 's5'], short: [], mv: {}, part: {} } } });
+  for (let k = '2026-06-01'; k < '2026-06-17'; k = plus(k, 1)) if (!['2026-06-11', '2026-06-12', '2026-06-13'].includes(k)) h.days[k] = 20;
+  const p = await use(appAt(WED, { habits: [h], planner: pl }));
+  assert.deepEqual(await streakOf(p), { n: 13, unit: 'day' });
+  // Two days missed without letting them go still end it.
+  await p.run(() => { delete Stepwise.H('read').days['2026-06-09']; delete Stepwise.H('read').days['2026-06-10']; Stepwise.save(); });
+  assert.deepEqual(await streakOf(p), { n: 3, unit: 'day' });
+});
+
+test('streaks: a week plan streak goes on past 12 weeks', async use => {
+  const h = build(), pl = plan('2026-01-05', [0, 3]);
+  // Every week: Monday's block moved to Tuesday and done as a short version, Thursday let go.
+  for (let i = 0; i < 23; i++) { const m = plus('2026-01-05', 7 * i); h.days[plus(m, 1)] = 5; pl.weeks[m] = { gone: ['s3'], short: ['s0'], mv: { s0: { day: plus(m, 1), part: 'eve', n: 1, at: m, from: m, seen: true, did: false } }, part: {} }; }
+  const p = await use(appAt(WED, { habits: [h], planner: pl }));
+  await p.run(async () => { Stepwise.go('today'); Stepwise.save(); await T.wait(300); });
+  await p.load();
+  assert.deepEqual(await streakOf(p), { n: 23, unit: 'week' });
+});
+
+// The real worker code, run in the page on the app's own database. Taps a notification's button, or shows one.
+const WORKER = `window.W = (async () => {
+  const on = {}, sent = [], shown = [], opened = [];
+  const self = { addEventListener: (k, f) => { on[k] = f; }, location, registration: { scope: location.origin + '/', showNotification: async (t, o) => { shown.push({ t, ...o }); } }, clients: { matchAll: async () => [], openWindow: async u => { opened.push(u); } }, skipWaiting() {} };
+  const net = async (u, o) => { if (!/127.0.0.1:9\\//.test(u)) return fetch(u, o); sent.push({ to: u.split('/').pop(), ...JSON.parse(o.body) }); return new Response('{}'); };
+  new Function('self', 'fetch', await (await fetch('/sw.js')).text())(self, net);
+  const fire = async (k, e) => { let w; on[k]({ waitUntil: p => { w = p; }, ...e }); await w; await T.wait(100); };
+  return { sent, shown, opened, tap: (r, at, action) => fire('notificationclick', { action, notification: { close() {}, data: { r, at, url: './' } } }), push: (r, at) => fire('push', { data: { json: () => ({ r, at }) } }) };
+})();`;
+const PUSH = rems => ({ id: 'dev', token: 'tok', server: 'http://127.0.0.1:9', goals: { read: 20 }, sent: JSON.stringify([rems, {}, 'UTC', 4, 'https://push.example']), endpoint: 'https://push.example', at: 0, err: null });
+async function notes(iso, s, push) {
+  const p = await appAt(iso, s);
+  await p.run(async pu => { await Stepwise.db.set('push', pu); }, push);
+  await p.load();
+  // The app passes on what finishes each habit's week when it opens (a version before v29 doesn't).
+  await p.run(async () => { for (let i = 0; i < 120 && !((await T.disk('push')) || {}).weeks; i++) await T.wait(25); });
+  await p.run(`async () => { ${WORKER} await window.W; }`);
+  return p;
+}
+const ms = iso => new Date(iso).getTime();
+
+test('reminders: Done on yesterday\'s reminder logs yesterday', async use => {
+  const p = await use(notes('2026-06-17T08:00', { habits: [build({ type: 'check', days: {} }), build({ id: 'walk', name: 'Walk', days: { '2026-06-16': 5 } })] }, PUSH([])));
+  const r = await p.run(async (late, now) => { const w = await window.W; await w.tap('h:read', late, 'done'); await w.tap('h:walk', late, 'add'); const a = (await T.disk('state')).habits.map(h => h.days); await w.tap('h:read@420', now, 'done'); return [a, (await T.disk('state')).habits[0].days]; }, ms('2026-06-16T21:00'), ms('2026-06-17T07:00'));
+  assert.deepEqual(r, [[{ '2026-06-16': 1 }, { '2026-06-16': 15 }], { '2026-06-16': 1, '2026-06-17': 1 }]);
+});
+
+test('reminders: a reminder that arrives the next day says which day it is about', async use => {
+  const p = await use(notes('2026-06-17T08:00', { habits: [build({ days: { '2026-06-17': 20 }, remind: { t: '21:00', days: [0, 1, 2, 3, 4, 5, 6] } })] }, PUSH([])));
+  const r = await p.run(async (late, now) => { const w = await window.W; await w.push('h:read', late); await w.push('h:read', now); return w.shown.map(n => [n.body, n.actions.length]); }, ms('2026-06-16T21:00'), ms('2026-06-17T07:30'));
+  assert.match(r[0][0], /Tuesday/); assert.doesNotMatch(r[0][0], /today/i); assert.equal(r[0][1], 2);
+  assert.match(r[1][0], /Done for today/);
+});
+
+test('reminders: clocking out from yesterday\'s reminder doesn\'t clock out today', async use => {
+  const h = { id: 'work', tpl: 'work', kind: 'clock', name: 'Work', created: '2026-01-05', workdays: [1, 2, 3, 4, 5], days: {}, plans: [{ start: '2026-01-05', from: 1080, to: 1080, step: 0, every: 7 }] };
+  const p = await use(notes('2026-06-17T08:00', { habits: [h] }, PUSH([])));
+  const r = await p.run(async (late, now) => { const w = await window.W; await w.tap('c:work', late, 'clockout'); const a = Object.keys((await T.disk('state')).habits[0].days); const o = w.opened.length; await w.tap('c:work', now, 'clockout'); return [a, o, Object.keys((await T.disk('state')).habits[0].days)]; }, ms('2026-06-16T17:30'), ms('2026-06-17T07:30'));
+  assert.deepEqual(r, [[], 1, ['2026-06-17']]);
+});
+
+test('reminders: Done from a reminder that meets the weekly goal stops the rest of that week', async use => {
+  const rems = [{ r: 'ci', t: 1260, d: 127 }, { r: 'h:read@600', t: 600, d: 127 }, { r: 'h:read@1200', t: 1200, d: 127 }];
+  const go = async days => {
+    const p = await use(notes(WED, { habits: [build({ quick: 20, days, remind: { t: '10:00', times: ['10:00', '20:00'], days: [0, 1, 2, 3, 4, 5, 6] } })] }, PUSH(rems)));
+    return p.run(async now => { const w = await window.W; await w.tap('h:read@600', now, 'add'); const s = w.sent.filter(x => x.to === 'sync').pop(); T.skew += 864e5; await w.push('h:read@600', Date.now()); return { rems: s && s.rems.length, done: s && s.done, body: w.shown.pop().body }; }, ms('2026-06-17T11:00'));
+  };
+  const met = await go({ '2026-06-15': 20 });
+  assert.deepEqual(met.done, { 'h:read@600': '2026-06-21', 'h:read@1200': '2026-06-21' });
+  assert.equal(met.rems, 3); assert.match(met.body, /goal.*week|week.*goal/i);
+  const not = await go({});
+  assert.deepEqual(not.done, { 'h:read@600': '2026-06-17', 'h:read@1200': '2026-06-17' }, 'only today is done');
+  assert.doesNotMatch(not.body, /week/i);
+});
+
+test('weekly review: after midnight on Monday it is still about the week that just ended', async use => {
+  for (const [now, week] of [['2026-06-22T01:00', 'Jun 15'], ['2026-06-22T09:00', 'Jun 15'], ['2026-06-19T01:00', 'Jun 8'], ['2026-06-19T09:00', 'Jun 15']]) {
+    const p = await use(appAt(now, { habits: [build()] }));
+    const r = await p.run(async () => { Stepwise.run('reviewStart'); return T.q('#view .eyebrow').innerText; });
+    assert.match(r, new RegExp(week, 'i'), `${now}: ${r}`);
+  }
+});
+
+const cut = o => Object.assign({ id: 'soda', tpl: 'cutOther', kind: 'cut', name: 'Soda', unit: 'soda', units: 'sodas', created: '2026-06-01', baseline: 5, phase: 'plan', money: { kind: 'each', price: 2, tax: 0 }, ts: [], plans: [{ start: '2026-06-01', level: 5, target: 0, mode: 'date', quitDate: '2026-06-01', holds: [] }] }, o);
+test('archived: time in the archive is not success, money saved or time free', async use => {
+  const spend = { id: 'out', tpl: 'eatout', kind: 'spend', name: 'Eating out', created: '2026-06-01', baseline: 70, plans: [{ start: '2026-06-01', from: 70, to: 70, step: 0, every: 14 }], ents: [] };
+  const p = await use(appAt(WED, { habits: [cut(), spend] }));
+  const nums = () => p.run(() => { const C = Stepwise.calc, h = Stepwise.H('soda'), t = Stepwise.today(); return { saved: C.savings(h).money, days: C.cutStreak(h).total, streak: C.cutStreak(h).cur, spend: Math.round(C.spendSavings(Stepwise.H('out'))), month: Math.round(Stepwise.progress.savedByDay('2026-06-01', t).reduce((s, x) => s + x[1], 0)) }; });
+  const was = await nums();
+  assert.deepEqual(was, { saved: 160, days: 16, streak: 16, spend: 160, month: 320 });
+  for (const id of ['soda', 'out']) { await p.run(h => Stepwise.run('archive', { h }), id); await confirm(p); }
+  await p.run(() => { T.skew += 60 * 864e5; Stepwise.run('unarchive', { h: 'soda' }); Stepwise.run('unarchive', { h: 'out' }); });
+  assert.deepEqual(await nums(), was, 'restored 60 days later');
+  const free = await p.run(() => (Date.now() - Stepwise.calc.quitSince(Stepwise.H('soda'))) / 864e5);
+  assert.ok(free < 1.1, `free for ${free} days`);
+  await p.load(); await p.run(() => { T.skew += 62 * 864e5; });
+  const later = await nums();
+  assert.deepEqual([later.saved, later.days, later.streak], [180, 18, 18], 'and it counts again from then on');
+  const ms = await p.run(() => Stepwise.progress.reachedIn('2026-06-01', '2026-12-31').map(m => m.x).filter(x => /free/i.test(x)));
+  assert.ok(!ms.some(x => /month|30 days/i.test(x)), String(ms));
+});
+
+test('journal: an open entry closes when the journal locks itself', async use => {
+  const p = await use(app());
+  const r = await p.run(async k => {
+    await T.setPass('pass-1'); await T.until(async () => (await T.disk('journal')).enc, 'the passcode'); const out = [];
+    const see = async f => { f(); await T.wait(60); const a = /My secret/.test(T.q('#modal-root').innerHTML); T.away(6); await T.wait(400); const b = /My secret/.test(document.body.innerHTML); await T.unlock('pass-1'); out.push([a, b]); };
+    await see(() => Stepwise.run('jOpen', { id: 'j1' }));
+    await see(() => Stepwise.run('dayOpen', { k }));
+    // A quick look at another app doesn't close anything.
+    Stepwise.run('jOpen', { id: 'j1' }); T.away(2); await T.wait(300); out.push(/My secret/.test(T.sheet()));
+    // Deleting with the question still open: asks for the passcode, and only then deletes.
+    T.q('#jv-del').click(); await T.wait(50); T.away(6); await T.wait(300);
+    const ok = T.q('#cm-ok'); if (ok) { ok.click(); await T.wait(300); } if (T.q('#jp-in')) await T.sheetPass('pass-1'); else await T.unlock('pass-1');
+    await T.wait(300); Stepwise.go('journal'); out.push(T.texts().includes('Second entry')); return out;
+  }, keyOf(Date.now() - 1000));
+  assert.deepEqual(r, [[true, false], [true, false], true, true]);
+});
+
+test('journal: a half-written entry is hidden by the auto-lock and comes back after unlocking', async use => {
+  const p = await use(app());
+  const r = await p.run(async () => {
+    await T.setPass('pass-1'); await T.until(async () => (await T.disk('journal')).enc, 'the passcode');
+    const type = v => { const ta = T.q('#j-text'); ta.value = v; ta.dispatchEvent(new Event('input', { bubbles: true })); }, seen = v => document.body.innerHTML.includes(v) || [...document.querySelectorAll('textarea')].some(x => x.value.includes(v));
+    Stepwise.run('jFree'); type('Half a thought'); T.away(6); await T.wait(400); const hidden = !seen('Half a thought');
+    const asked = !!T.q('#jp-in'); Stepwise.closeModal(); await T.wait(300); const note = /not finished|unfinished/i.test(T.q('#view').innerText);
+    await T.unlock('pass-1'); await T.until(() => T.q('#j-text'), 'the editor'); const back = T.q('#j-text').value;
+    type('Half a thought, finished'); await T.tap('#j-ok'); await T.wait(300);
+    return { hidden, asked, note, back, texts: T.texts(), plain: JSON.stringify([await T.disk('journal'), { ...localStorage }]).includes('Half a') };
+  });
+  assert.deepEqual([r.hidden, r.asked, r.note, r.back, r.plain], [true, true, true, 'Half a thought', false]);
+  assert.equal(r.texts.filter(t => t === 'Half a thought, finished').length, 1);
+});
+
+const snapsOf = `new Promise(res => { const r = indexedDB.open('stepwise'); r.onsuccess = () => { const g = r.result.transaction('snaps').objectStore('snaps').getAll(); g.onsuccess = () => { r.result.close(); res(g.result); }; }; })`;
+test('journal: setting a passcode also locks the journal in the copies on this phone', async use => {
+  const p = await use(app());
+  const r = await p.run(`async () => {
+    const all = () => ${snapsOf}; await T.until(async () => (await all()).length >= 1, 'a daily copy');
+    const plain = async () => (await all()).filter(s => JSON.stringify(s).includes('My secret')).length, before = await plain(), n = (await all()).length;
+    await T.setPass('pass-1'); await T.until(async () => (await T.disk('journal')).enc, 'the passcode'); await T.until(async () => !(await plain()), 'the copies to be locked');
+    const after = (await all()).length, id = (await all())[0].id;
+    // Going back to that copy still works, with the same passcode.
+    Stepwise.run('snapPick', { id }); await T.wait(300); const ok = T.q('#cm-ok'); if (ok) ok.click(); await T.wait(900);
+    const opened = await T.unlock('pass-1'); return { before, n, after, opened, texts: T.texts() };
+  }`);
+  assert.ok(r.before >= 1); assert.equal(r.after, r.n, 'no copy is deleted'); assert.ok(r.opened);
+  assert.deepEqual(r.texts, TEXTS);
+});
+
+test('journal: copies left open by an earlier version are locked at the next unlock', async use => {
+  const p = await use(app());
+  await p.run(async () => { await T.setPass('pass-1'); await T.until(async () => (await T.disk('journal')).enc, 'the passcode'); await T.wait(500); });
+  await p.run(`async () => { await new Promise(res => { const r = indexedDB.open('stepwise'); r.onsuccess = () => { const t = r.result.transaction(['snaps', 'kv'], 'readwrite'), g = t.objectStore('kv').get('snapIndex'); g.onsuccess = () => { t.objectStore('kv').put([...(g.result || []), { id: 'reset:5', kind: 'reset', day: '2026-01-01', t: 5, info: {} }], 'snapIndex'); t.objectStore('snaps').put({ id: 'reset:5', data: { v: 2, setupDone: true, habits: [], extras: { journal: { v: 1, enc: false, entries: [{ id: 'o', t: 5, text: 'Old secret' }] } } } }); }; t.oncomplete = () => { r.result.close(); res(); }; }; }); }`);
+  await p.load();
+  const r = await p.run(`async () => { const all = () => ${snapsOf}; const has = async () => JSON.stringify(await all()).includes('Old secret'); const was = await has(); await T.unlock('pass-1'); await T.until(async () => !(await has()), 'the old copy to be locked'); return [was, (await all()).some(s => s.id === 'reset:5' && s.data.setupDone && s.data.extras.journal.enc)]; }`);
+  assert.deepEqual(r, [true, true]);
+});
+
+const typeIn = (p, sel, v) => p.run(async (s, x) => { const el = T.q(s); el.value = x; el.dispatchEvent(new Event('input', { bubbles: true })); await T.wait(60); }, sel, v);
+test('reviews: weekly answers are still there after leaving or closing the app', async use => {
+  const p = await use(appAt('2026-06-21T12:00', { habits: [build()] }));
+  await p.run(async () => { Stepwise.run('reviewStart'); await T.tap('[data-act=rvNext]'); });
+  await typeIn(p, '[data-rv=well]', 'Walked every day');
+  const left = await p.run(async () => { Stepwise.go('today'); Stepwise.run('reviewStart'); return (T.q('[data-rv=well]') || {}).value; });
+  assert.equal(left, 'Walked every day', 'after going to another screen');
+  await p.load();
+  const back = await p.run(async () => { Stepwise.run('reviewStart'); const v = (T.q('[data-rv=well]') || {}).value; for (let i = 0; i < 8 && !/Review done/.test(T.q('#view').innerText); i++) { await T.tap('[data-act=rvNext]'); await T.wait(100); }
+    await T.wait(200); const kept = (await T.disk('journal')).entries.some(e => JSON.stringify(e).includes('Walked every day')); Stepwise.run('rvExit'); Stepwise.run('reviewStart'); return { v, kept, fresh: /Your week/.test(T.q('#view').innerText), drafts: JSON.stringify(await T.disk('drafts') || '').includes('Walked') }; });
+  assert.deepEqual(back, { v: 'Walked every day', kept: true, fresh: true, drafts: false });
+});
+
+test('reviews: with a journal passcode, unfinished answers are never saved unlocked', async use => {
+  const p = await use(appAt('2026-06-21T12:00', { habits: [build()] }));
+  const disk = () => p.run(`async () => JSON.stringify([await T.disk('drafts') || null, await T.disk('state'), { ...localStorage }, await ${snapsOf}])`);
+  await p.run(async () => { Stepwise.run('reviewStart'); await T.tap('[data-act=rvNext]'); });
+  await typeIn(p, '[data-rv=well]', 'Private thing');
+  await p.run(async () => { await T.setPass('pass-1'); await T.until(async () => (await T.disk('journal')).enc, 'the passcode'); await T.wait(300); });
+  assert.ok(!(await disk()).includes('Private thing'), 'after setting a passcode');
+  await p.run(async () => { Stepwise.run('reviewStart'); });
+  await typeIn(p, '[data-rv=hard]', 'Another private thing');
+  assert.ok(!/rivate thing/.test(await disk()));
+  const v = await p.run(async () => { Stepwise.go('today'); Stepwise.run('reviewStart'); return [T.q('[data-rv=well]').value, T.q('[data-rv=hard]').value]; });
+  assert.deepEqual(v, ['Private thing', 'Another private thing']);
+});
+
+test('reviews: monthly answers are still there after leaving or closing the app', async use => {
+  const p = await use(appAt('2026-06-03T12:00', { habits: [build()] }));
+  const toText = () => p.run(async () => { Stepwise.run('mrStart'); for (let i = 0; i < 8 && !T.q('[data-mr=proud]'); i++) { if (T.q('[data-act=mrWbSkip]')) await T.tap('[data-act=mrWbSkip]'); else await T.tap('[data-act=mrNext]'); } return T.q('[data-mr=proud]').value; });
+  assert.equal(await toText(), '');
+  await typeIn(p, '[data-mr=proud]', 'Kept going');
+  await p.run(() => Stepwise.go('today'));
+  assert.equal(await p.run(() => { Stepwise.run('mrStart'); return (T.q('[data-mr=proud]') || {}).value; }), 'Kept going');
+  await p.load();
+  assert.equal(await p.run(() => { Stepwise.run('mrStart'); return (T.q('[data-mr=proud]') || {}).value; }), 'Kept going');
+});
+
+test('streaks: what was done or let go today still counts after changing the plan today', async use => {
+  const mk = () => { const h = build(), pl = plan('2026-04-06', [0, 2]); for (let i = 0; i < 10; i++) { const m = plus('2026-04-06', 7 * i); h.days[m] = 20; h.days[plus(m, 2)] = 20; } h.days['2026-06-15'] = 20; h.days['2026-06-17'] = 5; return { habits: [h, build({ id: 'walk', name: 'Walk' })], planner: pl }; };
+  const next = p => p.run(() => { T.skew += 7 * 864e5; Stepwise.save(); return Stepwise.calc.buildStreak(Stepwise.H('read')).n; });
+  const a = await use(appAt(WED, mk()));
+  assert.equal((await streakOf(a)).n, 11);
+  await a.run(() => Stepwise.run('plOff')); await confirm(a);
+  assert.equal((await streakOf(a)).n, 11, 'turned off'); assert.equal(await next(a), 11, 'a week after turning it off');
+  const b = await use(appAt(WED, mk()));
+  await b.run(async () => { // out of every day in the editor, with Walk in its place
+    Stepwise.run('plEdit', { from: 'today' });
+    for (const d of [0, 2]) { Stepwise.run('plCell', { d, p: 'eve' }); await T.wait(40); for (const h of ['read', 'walk']) { await T.tap(`[data-act=plCellH][data-h=${h}]`); } await T.tap('[data-act=plCellDone]'); await T.wait(260); }
+    Stepwise.run('plSave'); await T.wait(200);
+  });
+  assert.deepEqual(await b.run(() => Stepwise.S.planner.tpl.at(-1).slots.map(s => s.h)), ['walk', 'walk']);
+  assert.equal((await streakOf(b)).n, 11, 'taken out'); assert.equal(await next(b), 11, 'a week after taking it out');
+});
+
+test('reminders: "Going to bed" the next morning opens the app instead', async use => {
+  const h = { id: 'sl', tpl: 'sleep', kind: 'sleep', name: 'Sleep', created: '2026-06-01', plans: [], days: {} };
+  const p = await use(notes('2026-06-17T08:00', { habits: [h] }, PUSH([])));
+  const r = await p.run(async late => { const w = await window.W; await w.tap('h:sl', late, 'bed'); const a = Object.keys((await T.disk('state')).habits[0].days).length; T.skew -= 9 * 36e5; await w.tap('h:sl', late, 'bed'); return [a, w.opened.length, Object.keys((await T.disk('state')).habits[0].days)]; }, ms('2026-06-16T22:30'));
+  assert.deepEqual(r, [0, 1, ['2026-06-16']]);
+});
+
+test('journal: a half-written lesson answer needs the passcode, and is saved once', async use => {
+  const p = await use(app());
+  for (const closed of [false, true]) {
+    const r = await p.run(async closed => {
+      if (!Stepwise.journal.hasPass()) { await T.setPass('pass-1'); await T.until(async () => (await T.disk('journal')).enc, 'the passcode'); } await T.wait(300);
+      const o = { prompt: 'What now?', ref: 'l' + closed, kind: 'lesson', title: 'Lesson' }, text = 'Half secret ' + closed;
+      Stepwise.journal.write(o); const ta = T.q('#j-text'); ta.value = text; ta.dispatchEvent(new Event('input', { bubbles: true }));
+      if (closed) { Stepwise.closeModal(); await T.wait(260); } T.away(6); await T.wait(300); Stepwise.closeModal(); await T.wait(300);
+      Stepwise.journal.write(o); await T.wait(100); const seen = !!T.q('#j-text'), asked = !!T.q('#jp-in');
+      if (!asked) return { seen, asked };
+      await T.sheetPass('pass-1'); const back = (await T.until(() => T.q('#j-text'), 'the editor')).value; await T.tap('#j-ok'); await T.wait(300);
+      Stepwise.run('jLock'); await T.unlock('pass-1'); await T.wait(300);
+      return { seen, asked, back: back === text, n: T.texts().filter(t => t.includes(text)).length, open: Stepwise.modalOpen() };
+    }, closed);
+    assert.deepEqual(r, { seen: false, asked: true, back: true, n: 1, open: false }, `closed first: ${closed}`);
+  }
+});
+
+test('reviews: unfinished answers need the passcode once the journal has locked', async use => {
+  const p = await use(appAt('2026-06-21T12:00', { habits: [build()] }));
+  await p.run(async () => { await T.setPass('pass-1'); await T.until(async () => (await T.disk('journal')).enc, 'the passcode'); Stepwise.run('reviewStart'); await T.tap('[data-act=rvNext]'); });
+  await typeIn(p, '[data-rv=well]', 'Private thing');
+  const r = await p.run(async () => { Stepwise.go('today'); T.away(6); Stepwise.run('reviewStart'); await T.wait(100); const seen = !!T.q('[data-rv=well]'), asked = !!T.q('#jp-in'); if (asked) await T.sheetPass('pass-1'); await T.wait(300); return [seen, asked, (T.q('[data-rv=well]') || {}).value]; });
+  assert.deepEqual(r, [false, true, 'Private thing']);
+});
+
+test('archived: good habits and budgets pick up where they were', async use => {
+  const daily = build({ id: 'd', created: '2026-06-01', plans: [{ start: '2026-06-01', from: 20, to: 20, step: 0, every: 14, perWeek: 7 }] }), weekly = build({ id: 'w', created: '2026-06-01', plans: [{ start: '2026-06-01', from: 20, to: 20, step: 0, every: 14, perWeek: 5 }] });
+  const out = { id: 'out', tpl: 'eatout', kind: 'spend', name: 'Eating out', created: '2026-06-01', baseline: 70, plans: [{ start: '2026-06-01', from: 70, to: 70, step: 0, every: 14 }], ents: [{ t: ms('2026-06-15T13:00'), amt: 50 }] };
+  for (let k = '2026-06-01'; k < '2026-06-17'; k = plus(k, 1)) { daily.days[k] = 20; weekly.days[k] = 20; }
+  const p = await use(appAt(WED, { habits: [daily, weekly, out] }));
+  for (const id of ['d', 'w', 'out']) { await p.run(h => Stepwise.run('archive', { h }), id); await confirm(p); }
+  const r = await p.run(() => { const C = Stepwise.calc; T.skew += 10 * 864e5; ['d', 'w', 'out'].forEach(h => Stepwise.run('unarchive', { h })); Stepwise.H('d').days['2026-06-27'] = 20; ['2026-06-27', '2026-06-28'].forEach(k => { Stepwise.H('w').days[k] = 20; }); Stepwise.save(); T.skew += 2 * 864e5;
+    return { daily: C.buildStreak(Stepwise.H('d')).n, weekly: C.buildStreak(Stepwise.H('w')).n, week: C.spendWeek(Stepwise.H('out'), '2026-06-15').budget }; });
+  // Monday 29 June. Two days of the week of 15 June and two of the week of 22 June weren't in the archive.
+  assert.deepEqual(r, { daily: 17, weekly: 4, week: 20 });
+});
+
 /* ---------- run ---------- */
 let failed = 0;
 const t0 = Date.now(), queue = tests.slice(), done = new Map();
@@ -454,7 +752,7 @@ async function worker() {
     for (const p of pages) await p.close();
   }
 }
-await Promise.all(Array.from({ length: 6 }, worker));
+await Promise.all(Array.from({ length: Math.max(4, Math.min(10, os.cpus().length - 2)) }, worker));
 for (const t of tests) { const e = done.get(t); console.log(e ? `  FAIL ${t.name}\n       ${String(e.message).split('\n').slice(0, 12).join('\n       ')}` : `  ok   ${t.name} (${t.s} s)`); }
 console.log(`\n${tests.length - failed} passed, ${failed} failed (${((Date.now() - t0) / 1000).toFixed(1)} s) in ${ROOT}`);
 const gone = new Promise(r => browser.on('exit', r));

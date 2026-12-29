@@ -155,12 +155,26 @@
     return r ? r.data : null;
   }
 
+  // Changes the data inside saved copies: fn gets one copy's data and resolves to the new data, or null to leave it.
+  // Resolves true once every copy has been looked at and every change is saved.
+  async function snapEdit(fn) {
+    if (mode !== 'idb') return true;
+    let ok = true;
+    for (const { id } of snapIndex()) {
+      const data = await fn(await snapGet(id));
+      if (!data) continue;
+      // Only if the copy is still there: it may have been dropped in the meantime.
+      ok = await write('snaps', t => { const ss = t.objectStore('snaps'), r = ss.getKey(id); r.onsuccess = () => { if (r.result !== undefined) ss.put({ id, data }); }; }) && ok;
+    }
+    return ok;
+  }
+
   async function estimate() {
     try { return navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null; } catch (e) { return null; }
   }
 
   window.StepwiseDB = {
-    init, get, set, del, snap, snapGet, snapClear, estimate,
+    init, get, set, del, snap, snapGet, snapEdit, snapClear, estimate,
     snaps: () => snapIndex().slice(),
     has: k => mem[k] != null,
     mode: () => mode,

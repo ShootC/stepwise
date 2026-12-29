@@ -151,6 +151,9 @@
 
   /* ---------- shopping list ---------- */
   const up = (n, to) => Math.max(to, Math.ceil((n - to * .08) / to) * to);
+  // Pounds to buy, never less than needed. Amounts read in quarters up to 3 lb, then halves, then whole pounds,
+  // so round up to one of those: 3¼ would read as 3.
+  const pounds = n => { const s = n > 10.02 ? 1 : n > 3.02 ? .5 : .25; return `${frac(Math.ceil((n - .02) / s) * s)} lb`; };
   // What to buy for an amount in grams, in the way a store sells it.
   function buy(d, g) {
     const u = d.b;
@@ -162,8 +165,8 @@
     const n = g / d.u[u];
     if (u === 'each') return String(up(n, 1));
     if (u === 'can') { const c = up(n, 1); return `${c} ${c > 1 ? 'cans' : 'can'} (${d.can})`; }
-    if (u === 'lb') return n < .45 ? `${up(n * 16, 1)} oz` : `${frac(up(n, .25))} lb`;
-    if (u === 'oz') return n >= 24 ? `${frac(up(n / 16, .25))} lb` : `${up(n, 1)} oz`;
+    if (u === 'lb') return n < .45 ? `${up(n * 16, 1)} oz` : pounds(n);
+    if (u === 'oz') return n >= 24 ? pounds(n / 16) : `${up(n, 1)} oz`;
     if (u === 'clove') { const c = up(n, 1); return `${c} ${c > 1 ? 'cloves' : 'clove'}`; }
     if (u === 'slice') { const c = up(n, 1); return `${c} ${c > 1 ? 'slices' : 'slice'}`; }
     if (u === 'tbsp') { if (n < 4) return `${up(n, .5) % 1 ? frac(up(n, .5)) : up(n, .5)} tbsp`; }

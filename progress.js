@@ -23,7 +23,13 @@
   // per(k): the day's number, or null when the day doesn't count. mode 'avg' is a daily average; 'week' is a
   // 7-day total (scaled up when fewer days count). up: whether higher is better. time: minutes after midnight.
   function spendDays(h) { const m = {}; h.ents.forEach(e => { const k = dayKey(e.t); m[k] = (m[k] || 0) + e.amt; }); return m; }
+  // Days in the archive don't count.
   function metric(h) {
+    const m = metricOf(h);
+    if (m && h.away) { const per = m.per; m.per = k => (C.awayOn(h, k) ? null : per(k)); }
+    return m;
+  }
+  function metricOf(h) {
     // Sleep schedule (sleep.js) brings its own: time in bed a night, plus the usual bedtime (also).
     if (h.kind === 'sleep') return A.sleep ? A.sleep.metric(h) : null;
     if (h.kind === 'cut') {
@@ -287,7 +293,9 @@
           // Free time: every run between slips since quit day, so a slip ends a run but never undoes one.
           const q0 = dayStartTs(q), runs = [];
           let s = q0;
-          for (const x of h.ts) { if (x <= q0 - DAY) continue; if (x <= q0) { s = x; continue; } runs.push([s, x]); s = x; }
+          // Time in the archive ends a run too, and the next one starts when the habit comes back.
+          const ends = h.ts.map(x => [x, x]).concat((h.away || []).map(a => [dayStartTs(a.from), dayStartTs(a.to)])).sort((a, b) => a[0] - b[0]);
+          for (const [x, y] of ends) { if (y <= q0 - DAY) continue; if (x <= q0) { s = Math.max(s === q0 ? y : s, y); continue; } if (x > s) runs.push([s, x]); s = Math.max(s, y); }
           runs.push([s, now]);
           let nextFree = null;
           FREE.forEach(([n, label], j) => {
@@ -361,8 +369,8 @@
     const sd = spends.map(spendDays), end = b < yesterday() ? b : yesterday(), out = [];
     for (let k = a; k <= end; k = addDays(k, 1)) {
       let v = 0;
-      cuts.forEach(h => { if (k >= h.plans[0].start) v += (h.baseline - A.countOn(h, k)) * C.perUnit(h); });
-      spends.forEach((h, j) => { if (k >= h.plans[0].start) v += h.baseline / 7 - (sd[j][k] || 0); });
+      cuts.forEach(h => { if (k >= h.plans[0].start && !C.awayOn(h, k)) v += (h.baseline - A.countOn(h, k)) * C.perUnit(h); });
+      spends.forEach((h, j) => { if (k >= h.plans[0].start && !C.awayOn(h, k)) v += h.baseline / 7 - (sd[j][k] || 0); });
       out.push([k, v]);
     }
     return out;

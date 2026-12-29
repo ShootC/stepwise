@@ -338,6 +338,9 @@
       if (!isObj(o.days)) o.days = {};
       if (kind === 'clock' && !Array.isArray(o.workdays)) o.workdays = [1, 2, 3, 4, 5];
     }
+    // Archived before v29, which didn't note the day: count it as archived from now.
+    if (o.archived && !o.archivedAt) o.archivedAt = today();
+    if (o.away) o.away = Array.isArray(o.away) ? o.away.filter(a => a && a.from && a.to) : [];
     if (!o.created) {
       const c = [];
       if (o.plans[0]) c.push(o.plans[0].start);
@@ -534,6 +537,13 @@
     return { allowed, next };
   }
 
+  /* ---------- time in the archive ---------- */
+  // Nothing is logged while a habit is archived, so those days are neither a success nor a miss. h.away lists the
+  // spans, { from: the day it was archived, to: the day it came back }, and h.archivedAt is set while it's there.
+  const awayOn = (h, k) => !!(h.archived && h.archivedAt && k >= h.archivedAt) || (h.away || []).some(a => k >= a.from && k < a.to);
+  const awayIn = (h, ws, from) => [0, 1, 2, 3, 4, 5, 6].filter(i => { const d = addDays(ws, i); return d >= from && awayOn(h, d) && !loggedOn(h, d); }).length;
+  const loggedOn = (h, k) => (h.kind === 'cut' ? countOn(h, k) > 0 : h.kind === 'spend' ? h.ents.some(e => dayKey(e.t) === k) : !!(h.days && h.days[k]));
+
   /* ---------- cut habits: money + streaks ---------- */
   function perUnit(h) {
     const m = h.money || {}, tax = 1 + num(m.tax) / 100;
@@ -549,7 +559,7 @@
     const first = h.plans[0] && h.plans[0].start, t = today(), pu = perUnit(h);
     let avoided = 0;
     if (first && first <= t && h.baseline > 0) {
-      for (let k = first; k < t; k = addDays(k, 1)) avoided += h.baseline - countOn(h, k);
+      for (let k = first; k < t; k = addDays(k, 1)) if (!awayOn(h, k)) avoided += h.baseline - countOn(h, k);
       if (h.pace) avoided += Math.max(0, h.baseline * dayFrac() - countOn(h, t));
     }
     return { avoided: Math.round(avoided), money: avoided * pu };
@@ -558,7 +568,7 @@
   function dayResults(h) {
     const out = [], first = h.plans[0] && h.plans[0].start, t = today();
     if (!first) return out;
-    for (let k = first; k < t; k = addDays(k, 1)) { const L = limitFor(h, k), c = countOn(h, k); out.push({ k, L, c, ok: c <= L }); }
+    for (let k = first; k < t; k = addDays(k, 1)) { if (awayOn(h, k)) continue; const L = limitFor(h, k), c = countOn(h, k); out.push({ k, L, c, ok: c <= L }); }
     return out;
   }
   function cutStreak(h) {
@@ -570,13 +580,15 @@
   function freeDaysThisWeek(h) {
     const t = today();
     let n = 0;
-    for (let k = weekStart(t); k < t; k = addDays(k, 1)) if (k >= h.created && countOn(h, k) === 0) n++;
+    for (let k = weekStart(t); k < t; k = addDays(k, 1)) if (k >= h.created && !awayOn(h, k) && countOn(h, k) === 0) n++;
     return n;
   }
   const freeWord = h => (isAlcohol(h) ? 'dry days' : 'days with none');
   function quitSince(h) {
     const p = curPlan(h), qs = p ? dayStartTs(quitKey(p)) : Date.now(), lp = lastTs(h);
-    return lp != null && lp > qs - DAY ? lp : qs;
+    // Time in the archive doesn't count as time free: it starts again on the day the habit came back.
+    const back = (h.away || []).reduce((m, a) => Math.max(m, dayStartTs(a.to)), 0);
+    return Math.max(back, lp != null && lp > qs - DAY ? lp : qs);
   }
 
   /* ---------- clock habit (work) ---------- */
@@ -602,13 +614,14 @@
     for (let i = 1; i <= 14; i++) {
       const k = addDays(t, -i);
       if (k < h.created) break;
+      if (awayOn(h, k)) continue;
       const s = clockStatus(h, k);
       if (isWorkday(h, k)) { wd++; if (s === 'ok') ok++; }
       const m = outMin(h, k);
       if (m != null && isWorkday(h, k)) { sum += m; n++; }
     }
     let run = clockHit(clockStatus(h, t)) && clockStatus(h, t) !== 'off' ? 1 : 0;
-    for (let k = addDays(t, -1); k >= h.created; k = addDays(k, -1)) { if (clockHit(clockStatus(h, k))) run++; else break; }
+    for (let k = addDays(t, -1); k >= h.created; k = addDays(k, -1)) { if (awayOn(h, k)) continue; if (clockHit(clockStatus(h, k))) run++; else break; }
     return { wd, ok, avg: n ? sum / n : null, run };
   }
 
@@ -637,7 +650,8 @@
     // Blocks let go in a week plan (planner.js) come off that week's target. off: there was nothing left to do.
     let less = 0;
     for (const f of EXT.less) { try { less += Math.max(0, Number(f(h, ws)) || 0); } catch (e) { /* ignore */ } }
-    const target = Math.max(0, Math.min(g.perWeek, avail) - less);
+    const away = h.away ? awayIn(h, ws, start) : 0;
+    const target = Math.max(0, Math.min(g.perWeek, avail - away) - less);
     const days = [];
     let hits = 0, open = 0;
     for (let i = 0; i < 7; i++) {
@@ -647,7 +661,7 @@
       days.push({ k: d, hit, v: d <= t ? valOn(h, d) : 0, fut: d > t, today: d === t, pre: d < start });
     }
     const left = Math.max(0, target - hits);
-    return { hits, perWeek: target, full: g.perWeek, on: target > 0 && hits >= target, off: target === 0 && less > 0, days, left, reachable: left <= open };
+    return { hits, perWeek: target, full: g.perWeek, on: target > 0 && hits >= target, off: target === 0 && less + away > 0, days, left, reachable: left <= open };
   }
   function buildStreak(h) {
     const t = today(), start = h.plans[0] ? h.plans[0].start : t, g = goalFor(h, t);
@@ -655,7 +669,7 @@
     if (g.perWeek >= 7) {
       let n = hitOn(h, t) ? 1 : 0, miss = 0;
       for (let k = addDays(t, -1); k >= start; k = addDays(k, -1)) {
-        if (hitOn(h, k)) { n++; miss = 0; } else if (++miss >= 2) break;
+        if (hitOn(h, k)) { n++; miss = 0; } else if (letGo(h, k)) continue; else if (++miss >= 2) break;
       }
       return { n, unit: 'day' };
     }
@@ -670,7 +684,7 @@
   const streakText = s => (s.n ? `${plural(s.n, s.unit)} streak` : 'No streak yet');
   function missedYesterday(h) {
     const t = today(), y = addDays(t, -1), g = goalFor(h, t);
-    return !!g && g.perWeek >= 7 && h.plans[0] && h.plans[0].start <= y && !hitOn(h, y) && !hitOn(h, t);
+    return !!g && g.perWeek >= 7 && h.plans[0] && h.plans[0].start <= y && !hitOn(h, y) && !letGo(h, y) && !hitOn(h, t);
   }
   function addVal(h, k, d) {
     const v = Math.max(0, valOn(h, k) + d);
@@ -698,27 +712,32 @@
     const ws = weekStart(k), start = h.plans[0] ? h.plans[0].start : ws;
     const b = budgetFor(h, ws < start ? start : ws);
     const avail = 7 - clamp(daysBetween(ws, start), 0, 7);
-    const budget = b == null ? null : Math.round(b * avail / 7 * 100) / 100;
+    const away = h.away ? awayIn(h, ws, start) : 0;
+    const budget = b == null ? null : Math.round(b * (avail - away) / 7 * 100) / 100;
     const spent = spentOn(h, ws, addDays(ws, 6));
-    return { ws, budget, spent, left: budget == null ? 0 : budget - spent, on: budget != null && spent <= budget, partial: avail < 7 };
+    return { ws, budget, spent, left: budget == null ? 0 : budget - spent, on: budget != null && spent <= budget, partial: avail - away < 7 };
   }
   function spendSavings(h) {
     const first = h.plans[0] && h.plans[0].start, t = today();
     if (!first || first >= t || !(h.baseline > 0)) return 0;
-    return h.baseline / 7 * daysBetween(first, t) - spentOn(h, first, addDays(t, -1));
+    let days = 0, spent = 0;
+    for (let k = first; k < t; k = addDays(k, 1)) if (!awayOn(h, k)) days++;
+    for (const e of h.ents) { const k = dayKey(e.t); if (k >= first && k < t && !awayOn(h, k)) spent += e.amt; }
+    return h.baseline / 7 * days - spent;
   }
+  const weekAway = (h, ws) => [0, 1, 2, 3, 4, 5, 6].every(i => awayOn(h, addDays(ws, i)));
   function spendStats(h) {
     const t = today(), start = h.plans[0] ? h.plans[0].start : t, cur = weekStart(t);
     let ok = 0, total = 0, run = 0, sum = 0, n = 0;
-    for (let ws = weekStart(start); ws < cur; ws = addDays(ws, 7)) { const w = spendWeek(h, ws); total++; if (w.on) { ok++; run++; } else run = 0; }
-    for (let i = 1; i <= 4; i++) { const ws = addDays(cur, -7 * i); if (ws < weekStart(start)) break; sum += spendWeek(h, ws).spent; n++; }
+    for (let ws = weekStart(start); ws < cur; ws = addDays(ws, 7)) { if (weekAway(h, ws)) continue; const w = spendWeek(h, ws); total++; if (w.on) { ok++; run++; } else run = 0; }
+    for (let i = 1; i <= 4; i++) { const ws = addDays(cur, -7 * i); if (ws < weekStart(start)) break; if (weekAway(h, ws)) continue; sum += spendWeek(h, ws).spent; n++; }
     return { ok, total, run, avg: n ? sum / n : null };
   }
 
   /* ---------- weekly summaries and suggestions (used by the weekly review) ---------- */
   function weekSummary(h, ws) {
     const t = today(), days = [];
-    for (let i = 0; i < 7; i++) { const d = addDays(ws, i); if (d <= t && d >= h.created) days.push(d); }
+    for (let i = 0; i < 7; i++) { const d = addDays(ws, i); if (d <= t && d >= h.created && !awayOn(h, d)) days.push(d); }
     if (!days.length) return null;
     if (!BASE[h.kind]) return kcall(h, 'week', ws, days);
     if (h.kind === 'cut') {
@@ -1404,7 +1423,7 @@
     const k = today(), y = addDays(k, -1), items = [];
     let stakes = '';
     active().forEach(h => {
-      if (h.created > y) return;
+      if (h.created > y || awayOn(h, y)) return;
       if (h.kind === 'cut') {
         const L = limitFor(h, y), c = countOn(h, y);
         if (L == null) return;
@@ -1445,7 +1464,7 @@
     const line = over ? `<b>${cash(w.spent - w.budget)} over</b> this week's budget. Log it anyway.` : `<b>${cash(w.left)}</b> left · ${plural(daysLeft, 'day')} to go this week`;
     return `<div class="hc${over ? ' over' : ''}"><div class="hc-row"><button class="hc-main" data-act="openHabit" data-h="${h.id}">${head(`${cash(w.spent)} of ${cash(w.budget)}`)}
       <div class="hbar"><i data-k="bar:${h.id}" style="width:${(clamp(pct, 0, 1) * 100).toFixed(1)}%;background:${color}"></i></div>
-      <div class="hc-s ${over ? 'badc' : ''}">${line}</div>${spentOn(h, k) > 0 || w.partial ? `<div class="hc-s">${[spentOn(h, k) > 0 ? `Today: ${cash(spentOn(h, k))}` : '', w.partial ? 'First week, budget scaled to the days left' : ''].filter(Boolean).join(' · ')}</div>` : ''}</button>
+      <div class="hc-s ${over ? 'badc' : ''}">${line}</div>${spentOn(h, k) > 0 || w.partial ? `<div class="hc-s">${[spentOn(h, k) > 0 ? `Today: ${cash(spentOn(h, k))}` : '', w.partial ? 'Part of a week, budget scaled to its days' : ''].filter(Boolean).join(' · ')}</div>` : ''}</button>
       <button class="plus cut" data-act="spendAdd" data-h="${h.id}" aria-label="Log spending">+$</button></div></div>`;
   }
   // A row of figures in one card, split by thin lines: [[value HTML, label], ...]
@@ -1455,6 +1474,8 @@
   // Good habits that count on day d, by the same rule as the old "x of y done" chip.
   // A week plan (planner.js) can say a habit is due only on the days it's planned, and when its block is done.
   function planOn(h, d) { for (const f of EXT.plan) { try { const r = f(h, d); if (r) return r; } catch (e) { /* ignore */ } } return null; }
+  // A day let go in the week plan, or spent in the archive: it neither adds to a streak nor breaks it.
+  const letGo = (h, d) => { if (awayOn(h, d)) return true; const r = planOn(h, d); return !!(r && r.off); };
   const doneOn = (h, d) => { const r = planOn(h, d); return r ? !!r.done : hitOn(h, d); };
   const dueOn = (builds, d) => builds.filter(h => { const r = planOn(h, d); if (r) return !!r.due; const g = goalFor(h, d); return g && (g.perWeek >= 7 || hitOn(h, d) || !weekInfo(h, d).on); });
   function arcRing(frac, size, sw, key) {
@@ -2369,7 +2390,7 @@
   }
   // The whole day: every habit, the check-in, then what the other screens add (urges beaten, lessons, journal...).
   function dayHTML(k) {
-    const t = today(), hs = active().filter(h => h.created <= k), first = active().reduce((m, h) => (h.created < m ? h.created : m), t);
+    const t = today(), hs = active().filter(h => h.created <= k && (!awayOn(h, k) || loggedOn(h, k))), first = active().reduce((m, h) => (h.created < m ? h.created : m), t);
     const due = dueOn(hs.filter(h => h.kind === 'build'), k), dn = due.filter(h => doneOn(h, k)).length;
     const rows = hs.map(h => { const x = dayOf(h, k); return x ? `<button class="hrow" data-act="dayHabit" data-h="${h.id}">${ico(h.icon)}<span class="grow"><b>${esc(h.name)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${dayTag(x)}</button>` : ''; }).join('');
     const ci = S.checkins[k] || {}, cis = CI_ROWS.filter(r => ci[r.f] >= 1 && ci[r.f] <= 5);
@@ -2696,10 +2717,10 @@
     archive: el => {
       const h = hOf(el);
       confirmModal(`Archive ${h.name}?`, '<p>It disappears from Today but keeps its history. You can restore it from the Habits tab.</p>', 'Archive', () => {
-        h.archived = true; delete S.timers[h.id]; S.habits.forEach(x => { if (x.link === h.id) x.link = null; }); save(); curH = null; go('habits');
+        h.archived = true; h.archivedAt = today(); delete S.timers[h.id]; S.habits.forEach(x => { if (x.link === h.id) x.link = null; }); save(); curH = null; go('habits');
       });
     },
-    unarchive: el => { const h = hOf(el); h.archived = false; save(); render(); toast(`${h.name} restored`); },
+    unarchive: el => { const h = hOf(el), t = today(); if (h.archivedAt && h.archivedAt < t) h.away = (h.away || []).concat({ from: h.archivedAt, to: t }); delete h.archivedAt; h.archived = false; save(); render(); toast(`${h.name} restored`); },
     delHabit: el => {
       const h = hOf(el);
       confirmModal(`Delete ${h.name} for good?`, '<p>This permanently deletes the habit and all of its history from this phone. It cannot be undone.</p>', 'Delete', () => {
@@ -2932,7 +2953,7 @@
   }
   // The first time a new version opens, save a copy of the data exactly as the last version left it, before
   // anything new runs. Bump VERSION with CACHE in sw.js on every release.
-  const VERSION = 28, VER_KEY = 'stepwise:version';
+  const VERSION = 29, VER_KEY = 'stepwise:version';
   function updateSnap() {
     let seen = 0;
     try { seen = num(localStorage.getItem(VER_KEY), 0); } catch (e) { /* ignore */ }
@@ -3133,7 +3154,7 @@
     slipFacts, unlogCut, trigFor: h => TRIG[h.trig] || TRIG.generic, ifThenFor,
     weekSummary, suggestFor, smsLink, totalSaved, cash,
     // The app's own sums, for the progress screen and reviews (progress.js, reviews.js). Read-only.
-    calc: { perUnit, savings, spendSavings, sched, quitKey, curPlan, planFor, stepInfo, quitSince, outMin, isWorkday, uWord, bUnit, buildStreak, cutStreak, spendWeek, budgetFor, trackStart, isAlcohol, amtText },
+    calc: { perUnit, savings, spendSavings, sched, quitKey, curPlan, planFor, stepInfo, quitSince, outMin, isWorkday, uWord, bUnit, buildStreak, cutStreak, spendWeek, budgetFor, trackStart, isAlcohol, amtText, awayOn },
     setGoal(id, v, fixed, days) { setGoal(H(id), v, fixed, days); },
     // A new kind of habit (sleep.js). def holds that kind's own parts, each optional except editor and preview:
     // draft(d, tpl), fromHabit(h, d), errors(d, preview), commit(h, d, pushPlan), editor(d), preview(d), card(h),
@@ -3165,7 +3186,7 @@
 
   /* ---------- start-up ---------- */
   // Opening the database starts right away. boot() waits for the page and the other scripts too.
-  const dbReady = DB ? DB.init(['state', 'journal', 'snapIndex', 'push', 'remlog', 'cloud']) : Promise.reject(new Error('store.js did not load'));
+  const dbReady = DB ? DB.init(['state', 'journal', 'snapIndex', 'push', 'remlog', 'cloud', 'drafts']) : Promise.reject(new Error('store.js did not load'));
   dbReady.catch(() => {});
   async function boot() {
     try {

@@ -26,7 +26,7 @@
   const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const DSHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const KIND = { off: 'Night off', flex: 'Flex' };
-  const KEEP_WEEKS = 12;
+  const KEEP_WEEKS = 260; // five years: streaks look back at what was moved, let go and done as a short version
   const CHECK = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
   const isDay = k => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k);
@@ -55,12 +55,20 @@
   }
   const versions = () => arr(P().tpl).filter(v => v && isDay(v.from)).sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
   const isOn = () => !!P().on && isDay(P().start) && versions().length > 0;
+  // The plan decides how a day went only while it was on, and past days keep the plan they had: turning it off, or
+  // taking a habit out, changes nothing about them. p.offAt is the day it was turned off, p.gaps the earlier times.
+  const hadPlan = () => isDay(P().start) && versions().length > 0 && (!!P().on || isDay(P().offAt));
+  const gaps = () => arr(P().gaps).filter(g => g && isDay(g.from) && isDay(g.to)).concat(!P().on && isDay(P().offAt) ? [{ from: P().offAt, to: '9999-12-31' }] : []);
+  const planRuled = k => hadPlan() && k >= P().start && !gaps().some(g => k >= g.from && k < g.to);
+  // The rest of the week it was turned off in keeps its blocks, so days let go in that week still count as let go.
+  const inGap = k => gaps().some(g => k > addDays(weekStart(g.from), 6) && k < g.to);
   function verOn(k) { let v = null; for (const x of versions()) if (x.from <= k) v = x; return v; }
   const latest = () => { const v = versions(); return v[v.length - 1] || null; };
   const live = id => { const h = A.H(id); return h && !h.archived && h.kind === 'build' ? h : null; };
   const cleanSlots = v => arr(v && v.slots).filter(s => s && s.id && s.h && s.dow >= 0 && s.dow <= 6 && PI[s.part] != null);
   const cleanSpots = v => arr(v && v.spots).filter(s => s && s.dow >= 0 && s.dow <= 6 && PI[s.part] != null && KIND[s.kind]);
-  const slotsOn = k => { const d = dowOf(k); return cleanSlots(verOn(k)).filter(s => s.dow === d && live(s.h)); };
+  // p.held: blocks already done or let go on the day the plan was changed. They stay on that day.
+  const slotsOn = k => { const d = dowOf(k), held = isObj(P().held) ? arr(P().held[k]) : []; return cleanSlots(verOn(k)).concat(cleanSlots({ slots: held })).filter(s => s.dow === d && live(s.h)); };
   const spotsOn = k => { const d = dowOf(k); return cleanSpots(verOn(k)).filter(s => s.dow === d); };
   // The habits in the plan now (or in the version that starts later, if that's the newest).
   const nowVer = () => verOn(today()) || latest();
@@ -105,11 +113,11 @@
     newDay();
     if (memo.has(ws)) return memo.get(ws);
     const out = [];
-    if (isOn()) {
+    if (hadPlan()) {
       const start = P().start, w = wkR(ws), mvs = isObj(w.mv) ? w.mv : {}, seen = new Set(), end = addDays(ws, 6);
       for (let i = 0; i < 7; i++) {
         const day = addDays(ws, i);
-        if (day < start) continue;
+        if (day < start || inGap(day)) continue;
         slotsOn(day).forEach((s, j) => {
           if (seen.has(s.id)) return; // a plan change moved this slot later in the week: it keeps its first place
           seen.add(s.id);
@@ -208,7 +216,6 @@
       if (!to && p.auto !== false) to = spotsFor(b, { auto: true })[0] || null;
       if (to) { place(b, to, true); changed = true; }
     });
-    // Keep the last 12 weeks.
     const old = addDays(ws, -7 * KEEP_WEEKS);
     if (isObj(p.weeks)) Object.keys(p.weeks).forEach(k => { if (k < old) { delete p.weeks[k]; changed = true; } });
     if (refreshNext()) changed = true;
@@ -371,11 +378,14 @@
       <button class="hrow pl-wk" data-act="plWeek"><span class="grow"><b>${esc(weekLine(ws))}</b></span><span class="muted small">Week plan</span><span class="chev" aria-hidden="true">›</span></button></div>`;
   });
   A.ownToday(h => owns(h));
-  A.planLess((h, ws) => (isOn() && owns(h) ? blocks(ws).filter(b => b.h.id === h.id && b.gone).length : 0));
+  A.planLess((h, ws) => blocks(ws).filter(b => b.h.id === h.id && b.gone).length);
   A.planDay((h, d) => {
-    if (!isOn() || d < P().start || !owns(h)) return null;
-    const mine = blocks(weekStart(d)).filter(b => b.h.id === h.id && !b.gone && b.day === d);
-    return { due: mine.length > 0, done: mine.length > 0 && mine.every(b => b.done) };
+    if (!planRuled(d) && !(hadPlan() && gaps().some(g => g.from === d))) return null;
+    const all = blocks(weekStart(d)).filter(b => b.h.id === h.id && b.day === d), mine = all.filter(b => !b.gone);
+    if (!all.length && !cleanSlots(verOn(d)).some(s => s.h === h.id)) return null; // not in the plan that day
+    // The day it was turned off, only what was already done or let go still counts.
+    if (!planRuled(d) && !all.some(b => b.done || b.gone)) return null;
+    return { due: mine.length > 0, done: mine.length > 0 && mine.every(b => b.done), off: all.length > 0 && !mine.length };
   });
   // The offer, once: for anyone with a few good habits who hasn't planned a week yet.
   A.addTodayCard(() => {
@@ -591,8 +601,12 @@
     const slots = ed.slots.filter(s => live(s.h));
     if (!slots.length) return toast('Put at least one habit on a day first');
     const p = PW(), t = today();
+    const kept = blocks(weekStart(t)).filter(b => b.base === t && (b.done || b.gone) && !slots.some(s => s.dow === dowOf(t) && s.h === b.h.id));
+    if (kept.length) p.held = Object.assign({}, isObj(p.held) ? p.held : {}, { [t]: kept.map(b => ({ id: b.id, h: b.h.id, dow: dowOf(t), part: b.basePart })) });
     p.tpl = versions().filter(v => v.from < t).concat({ from: t, slots: slots.map(s => ({ id: s.id, h: s.h, dow: s.dow, part: s.part })), spots: ed.spots.map(s => ({ dow: s.dow, part: s.part, kind: s.kind })) });
     if (!isDay(p.start)) p.start = t;
+    if (!p.on && isDay(p.offAt) && p.offAt < t) p.gaps = arr(p.gaps).concat({ from: p.offAt, to: t });
+    delete p.offAt;
     p.on = true;
     delete p.no;
     p.auto = ed.auto;
@@ -730,13 +744,17 @@
   // A planned habit's reminder waits until the day of its next open block: the last day to skip, or '' for none.
   function skipUntil(h, k) {
     if (!owns(h)) return '';
-    const open = d => {
-      const ws = weekStart(d);
-      if (ws <= weekStart(today())) return blocks(ws).some(b => b.h.id === h.id && b.day === d && !b.gone && !b.done);
-      return slotsOn(d).some(s => s.h === h.id);
-    };
-    for (let i = 0; i < 14; i++) { const d = addDays(k, i); if (open(d)) return i ? addDays(d, -1) : ''; }
-    return addDays(k, 13);
+    const d = openDays(h, k)[0];
+    return !d ? addDays(k, 13) : d > k ? addDays(d, -1) : '';
+  }
+  // The days with a block of habit h still to do, in the two weeks from day k.
+  function openDays(h, k) {
+    const out = [];
+    for (let i = 0; i < 14; i++) {
+      const d = addDays(k, i), ws = weekStart(d);
+      if (ws <= weekStart(today()) ? blocks(ws).some(b => b.h.id === h.id && b.day === d && !b.gone && !b.done) : slotsOn(d).some(s => s.h === h.id)) out.push(d);
+    }
+    return out;
   }
 
   /* ---------- registration ---------- */
@@ -835,7 +853,7 @@
       if (ed && ed.dirty) A.confirmModal('Leave without saving?', '<p>Your changes to the plan will be lost.</p>', 'Leave', leave);
       else leave();
     },
-    plOff: () => A.confirmModal('Turn off the week plan?', '<p>Your habits go back to their usual cards on Today. The plan is kept, so you can turn it back on by saving it again. Weekly goals stay where they are.</p>', 'Turn off', () => { PW().on = false; ed = null; fresh(); A.save(); A.go('today'); toast('Week plan is off'); }),
+    plOff: () => A.confirmModal('Turn off the week plan?', '<p>Your habits go back to their usual cards on Today. The plan is kept, so you can turn it back on by saving it again. Weekly goals stay where they are.</p>', 'Turn off', () => { PW().on = false; PW().offAt = today(); ed = null; fresh(); A.save(); A.go('today'); toast('Week plan is off'); }),
     plSug: el => applySugg(el),
     plSugNo: el => { const p = PW(); if (!isObj(p.nudge)) p.nudge = {}; p.nudge[el.dataset.key] = 'no'; A.save(); A.render(); }
   });
@@ -863,5 +881,5 @@
   });
   A.onDo(want => { if (want === 'week') openWeek('today'); });
 
-  A.planner = { isOn, owns, blocks, totals, settle, reviewCard, reviewSugg, skipUntil, spotsFor };
+  A.planner = { isOn, owns, blocks, totals, settle, reviewCard, reviewSugg, skipUntil, openDays, spotsFor };
 })();

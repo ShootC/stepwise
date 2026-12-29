@@ -61,10 +61,18 @@
 
   /* ---------- the review ---------- */
   let mr = null;
+  // An unfinished review is kept, so leaving or closing the app doesn't lose the answers (journal.js).
+  const MR_KEEP = ['wbi', 'wba', 'wbE', 'ratings', 'goalIds', 'areas', 'vals', 'notes', 'proud', 'hard', 'change', 'focus'];
+  const mrText = () => JSON.stringify(MR_KEEP.map(k => mr[k]));
+  function mrSave() {
+    if (!mr || !A.journal || mr.finished) return;
+    A.journal.keep('period', mrText() === mr.blank ? null : Object.assign({ id: mr.id, steps: mr.steps, step: mr.step }, ...MR_KEEP.map(k => ({ [k]: mr[k] }))));
+  }
   const LIFE = () => (A.life ? A.life.areas : []);
   const vals = () => (A.values ? A.values.list() : []);
   const openGoals = () => (A.life && A.life.goals ? A.life.goals().filter(g => !g.done) : []);
   function start() {
+    if (A.journal && A.journal.kept('period') && A.journal.isLocked()) return A.journal.unlocked(start); // the answers are as private as the journal
     const id = reviewMonth(), q = isQuarter(id), v = A.view, plan = !!(A.life && A.life.hasPlan && A.life.hasPlan());
     const wb = !!(A.insights && A.insights.wb && A.insights.wb.due());
     const steps = ['numbers'];
@@ -87,6 +95,12 @@
       proud: '', hard: '', change: '', focus: '', saved: ''
     };
     LIFE().forEach(a => { if (mr.ratings[a.id] == null) mr.ratings[a.id] = 5; });
+    mr.blank = mrText();
+    const d = A.journal && A.journal.kept('period');
+    if (d && d.id === id && Array.isArray(d.steps)) {
+      MR_KEEP.forEach(k => { if (d[k] !== undefined) mr[k] = JSON.parse(JSON.stringify(d[k])); });
+      mr.steps = d.steps.slice(); mr.step = Math.max(0, Math.min(d.steps.length - 2, Number(d.step) || 0));
+    }
     A.addView('monthReview', reviewHTML, mr.from === 'today' ? 'today' : 'habits');
     A.go('monthReview');
   }
@@ -174,6 +188,8 @@
   }
   function finish() {
     const S = A.S, n = mr.n, has = s => mr.steps.includes(s), name = mName(mr.id);
+    mr.finished = true;
+    if (A.journal) A.journal.keep('period', null);
     if (has('wheel')) A.life.addRating(mr.ratings);
     if (has('areas') && mr.areas.length) A.life.setFocus(mr.areas);
     const e = { id: mr.id, kind: mr.q ? 'quarter' : 'month', t: Date.now(), focus: mr.focus.trim(), wb: mr.wbE ? mr.wbE.score : null };
@@ -201,12 +217,13 @@
     if (A.journal) A.journal.add({ kind: 'tool', title: mr.q ? 'Quarterly review' : 'Monthly review', ref: mr.q ? 'quarterly-review' : 'monthly-review', answers }, cur).then(() => { cur.saved = 'Saved to your journal.'; done(); });
     else { mr.saved = 'Saved.'; done(); }
   }
-  const move = d => { mr.step = Math.max(0, Math.min(mr.steps.length - 1, mr.step + d)); A.render(); window.scrollTo(0, 0); };
+  const move = d => { mr.step = Math.max(0, Math.min(mr.steps.length - 1, mr.step + d)); mrSave(); A.render(); window.scrollTo(0, 0); };
   document.addEventListener('input', e => {
     if (!mr || !e.target.dataset) return;
     const k = e.target.dataset.mr, nk = e.target.dataset.mrnote;
     if (k) mr[k] = e.target.value;
     else if (nk) mr.notes[nk] = e.target.value;
+    if (k || nk) mrSave();
   });
 
   A.addView('monthReview', reviewHTML, 'habits');
@@ -231,8 +248,9 @@
       if (!mr || mr.wbE) return;
       mr.wba[mr.wbi] = Number(el.dataset.v);
       A.buzz('tap');
-      if (mr.wbi < 4) { mr.wbi++; A.render(); window.scrollTo(0, 0); return; }
+      if (mr.wbi < 4) { mr.wbi++; mrSave(); A.render(); window.scrollTo(0, 0); return; }
       mr.wbE = A.insights.wb.add(mr.wba);
+      mrSave();
       A.buzz('goal'); A.render(); window.scrollTo(0, 0);
     },
     mrWbSkip: () => { if (mr) move(1); },
@@ -248,15 +266,15 @@
       if (g.done) { A.buzz('goal'); toast('Goal achieved'); }
       A.render();
     },
-    mrVal: el => { if (!mr) return; const id = el.dataset.id, v = +el.dataset.v; mr.vals[id] = mr.vals[id] === v ? undefined : v; if (mr.vals[id] === undefined) delete mr.vals[id]; A.render(); },
+    mrVal: el => { if (!mr) return; const id = el.dataset.id, v = +el.dataset.v; mr.vals[id] = mr.vals[id] === v ? undefined : v; if (mr.vals[id] === undefined) delete mr.vals[id]; mrSave(); A.render(); },
     mrArea: el => {
       if (!mr) return;
       const a = el.dataset.a, i = mr.areas.indexOf(a);
       if (i >= 0) mr.areas.splice(i, 1);
       else { if (mr.areas.length >= 3) { toast('Pick up to three'); return; } mr.areas.push(a); }
-      A.render();
+      mrSave(); A.render();
     },
-    mrIdea: el => { if (mr) { mr.focus = el.dataset.t; A.render(); } },
+    mrIdea: el => { if (mr) { mr.focus = el.dataset.t; mrSave(); A.render(); } },
     mrLater: () => { A.S.monthSnooze = addDays(today(), 2); A.save(); A.render(); }
   });
 

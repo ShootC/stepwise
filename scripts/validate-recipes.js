@@ -27,7 +27,7 @@ for (const id in F) {
   if (BEEF.test([d.n, d.s, d.sn, ...(d.o || [])].join(' '))) bad(`${id}: beef`);
 }
 // Foods that contain an allergen by their name must carry its tag.
-const MUST = { milk: /\b(yogurt|cheese|cheddar|feta|mozzarella|parmesan|ricotta|low-fat milk|butter$)/i, egg: /\begg/i, wheat: /\b(whole-wheat|flour|bulgur|couscous|soy sauce|cracker)/i, soy: /\b(soy|tofu|edamame|tamari|miso|tempeh)/i, sesame: /\b(sesame|tahini|hummus)/i, fish: /\b(salmon|tuna|cod|tilapia|anchov|sardine)/i, shellfish: /\b(shrimp|crab|lobster|clam)/i, peanut: /\bpeanut/i, treenut: /\b(almond|walnut|pistachio|cashew|pecan|hazelnut)/i, chicken: /\bchicken\b/i, turkey: /\bturkey\b/i, pork: /\bpork\b|\bham\b|\bbacon\b/i };
+const MUST = { vinegar: /\b(vinegar|mustard|pickle|hot sauce|chili garlic sauce)\b/i, milk: /\b(yogurt|cheese|cheddar|feta|mozzarella|parmesan|ricotta|low-fat milk|butter$)/i, egg: /\begg/i, wheat: /\b(whole-wheat|flour|bulgur|couscous|soy sauce|cracker)/i, soy: /\b(soy|tofu|edamame|tamari|miso|tempeh)/i, sesame: /\b(sesame|tahini|hummus)/i, fish: /\b(salmon|tuna|cod|tilapia|anchov|sardine)/i, shellfish: /\b(shrimp|crab|lobster|clam)/i, peanut: /\bpeanut/i, treenut: /\b(almond|walnut|pistachio|cashew|pecan|hazelnut)/i, chicken: /\bchicken\b/i, turkey: /\bturkey\b/i, pork: /\bpork\b|\bham\b|\bbacon\b/i };
 const NOT = { milk: ['soyyog', 'cocoyog', 'pb', 'almb', 'sunb'], wheat: ['gfflour'] };
 for (const id in F) for (const t in MUST) if (MUST[t].test(F[id].n) && !(F[id].t || []).includes(t) && id !== t && !(NOT[t] || []).includes(id)) bad(`${id} (${F[id].n}) should be tagged ${t}`);
 
@@ -124,6 +124,15 @@ for (const r of D.recipes) for (const l of r.i) for (const o of M.options(D, l))
 // the shopping list for everything at once
 const list = M.shopping(D, D.recipes.map(r => ({ lines: M.resolve(D, r, new Set()).lines, scale: 1, title: r.t })));
 list.forEach(a => a.items.forEach(i => { if (/undefined|NaN/.test(i.name + i.amt) || (a.id !== 'pantry' && F[i.id].b && !i.amt)) bad(`shopping list: ${i.name} "${i.amt}"`); }));
+
+// what the list says to buy is enough, and never more than a pound too much
+const FRAC = { '¼': .25, '½': .5, '¾': .75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': .125 };
+for (const id of ['chx', 'lentilc'].concat(Object.keys(F).filter(i => ['lb', 'oz'].includes(F[i].b)))) if (F[id].u.lb || F[id].u.oz) for (let lb = .1; lb < 15; lb += .05) {
+  const said = M.buy(F[id], lb * (F[id].u.lb || F[id].u.oz * 16)), m = /^(\d*)([¼½¾⅓⅔⅛]?) (lb|oz)$/.exec(said);
+  if (!m) continue;
+  const got = ((+m[1] || 0) + (FRAC[m[2]] || 0)) / (m[3] === 'oz' ? 16 : 1);
+  if (got < lb - .03 || got > lb + 1) bad(`shopping list: ${id}, ${lb.toFixed(2)} lb needed but it says ${said}`);
+}
 
 if (V) { const seen = new Set(); for (const r of D.recipes) for (const l of r.i) for (const o of M.options(D, l)) { const a = M.amount(D, l, 1), b = M.amount(D, o, 1), t = `${a.amt} ${a.name} -> ${b.amt} ${b.name}`; if (!seen.has(t)) { seen.add(t); console.log('  ' + t); } } }
 if (errs.length) { [...new Set(errs)].slice(0, 60).forEach(e => console.log('✗ ' + e)); console.log(`${new Set(errs).size} problems`); process.exit(1); }

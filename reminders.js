@@ -66,7 +66,7 @@
   }
   // Reminders the server should know about, and which ones are already done (skip until the end of that day).
   function plan() {
-    const S = A.S, r = R(), k = today(), weekEnd = addDays(weekStart(k), 6), rems = [], done = {}, goals = {};
+    const S = A.S, r = R(), k = today(), weekEnd = addDays(weekStart(k), 6), rems = [], done = {}, goals = {}, weeks = {}, open = {};
     if (r.checkin) {
       rems.push({ r: 'ci', t: A.hm(r.checkin), d: 127 });
       if (checkedIn(k, r.checkin)) done.ci = k;
@@ -80,9 +80,12 @@
       if (h.kind === 'build') {
         const g = A.goalFor(h, k), d = mask(h.remind.days), ts = timesOf(h.remind);
         if (!g || !d || !ts.length) continue;
+        // For sw.js: what finishes the day, and the week or the week plan's next block, when it's logged from a reminder.
         goals[h.id] = g.goal;
+        const own = !!(A.planner && A.planner.owns(h));
+        if (own) open[h.id] = A.planner.openDays(h, k); else if (g.perWeek < 7) weeks[h.id] = g.perWeek;
         // In a week plan (planner.js), only on days with a block still to do.
-        const until = A.planner && A.planner.owns(h) ? A.planner.skipUntil(h, k) : g.perWeek < 7 && A.weekInfo(h, k).on ? weekEnd : A.hitOn(h, k) ? k : '';
+        const until = own ? A.planner.skipUntil(h, k) : g.perWeek < 7 && A.weekInfo(h, k).on ? weekEnd : A.hitOn(h, k) ? k : '';
         ts.forEach(t => {
           // One a day keeps the plain id. Several have the time in it, so changing one leaves the others alone.
           const rid = 'h:' + h.id + (ts.length > 1 ? '@' + t : '');
@@ -104,7 +107,7 @@
         if (wd.inBed) done[rid] = A.dayKey(wd.ts);
       }
     }
-    return { rems: rems.slice(0, 100), done, goals };
+    return { rems: rems.slice(0, 100), done, goals, weeks, open };
   }
 
   /* ---------- talking to the server ---------- */
@@ -162,7 +165,8 @@
     const r0 = rec();
     if (!r0) return;
     const p = plan(), tz = tzName(), rh = A.S.resetHour;
-    if (JSON.stringify(p.goals) !== JSON.stringify(r0.goals || {})) await put({ goals: p.goals });
+    const known = r => JSON.stringify([r.goals || {}, r.weeks || {}, r.open || {}]);
+    if (known(p) !== known(r0)) await put({ goals: p.goals, weeks: p.weeks, open: p.open });
     let reg = null, sub = null;
     try { reg = await swReady(); sub = await reg.pushManager.getSubscription(); } catch (e) { reg = null; }
     if (reg && !sub) {

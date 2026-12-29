@@ -50,14 +50,14 @@
     if (h.kind === 'cut') {
       const L = h.phase === 'measure' ? null : A.limitFor(h, today());
       return {
-        on: k => { if (h.phase === 'measure') return null; const lk = A.limitFor(h, k); return lk == null ? null : A.countOn(h, k) <= lk; },
+        on: k => { if (h.phase === 'measure' || A.calc.awayOn(h, k)) return null; const lk = A.limitFor(h, k); return lk == null ? null : A.countOn(h, k) <= lk; },
         yes: L === 0 ? 'on slip-free days' : 'on days within your limit', no: L === 0 ? 'on days with a slip' : 'on days over it'
       };
     }
     if (h.kind === 'clock') {
       return { on: k => { const s = A.clockStatus(h, k); return s === 'ok' ? true : s === 'late' ? false : null; }, yes: 'on days you stopped work on time', no: 'on days you worked late' };
     }
-    if (h.kind === 'spend') return { on: k => A.spentOn(h, k) === 0, yes: 'on days you spent nothing on it', no: 'on days you did' };
+    if (h.kind === 'spend') return { on: k => (A.calc.awayOn(h, k) ? null : A.spentOn(h, k) === 0), yes: 'on days you spent nothing on it', no: 'on days you did' };
     // Sleep schedule (sleep.js): the day after a night on schedule. The check-in that day is already about that night.
     if (h.kind === 'sleep' && A.sleep) return { on: k => A.sleep.nightBefore(h, k), yes: 'after nights on schedule', no: 'after other nights', sameDay: true };
     return null;

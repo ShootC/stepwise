@@ -35,7 +35,9 @@
   const hasPlan = () => L().ratings.length > 0;
   const areaOf = h => (h.area === 'none' ? null : h.area || HABIT_LIFE[h.tpl] || null);
   /* Friday to Sunday review the current week; Monday to Thursday review the one before */
-  const reviewWeek = () => { const ws = weekStart(today()), dow = new Date().getDay(); return dow === 0 || dow >= 5 ? ws : addDays(ws, -7); };
+  // The day of the week by the app's day, so Sunday lasts until the new day starts (4 AM unless changed).
+  const dowNow = () => new Date(today() + 'T12:00').getDay();
+  const reviewWeek = () => { const ws = weekStart(today()), dow = dowNow(); return dow === 0 || dow >= 5 ? ws : addDays(ws, -7); };
   const fmtYear = k => fmtDate(k, { month: 'short', day: 'numeric', year: 'numeric' });
   const reviewDone = ws => A.S.reviews && A.S.reviews.some(r => r.ws === ws);
   const growArea = id => (A.grow && A.grow.areas ? A.grow.areas.find(x => x.id === id) : null);
@@ -321,15 +323,29 @@
       ${partner}<button class="ghost block" style="margin-top:8px" data-act="rvShare">Share my week…</button>
       <button class="ghost block" style="margin-top:8px" data-act="rvExit">Done</button>`;
   }
-  document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.rv; if (k && rv) rv[k] = e.target.value; });
+  document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.rv; if (k && rv) { rv[k] = e.target.value; rvSave(); } });
+  // An unfinished review is kept, so leaving or closing the app doesn't lose the answers (journal.js).
+  const RV_KEEP = ['well', 'hard', 'focus', 'change', 'ratings', 'applied'];
+  const rvText = () => JSON.stringify(RV_KEEP.map(k => rv[k]));
+  function rvSave() {
+    if (!rv || !A.journal || rv.finished) return;
+    A.journal.keep('weekly', rvText() === rv.blank ? null : Object.assign({ ws: rv.ws, step: rv.step }, ...RV_KEEP.map(k => ({ [k]: rv[k] }))));
+  }
+  const rvKept = () => { const d = A.journal && A.journal.kept('weekly'); return d && d.ws === reviewWeek() ? d : null; };
   function startReview() {
+    if (rvKept() && A.journal.isLocked()) return A.journal.unlocked(startReview); // the answers are as private as the journal
     const ws = reviewWeek(), now = latest();
     rv = { step: 0, ws, n: weekNumbers(ws), well: '', hard: '', focus: '', change: '', applied: [], ratings: Object.assign({}, now ? now.r : {}), saved: '' };
+    rv.blank = rvText();
+    const d = rvKept();
+    if (d) { RV_KEEP.forEach(k => { if (typeof d[k] === typeof rv[k] && d[k]) rv[k] = JSON.parse(JSON.stringify(d[k])); }); rv.step = Math.max(0, Math.min(RV_STEPS.length - 2, Number(d.step) || 0)); }
     A.go('review');
   }
   function finishReview() {
     const S = A.S, l = L(), ws = rv.ws, n = weekNumbers(ws);
     rv.n = n;
+    rv.finished = true;
+    if (A.journal) A.journal.keep('weekly', null);
     if (hasPlan()) {
       const prev = latest(), changed = !prev || LIFE.some(a => prev.r[a.id] !== rv.ratings[a.id]);
       if (changed) l.ratings.push({ t: Date.now(), r: Object.assign({}, rv.ratings) });
@@ -375,9 +391,9 @@
     rvNext: () => {
       if (RV_STEPS[rv.step] === 'life' && hasPlan()) rv.ratings = readRates();
       if (RV_STEPS[rv.step] === 'next') return finishReview();
-      rv.step++; A.render(); window.scrollTo(0, 0);
+      rv.step++; rvSave(); A.render(); window.scrollTo(0, 0);
     },
-    rvBack: () => { if (RV_STEPS[rv.step] === 'life' && hasPlan()) rv.ratings = readRates(); rv.step = Math.max(0, rv.step - 1); A.render(); window.scrollTo(0, 0); },
+    rvBack: () => { if (RV_STEPS[rv.step] === 'life' && hasPlan()) rv.ratings = readRates(); rv.step = Math.max(0, rv.step - 1); rvSave(); A.render(); window.scrollTo(0, 0); },
     rvExit: () => {
       const wantPlan = L().wantPlan && !hasPlan();
       rv = null;
@@ -386,7 +402,7 @@
     },
     rvApply: el => {
       A.setGoal(el.dataset.h, +el.dataset.v);
-      rv.applied.push(el.dataset.h);
+      rv.applied.push(el.dataset.h); rvSave();
       const h = A.H(el.dataset.h);
       toast(h ? `${h.name} goal updated. It starts today.` : 'Goal updated');
       A.render();
@@ -397,7 +413,7 @@
       if (RV_STEPS[rv.step] === 'life') rv.ratings = readRates();
       s.done = !s.done; A.save(); A.render();
     },
-    rvIdea: el => { rv.focus = el.dataset.t; A.render(); },
+    rvIdea: el => { rv.focus = el.dataset.t; rvSave(); A.render(); },
     rvShare: async () => {
       const text = reportText(rv.ws, rv.n);
       if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
@@ -422,12 +438,12 @@
     const sub = hasPlan() ? `${plural(goals, 'goal')} · focus: ${l.focus.map(f => AREA[f] ? AREA[f].name : '').filter(Boolean).join(', ') || 'none yet'}` : 'Turn "get my life back on track" into a plan';
     // Rows in the list at the top of Habits
     return `<button class="hrow" data-act="tab" data-tab="life">${A.ico('🧭')}<span class="grow"><b>Where I want to be</b><small>${esc(sub)}</small></span><span class="chev" aria-hidden="true">›</span></button>
-      <button class="hrow" data-act="reviewStart">${A.ico('🗓️')}<span class="grow"><b>Weekly review</b><small>${reviewDone(ws) ? 'Done this week ✓' : 'About 5 minutes, best on Sundays'}</small></span><span class="chev" aria-hidden="true">›</span></button>`;
+      <button class="hrow" data-act="reviewStart">${A.ico('🗓️')}<span class="grow"><b>Weekly review</b><small>${rvKept() ? 'Not finished yet. Your answers are kept.' : reviewDone(ws) ? 'Done this week ✓' : 'About 5 minutes, best on Sundays'}</small></span><span class="chev" aria-hidden="true">›</span></button>`;
   });
 
   /* Today: review nudge, weekly focus, and a one-time life plan invite */
   A.addTodayCard(() => {
-    const S = A.S, l = L(), ws = reviewWeek(), dow = new Date().getDay();
+    const S = A.S, l = L(), ws = reviewWeek(), dow = dowNow();
     let out = '';
     const existed = A.active().some(h => h.created <= addDays(ws, 4));
     if (existed && !reviewDone(ws) && (dow === 0 || dow === 1 || dow === 2)) {

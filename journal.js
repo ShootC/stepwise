@@ -37,6 +37,8 @@
 
   /* ---------- storage + crypto ---------- */
   let store, entries, key = null, hiddenAt = 0, query = '', promptBump = 0, jdraft = null, waiting = [];
+  let writing = null, held = null; // { opts, d }: the editor on screen, and one the auto-lock put away
+  let copiesLocked = false;
   function readStore() {
     store = A.db ? A.db.get('journal') : null;
     if (!store || typeof store !== 'object') store = { v: 1, enc: false, entries: [] };
@@ -45,7 +47,7 @@
   }
   readStore();
   A.onBoot(readStore); // the database has loaded by then
-  A.onStore(k => { if (k === 'journal') { readStore(); addWaiting(); if (A.view === 'journal' && !A.modalOpen() && !A.isTyping()) A.render(); } });
+  A.onStore(k => { if (k === 'journal') { readStore(); saveKept(); addWaiting(); if (A.view === 'journal' && !A.modalOpen() && !A.isTyping()) A.render(); } });
   const forget = () => { A.db.del('journal'); try { localStorage.removeItem(JKEY); } catch (e) { /* ignore */ } readStore(); };
   const isLocked = () => !!store.enc && !entries;
   const hasPass = () => !!store.enc;
@@ -92,16 +94,52 @@
       key = k;
     } catch (e) { return false; }
     addWaiting();
+    lockCopies();
     return true;
   }
   // The key goes once any save still running is done with it.
-  function lock() { if (!store.enc) return; entries = null; chain = chain.then(() => { if (!entries) key = null; }); }
+  function lock() { if (!store.enc) return; if (jdraft && jdraft.text.trim()) jdraft.sealed = true; entries = null; chain = chain.then(() => { if (!entries) key = null; }); }
   // Both resolve false, with nothing changed, if the journal was locked in the meantime.
   async function setPass(pass) {
     const salt = crypto.getRandomValues(new Uint8Array(16));
-    return persist({ key: await derive(pass, salt, ITER), salt: b64(salt) });
+    const ok = await persist({ key: await derive(pass, salt, ITER), salt: b64(salt) });
+    if (ok) { copiesLocked = false; saveKept(); lockCopies(); }
+    return ok;
   }
   const removePass = () => persist({ key: null });
+
+  // Copies of the data from before the passcode was set (store.js) hold the journal as plain text. Locks the journal
+  // in those too, with the same passcode, so they can still be restored. If the app closes halfway, the next unlock
+  // goes on with it.
+  async function lockCopies() {
+    if (copiesLocked || !store.enc || !key || A.db.mode() !== 'idb') return;
+    const k = key, { it, salt } = store;
+    copiesLocked = true;
+    try { localStorage.removeItem(JKEY); } catch (e) { /* ignore */ } // from before the move to IndexedDB
+    const ok = await A.db.snapEdit(async data => {
+      const j = data && data.extras && data.extras.journal;
+      if (!j || j.enc || !Array.isArray(j.entries) || !j.entries.length) return null;
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(JSON.stringify(j.entries))));
+      return Object.assign({}, data, { extras: Object.assign({}, data.extras, { journal: { v: 1, enc: true, it, salt, iv: b64(iv), data: b64(ct) } }) });
+    }).catch(e => { console.error(e); return false; });
+    if (!ok) copiesLocked = false;
+  }
+
+  /* ---------- unfinished reviews (life.js, reviews.js) ---------- */
+  // Their answers end up in the journal, so with a passcode they are only kept in memory until then.
+  let drafts = {};
+  const readKept = () => { const d = A.db.get('drafts'); if (d && typeof d === 'object' && !hasPass()) drafts = d; saveKept(); };
+  function saveKept() {
+    if (!hasPass() && Object.keys(drafts).length) A.db.set('drafts', Object.assign({}, drafts));
+    else if (A.db.get('drafts')) A.db.del('drafts');
+  }
+  function keep(name, d) {
+    if (!d && !drafts[name]) return;
+    if (d) drafts[name] = JSON.parse(JSON.stringify(d)); else delete drafts[name];
+    saveKept();
+  }
+  A.onBoot(readKept);
 
   /* ---------- entries ---------- */
   const newId = () => 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
@@ -172,15 +210,20 @@
       if (!ok) { $('#jp-ok').disabled = false; inp.value = ''; return toast('That passcode is not right'); }
       closeModal();
       if (then) then(); else A.render();
+      if (!A.modalOpen()) backToWriting();
     };
     $('#jp-ok').onclick = go;
     inp.onkeydown = e => { if (e.key === 'Enter') go(); };
   }
   function editor(opts) {
     opts = opts || {};
+    if (held && held.d.prompt === (opts.prompt || '') && held.d.ref === (opts.ref || '')) jdraft = held.d;
     const same = jdraft && jdraft.prompt === (opts.prompt || '') && jdraft.ref === (opts.ref || '');
     const d = same ? jdraft : { prompt: opts.prompt || '', ref: opts.ref || '', text: opts.text || '', mood: opts.mood || '', editId: opts.editId || '' };
-    jdraft = d;
+    // Written before the journal locked: the passcode first.
+    if (d.sealed && isLocked()) return unlockModal(() => editor(opts));
+    if (held && held.d === d) held = null;
+    jdraft = d; writing = { opts, d };
     modal(`<h2>${esc(opts.title || (d.prompt ? 'Write' : 'Free write'))}</h2>
       ${d.prompt ? `<p class="jprompt">${esc(d.prompt)}</p>` : '<p class="muted small">Anything on your mind. No rules, and no one else reads it.</p>'}
       <textarea id="j-text" rows="9" placeholder="Start writing…">${esc(d.text)}</textarea>
@@ -206,6 +249,19 @@
       addEntry({ kind: opts.kind || (d.prompt ? 'prompt' : 'free'), title: opts.title || '', prompt: d.prompt, ref: d.ref, text, mood: d.mood });
     };
   }
+  // The auto-lock: nothing you wrote stays on screen. What you were writing comes back after unlocking.
+  function hideOpen() {
+    if (!A.modalOpen()) return;
+    if ($('#modal-root #j-text')) {
+      if (writing.d.text.trim()) { held = writing; unlockModal(); } else closeModal();
+    } else if ($('#modal-root #jv-del, #modal-root [data-go="jOpen"]')) closeModal();
+  }
+  function backToWriting() {
+    if (!held || isLocked()) return;
+    const w = held;
+    held = null; jdraft = w.d;
+    editor(w.opts);
+  }
   function entryHTML(e, full) {
     const ans = Array.isArray(e.answers) ? e.answers : [];
     const body = full
@@ -219,9 +275,9 @@
     modal(`<div class="eyebrow">${esc(fmtDay(dayKey(e.t)))} · ${esc(fmtTime(e.t))}${e.mood ? ` · ${esc(e.mood)}` : ''}</div>
       <h2 style="margin-top:4px">${esc(e.title || KIND[e.kind] || 'Entry')}</h2>${entryHTML(e, true)}
       <div class="setup-nav"><button class="ghost danger" id="jv-del">Delete</button>${e.kind !== 'tool' ? '<button class="ghost" id="jv-edit">Edit</button>' : ''}<button class="primary" data-act="closeModal">Done</button></div>`);
-    $('#jv-del').onclick = () => confirmModal('Delete this entry?', '<p>It will be gone for good.</p>', 'Delete', () => {
-      entries = entries.filter(x => x !== e); persist(); A.render(); toast('Entry deleted');
-    }, true);
+    $('#jv-del').onclick = () => confirmModal('Delete this entry?', '<p>It will be gone for good.</p>', 'Delete', () => withUnlocked(() => {
+      entries = entries.filter(x => x.id !== id); persist(); A.render(); toast('Entry deleted');
+    }), true);
     const ed = $('#jv-edit');
     if (ed) ed.onclick = () => editor({ prompt: e.prompt, text: e.text, mood: e.mood, editId: e.id, title: 'Edit entry', ref: 'edit:' + e.id });
   }
@@ -252,6 +308,7 @@
       <div class="card center lockcard">${A.ico('🔒', 'xl')}<h2>Your journal is locked</h2>
         <p class="muted small">Enter your passcode to read and write.</p>
         ${waiting.length ? `<p class="warnmsg">${waiting.length === 1 ? '1 entry is' : `${waiting.length} entries are`} waiting to be saved. Unlock before you close the app to keep ${waiting.length === 1 ? 'it' : 'them'}.</p>` : ''}
+        ${held ? '<p class="warnmsg">You have an unfinished entry. Unlock before you close the app to go on with it.</p>' : ''}
         <input id="jl-in" type="password" autocomplete="current-password" placeholder="Passcode" style="margin:8px 0">
         <button class="primary block" data-act="jUnlock">Unlock</button>
         <button class="ghost sm" style="margin-top:14px" data-act="jForgot">Forgot it?</button></div>`;
@@ -294,10 +351,11 @@
       if (!inp || !inp.value) return toast('Enter your passcode');
       const ok = await unlock(inp.value);
       if (!ok) { inp.value = ''; return toast('That passcode is not right'); }
-      A.render();
+      A.render(); backToWriting();
     },
     jForgot: () => confirmModal('Forgot your passcode?', '<p>There is no way to recover it. The only option is to delete the locked journal and start a new one. Your habits and everything else stay.</p>', 'Delete journal', () => {
-      forget(); toast('Journal deleted. You can start fresh.'); addWaiting(); A.render();
+      if (held && held.d.editId) held = null;
+      forget(); toast('Journal deleted. You can start fresh.'); addWaiting(); A.render(); backToWriting();
     }, true),
     jPassSet: () => passModal(false),
     jPassChange: () => withUnlocked(() => passModal(true)),
@@ -315,15 +373,15 @@
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'jl-in') { const b = document.querySelector('[data-act="jUnlock"]'); if (b) b.click(); } });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { hiddenAt = Date.now(); return; }
-    if (hasPass() && !isLocked() && hiddenAt && Date.now() - hiddenAt > 5 * 60000) { lock(); if (A.view === 'journal') A.render(); }
+    if (hasPass() && !isLocked() && hiddenAt && Date.now() - hiddenAt > 5 * 60000) { lock(); hideOpen(); if (A.view === 'journal') A.render(); }
   });
 
   A.addBackup({
     key: 'journal',
     get: () => (store.enc ? store : { v: 1, enc: false, entries: entries || [] }),
-    set: v => { if (v && typeof v === 'object') { A.db.set('journal', v); readStore(); addWaiting(); } }
+    set: v => { if (v && typeof v === 'object') { A.db.set('journal', v); copiesLocked = false; readStore(); saveKept(); addWaiting(); } }
   });
-  A.onReset(() => { waiting = []; forget(); });
+  A.onReset(() => { waiting = []; held = null; drafts = {}; saveKept(); forget(); });
 
   // The day sheet: entries written that day. While the journal is locked, just say so.
   if (A.addDayInfo) A.addDayInfo(k => {
@@ -331,7 +389,7 @@
     return (entries || []).filter(e => e && isFinite(e.t) && dayKey(e.t) === k).sort((a, b) => a.t - b.t)
       .map(e => ({ icon: '📓', t: `${fmtTime(e.t)} · ${e.title || KIND[e.kind] || 'Entry'}`, s: String(e.text || (Array.isArray(e.answers) ? e.answers.map(a => a.a).join(' · ') : '')).replace(/\s+/g, ' ').slice(0, 90), act: 'jOpen', data: { id: e.id } }));
   });
-  A.journal = { add: addEntry, write: editor, isLocked, hasPass, prompt: todaysPrompt, count: () => (entries ? entries.length : null),
+  A.journal = { unlocked: withUnlocked, keep, kept: name => drafts[name] || null, add: addEntry, write: editor, isLocked, hasPass, prompt: todaysPrompt, count: () => (entries ? entries.length : null),
     // When each entry was written (milestones in progress.js); null while the journal is locked.
     times: () => (entries ? entries.map(e => e.t).filter(t => isFinite(t)).sort((a, b) => a - b) : null) };
 })();
