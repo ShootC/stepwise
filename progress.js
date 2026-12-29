@@ -272,7 +272,19 @@
     A.active().forEach(h => {
       if (h.kind === 'cut') {
         const p = C.curPlan(h);
-        if (h.phase === 'measure' || !p) return;
+        if (h.phase === 'measure' || !p || p.mode === 'days') return;
+        if (p.mode === 'adapt') {
+          // Steps reached on the schedule it had before, then every time the limit dropped by itself.
+          const at = h.plans.findIndex(x => x.mode === 'adapt'), old = h.plans[at - 1], say = n => `Stepped down to ${n} ${C.uWord(h, n)} a day`;
+          if (old && old.mode !== 'days') C.sched(old).segs.forEach((g, j) => { const d = addDays(old.start, g.start); if (j && d < h.plans[at].start) add(`step:${h.id}:${old.start}:${j}`, d, say(g.limit), h.name, h.icon, 0.3); });
+          h.plans.forEach(x => { if (x.mode === 'adapt' && x.why === 'drop') add(`step:${h.id}:${x.start}:drop`, x.start, say(x.level), h.name, h.icon, 0.35); });
+          const lim = A.limitFor(h, t);
+          if (lim > 0) {
+            if (p.quitDate) nx('Quit day', h.name, h.icon, daysBetween(p.start, t) / Math.max(1, daysBetween(p.start, p.quitDate)), inDays(daysBetween(t, p.quitDate)));
+            else if (C.limits.nextDown(lim, p.target, p.last) < lim) nx(`Step down to ${C.limits.nextDown(lim, p.target, p.last)} ${C.uWord(h, 2)} a day`, h.name, h.icon, Math.min(0.95, daysBetween(p.start, t) / 7), 'after 5 good days in a week');
+            return;
+          }
+        }
         const sc = C.sched(p), T = sc.T, base = `${h.id}:${p.start}`, q = addDays(p.start, sc.quitIdx), half = addDays(p.start, Math.floor(sc.quitIdx / 2));
         const lim = L => `${L} ${C.uWord(h, L)} a day`, fut = [];
         let prev = p.start;

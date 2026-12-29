@@ -157,7 +157,7 @@
     buildOther: ['After I', '']
   };
   const TPL = {
-    vape: { kind: 'cut', name: 'Vape', icon: '💨', desc: 'Count puffs, step down to quit', unit: 'puff', units: 'puffs', pace: true, trig: 'vape', money: { kind: 'pack', price: 24.99, tax: 7, perWeek: 2 }, free: 0, help: 'nicotine' },
+    vape: { kind: 'cut', name: 'Vape', icon: '💨', desc: 'Count puffs, step down to quit', unit: 'puff', units: 'puffs', pace: true, trig: 'vape', money: { kind: 'pack', price: 24.99, tax: 7, perWeek: 2 }, free: 0, help: 'nicotine', plan: { goal: 'quit', mode: 'adapt' } },
     drinks: { kind: 'cut', name: 'Drinks', icon: '🍺', desc: 'Count drinks, add dry days', unit: 'drink', units: 'drinks', pace: false, trig: 'drink', money: { kind: 'each', price: 6, tax: 0 }, free: 3, help: 'alcohol',
       plan: { goal: 'cut', target: 1, mode: 'amount', amount: 1, every: 7 },
       editorNote: 'If you drink heavily or every day, stopping suddenly can be dangerous. Cutting down step by step is the safer way, and a doctor can help you plan it.' },
@@ -451,12 +451,16 @@
   /* ---------- cut habits: the step-down schedule ---------- */
   const _sc = new Map();
   function sched(p) {
-    const key = JSON.stringify([p.start, p.level, p.target, p.mode, p.quitDate, p.every, p.amount, p.percent, p.holds]);
+    const key = JSON.stringify([p.start, p.level, p.target, p.mode, p.quitDate, p.every, p.amount, p.percent, p.holds, p.next, p.mode === 'adapt' ? today() : '']);
     let r = _sc.get(key);
     if (!r) { if (_sc.size > 300) _sc.clear(); r = buildSchedule(p); _sc.set(key, r); }
     return r;
   }
   function buildSchedule(p) {
+    // Sober days have no steps: the plan is already where it's going.
+    if (p.mode === 'days') return { segs: [], quitIdx: 0, n: 7, T: p.level };
+    // A limit that adapts: what comes next is an estimate, because it only drops after a good week.
+    if (p.mode === 'adapt') return R.project(p.level, p.target, Math.max(daysBetween(p.start, p.next), daysBetween(p.start, today()) + 1), p.quitDate ? daysBetween(p.start, p.quitDate) : null, p.last);
     const n = Math.max(1, Math.round(num(p.every, 7)));
     const B = Math.max(1, Math.round(num(p.level, 1)));
     const T = clamp(Math.round(num(p.target, 0)), 0, B - 1);
@@ -496,6 +500,8 @@
   function limitFor(h, k) {
     const p = planFor(h, k);
     if (!p) return null;
+    if (p.mode === 'adapt') return p.quitDate && k >= p.quitDate ? 0 : p.level;
+    if (p.mode === 'days') return drinkDay(h, k) ? p.level : 0;
     const sc = sched(p), i = daysBetween(p.start, k);
     if (i >= sc.quitIdx) return sc.T;
     const seg = sc.segs.find(s => i >= s.start && i < s.end);
@@ -510,8 +516,65 @@
     const seg = sc.segs[idx], next = sc.segs[idx + 1];
     return { p, sc, i, idx, seg, quit: false, daysLeft: seg.end - i, nextLimit: next ? next.limit : sc.T, nextKey: addDays(p.start, seg.end) };
   }
-  const cutPlanOf = (d, start) => ({
-    start, level: Math.round(num(d.level, 1)), target: d.goal === 'cut' ? Math.round(num(d.target, 0)) : 0, mode: d.mode, quitDate: d.quitDate,
+  /* ---------- cut habits: limits that adapt, the second line, drinking days (rules in limits.js) ---------- */
+  const R = window.StepwiseLimits;
+  const dowOf = k => parseKey(k).getDay();
+  const drankBefore = (h, k) => [1, 2].filter(i => countOn(h, addDays(k, -i)) > 0).length; // on a Sunday: Friday and Saturday
+  // Once that Sunday is over it keeps the plan it had, even if Friday or Saturday is corrected later.
+  const drinkDay = (h, k) => R.drinkDay(dowOf(k), dowOf(k) === 0 && isObj(h.swaps) && h.swaps[k], k < today() ? 0 : drankBefore(h, k));
+  const riskOf = d => (d.daysOk ? false : R.drinkRisk({ often: d.dqOften, most: d.dqMost, ill: d.dqIll }));
+  const downTo = p => R.nextDown(p.level, p.target, p.last);
+  const atLast = p => !(p.target > 0) && downTo(p) >= p.level; // as low as it goes before stopping
+  // Where an adapting plan is headed, in a few words.
+  const aimText = p => (p.quitDate ? `Quit day: ${fmtDay(p.quitDate)}` : p.target >= p.level ? `At your goal: ${p.target}/day` : atLast(p) ? (p.last ? 'As low as it goes. Next: days with none' : 'Next: pick your quit day') : `${p.target ? 'Goal' : 'Quit'} ${aboutDay(quitKey(p))} at this pace`);
+  const soberPlan = (h, k) => { const p = planFor(h, k); return !!p && p.mode === 'days'; };
+  // A limit of 0 means quit, except on a sober day.
+  const quitOn = (h, k) => limitFor(h, k) === 0 && !soberPlan(h, k);
+  // One day: within the limit, caught (over, but stopped by the second line) or over. Plans made before v30 have no line.
+  function cutDay(h, k) {
+    const L = limitFor(h, k), c = countOn(h, k), p = planFor(h, k), line = p && p.line && L > 0 ? R.line(L) : null;
+    return { k, L, c, line, ok: L != null && c <= L, caught: line != null && c > L && c <= line };
+  }
+  const adapts = h => { const p = curPlan(h); return !!p && p.mode === 'adapt' && limitFor(h, today()) > 0; };
+  const loggedDay = (h, k) => countOn(h, k) > 0 || !!(isObj(h.none) && h.none[k]);
+  function judgeWeek(h) {
+    const t = today(), limit = limitFor(h, t), days = [];
+    for (let i = R.DAYS; i > 0; i--) { const k = addDays(t, -i); days.push({ c: countOn(h, k), L: k < h.created ? null : limitFor(h, k), known: !awayOn(h, k) && loggedDay(h, k) }); }
+    return R.judge(days, { limit, top: num(h.baseline) || num(h.plans[0] && h.plans[0].level), target: num(curPlan(h).target), last: isAlcohol(h) ? 1 : undefined });
+  }
+  // Every change is a new plan from today, so past days keep the limit they had.
+  function setLimit(h, to, why, r = {}) {
+    const old = curPlan(h), e = num(old.eases);
+    pushPlan(h, {
+      mode: 'adapt', level: to, target: num(old.target), quitDate: '', every: R.DAYS, amount: 1, percent: 10, holds: [], line: isNicotine(h), last: isAlcohol(h) ? 1 : undefined,
+      next: addDays(today(), why === 'start' ? 0 : R.DAYS), why, was: limitFor(h, today()), over: r.over || 0, good: r.good || 0, avg: r.avg || 0,
+      eases: why === 'ease' ? e + 1 : why === 'undo' ? Math.max(0, e - (old.why === 'ease' ? 1 : 0)) : 0
+    });
+    h.adapts = true; save();
+  }
+  // Runs before each draw: it only acts once a week per habit, on finished days. Vaping starts adapting with v30.
+  function adaptAll() {
+    active('cut').forEach(h => {
+      const p = curPlan(h), t = today();
+      if (h.phase === 'measure' || !p || !(limitFor(h, t) > 0) || p.start > t || (p.mode === 'adapt' && p.quitDate)) return; // a quit day is picked: nothing moves until then
+      const first = p.mode !== 'adapt';
+      if (first ? !isNicotine(h) || h.adapts : t < p.next) return;
+      const r = judgeWeek(h);
+      if (r.act === 'drop' && countOn(h, t) > r.to) r.act = ''; // never puts today over: it drops tomorrow
+      if (r.act) setLimit(h, r.to, r.act, r); else if (first) setLimit(h, limitFor(h, t), 'start', r);
+    });
+  }
+  const aboutDay = k => { const d = parseKey(k), n = d.getDate(); return `around ${n <= 10 ? 'early ' : n <= 20 ? 'mid-' : 'late '}${d.toLocaleDateString('en-US', { month: 'long' })}`; };
+  const canSunday = h => { const t = today(); return soberPlan(h, t) && dowOf(t) === 0 && nowMin() < 720 && !drinkDay(h, t) && drankBefore(h, t) < R.MOST; };
+
+  const cutPlanOf = (d, start) => d.mode === 'days' ? { start, mode: 'days', level: clamp(Math.round(num(d.max, 3)), 1, 3), target: 0, every: 7, amount: 1, percent: 20, holds: [] }
+    : d.mode === 'adapt' ? {
+      start, mode: 'adapt', level: Math.round(num(d.level, 1)), target: d.goal === 'cut' ? Math.round(num(d.target, 0)) : 0, quitDate: d.goal === 'quit' && num(d.level) <= R.LAST && d.quitOn > start ? d.quitOn : '',
+      every: R.DAYS, amount: 1, percent: 10, holds: [], line: tplOf(d).help === 'nicotine', last: tplOf(d).help === 'alcohol' ? 1 : undefined, next: addDays(start, R.DAYS), why: 'plan', eases: 0
+    } : ({
+    line: tplOf(d).help === 'nicotine', start,
+    // After a risky answer the first step is the real amount, not one below it.
+    level: Math.round(num(d.level, 1)) + (d.askNow && d.mode === 'amount' ? Math.round(num(d.amount, 1)) : 0), target: d.goal === 'cut' ? Math.round(num(d.target, 0)) : 0, mode: d.mode, quitDate: d.quitDate,
     every: Math.round(num(d.every, 7)), amount: Math.round(num(d.amount, 1)), percent: num(d.percent, 20), holds: []
   });
 
@@ -568,13 +631,13 @@
   function dayResults(h) {
     const out = [], first = h.plans[0] && h.plans[0].start, t = today();
     if (!first) return out;
-    for (let k = first; k < t; k = addDays(k, 1)) { if (awayOn(h, k)) continue; const L = limitFor(h, k), c = countOn(h, k); out.push({ k, L, c, ok: c <= L }); }
+    for (let k = first; k < t; k = addDays(k, 1)) { if (awayOn(h, k)) continue; out.push(cutDay(h, k)); }
     return out;
   }
   function cutStreak(h) {
     const r = dayResults(h);
     let run = 0, best = 0;
-    for (const d of r) { if (d.ok) { run++; best = Math.max(best, run); } else run = 0; }
+    for (const d of r) { if (d.ok) { run++; best = Math.max(best, run); } else if (!d.caught) run = 0; } // a caught day pauses it
     return { cur: run, best, ok: r.filter(d => d.ok).length, total: r.length };
   }
   function freeDaysThisWeek(h) {
@@ -745,12 +808,13 @@
         const tot = days.reduce((a, d) => a + countOn(h, d), 0);
         return { status: 'none', text: `Counting your normal amount · about ${Math.round(tot / days.length)} a day` };
       }
-      const rows = days.map(d => ({ L: limitFor(h, d), c: countOn(h, d) })).filter(r => r.L != null);
+      const rows = days.map(d => cutDay(h, d)).filter(r => r.L != null), caught = rows.filter(r => r.caught).length;
       if (!rows.length) return null;
       const under = rows.filter(r => r.c <= r.L).length, sum = rows.reduce((a, r) => a + r.c, 0), avg = Math.round(sum / rows.length);
-      const status = under === rows.length ? 'good' : rows.length - under <= 2 ? 'ok' : 'bad';
+      const over = rows.length - under - caught, status = under === rows.length ? 'good' : over <= 2 ? 'ok' : 'bad';
+      if (days.some(d => soberPlan(h, d))) return { status, hits: under, target: rows.length, over, text: `${under} of ${rows.length} days on plan · ${plural(sum, h.unit)}` };
       if (rows.every(r => r.L === 0)) return { status, hits: under, target: rows.length, over: rows.length - under, text: sum ? `${plural(sum, 'slip')} this week` : 'None all week' };
-      return { status, hits: under, target: rows.length, over: rows.length - under, text: `${under} of ${rows.length} days under your limit · about ${avg} ${uWord(h, avg)} a day` };
+      return { status, hits: under, target: rows.length, over, text: `${under} of ${rows.length} days under your limit${caught ? `, ${caught} caught` : ''} · about ${avg} ${uWord(h, avg)} a day` };
     }
     if (h.kind === 'clock') {
       const wd = days.filter(d => isWorkday(h, d));
@@ -793,7 +857,7 @@
       return null;
     }
     if (cur.status !== 'bad') return null;
-    if (h.kind === 'cut') return { h: h.id, tone: 'warn', text: `${h.name} went over your limit ${plural(cur.over, 'day')}. Think about holding this step, or add an if-then plan for your top trigger.`, label: `Open ${h.name}`, open: true };
+    if (h.kind === 'cut') return { h: h.id, tone: 'warn', text: `${h.name} ${soberPlan(h, today()) ? 'went off plan' : 'went over your limit'} ${plural(cur.over, 'day')}. ${soberPlan(h, today()) ? 'Think about which day was hardest, and make an if-then plan for it.' : adapts(h) ? "If it stays this hard, the limit eases off by itself, up to where you started. An if-then plan for your top trigger can help too." : 'Think about holding this step, or add an if-then plan for your top trigger.'}`, label: `Open ${h.name}`, open: true };
     if (h.kind === 'spend') return { h: h.id, tone: 'warn', text: `${h.name} went over budget. See where it went and pick one thing to skip next week.`, label: `Open ${h.name}`, open: true };
     if (h.kind === 'clock') return { h: h.id, tone: 'warn', text: `You worked late ${plural(cur.over, 'time')}. A boundary plan can help you stop on time.`, label: 'Make a boundary plan', tool: 'boundary-plan' };
     return null;
@@ -919,7 +983,7 @@
     if (t.kind === 'cut') {
       const pd = t.plan || {};
       Object.assign(d, {
-        unit: t.unit, units: t.units, money: clone(t.money), free: t.free || 0, level: '',
+        unit: t.unit, units: t.units, money: clone(t.money), free: t.free || 0, level: '', max: 3,
         goal: pd.goal || 'quit', target: pd.target || 1, mode: pd.mode || 'date', quitDate: addDays(today(), 28),
         every: pd.every || 3, amount: pd.amount || 1, amountSet: !!pd.amount, percent: 20
       });
@@ -954,6 +1018,8 @@
         if (p.target > 0) d.target = p.target;
         const q = quitKey(p);
         if (q > k) d.quitDate = q;
+        if (p.mode === 'adapt') d.quitOn = p.quitDate;
+        if (p.mode === 'days') Object.assign(d, { goal: 'cut', target: 1, max: p.level, level: p.level, daysOk: true, amount: 1 });
       }
     } else if (h.kind === 'spend') {
       const b = budgetFor(h, k) || 0, down = !!(p && p.step > 0 && p.to < b);
@@ -978,8 +1044,14 @@
     if (!preview && d.ctx !== 'plan' && CUSTOM[d.tpl] && !String(d.name || '').trim()) return 'Give this habit a name.';
     if (d.kind === 'cut') {
       if (d.measure) return '';
+      if (d.mode === 'days') {
+        const risk = riskOf(d);
+        return risk == null ? 'Answer the three questions first.' : risk && !d.docOk ? 'Talk to a doctor before starting sober days.' : '';
+      }
       if (!preview && d.ctx !== 'plan' && d.tpl === 'cutOther' && !String(d.units || '').trim()) return 'Say what you count (for example: cans).';
       const L = num(d.level);
+      if (d.askNow && !(L >= 1)) return 'Enter about how many drinks a day you really have now.';
+      if (d.askNow && L < 2) return 'At 1 a day there is no smaller step here. Ask a doctor about the safest way to stop.';
       if (!(L >= 1)) return `Enter how many ${d.units || 'times'} a day you're starting from.`;
       if (d.goal === 'cut') {
         const T = num(d.target, -1);
@@ -1021,7 +1093,10 @@
   function commitDraft(h, d) {
     if (h.kind === 'cut') {
       pushPlan(h, cutPlanOf(d, today()));
-      if (d.ctx !== 'plan' || d.fromBaseline) h.baseline = Math.round(num(d.level));
+      if (d.ctx !== 'plan' || d.fromBaseline) h.baseline = d.mode === 'days' && !d.fromBaseline ? num(h.baseline) : Math.round(num(d.level));
+      if (isAlcohol(h)) h.soberSeen = true;
+      if (isNicotine(h)) h.adapts = true;
+      if (d.mode === 'days') h.free = 5;
       h.phase = 'plan';
     } else if (h.kind === 'spend') {
       const from = Math.round(num(d.from) * 100) / 100;
@@ -1095,26 +1170,48 @@
     return `<p class="bigspend">Right now that's about <b>${money(w)}</b> a week and <b>${money(w / 7 * 365)}</b> a year.</p>`;
   }
   function cutEditorHTML(d) {
-    const isNew = d.ctx !== 'plan', u = esc(d.units || 'times');
-    return `${isNew && d.tpl === 'cutOther' ? `<div class="grid2"><label class="fld"><span>Name</span><input data-plan="name" value="${esc(d.name)}" placeholder="Soda"></label>
+    const isNew = d.ctx !== 'plan', u = esc(d.units || 'times'), drink = tplOf(d).help === 'alcohol', free = d.mode === 'adapt' || d.mode === 'days';
+    const kinds = drink ? [['days', 'Sober days'], ['adapt', 'Follows me'], ['amount', 'Set steps']] : [['adapt', 'Follows how I do'], ['date', 'Set steps']];
+    const kind = `<div class="fld"><span>What kind of plan?</span>${segHTML('mode', free ? d.mode : kinds[kinds.length - 1][0], kinds)}</div>`;
+    if (d.mode === 'days') return kind + soberEditorHTML(d);
+    return `${kind}${riskOf(d) ? riskCard(d) : ''}${isNew && d.tpl === 'cutOther' ? `<div class="grid2"><label class="fld"><span>Name</span><input data-plan="name" value="${esc(d.name)}" placeholder="Soda"></label>
         <label class="fld"><span>What you count</span><input data-plan="units" value="${esc(d.units === 'times' ? '' : d.units)}" placeholder="cans"></label></div>` : ''}
-      <label class="fld"><span>${isNew ? `About how many ${u} a day right now?` : `Starting from (${u} per day)`}</span><input type="number" inputmode="numeric" min="1" data-plan="level" value="${esc(d.level)}" placeholder="${d.tpl === 'vape' ? '200' : '4'}"></label>
+      <label class="fld"><span>${isNew ? `About how many ${u} a day right now?` : d.mode === 'adapt' ? d.askNow ? `About how many ${u} a day do you really have now?` : `Limit from today (${u} per day)` : d.askNow ? `About how many ${u} a day do you really have now?` : `Starting from (${u} per day)`}</span><input type="number" inputmode="numeric" min="1" data-plan="level" value="${esc(d.level)}" placeholder="${d.tpl === 'vape' ? '200' : '4'}"></label>
       ${isNew ? moneyFieldsHTML(d) : ''}
       <div class="fld"><span>Your goal</span>${segHTML('goal', d.goal, [['quit', 'Quit completely'], ['cut', 'Cut down to…']])}</div>
       ${d.goal === 'cut' ? `<label class="fld"><span>At most this many ${u} a day</span><input type="number" inputmode="numeric" min="1" data-plan="target" value="${esc(d.target)}"></label>` : ''}
       ${isNew && d.tpl === 'drinks' ? `<label class="fld"><span>Dry days each week</span><select data-plan="free" data-num="1">${optsHTML([0, 1, 2, 3, 4, 5, 6, 7], d.free, n => (n === 0 ? 'None' : n))}</select></label>` : ''}
-      <div class="fld"><span>How to step down</span>${segHTML('mode', d.mode, [['date', 'Pick a date'], ['amount', `Drop by ${u}`], ['percent', 'Drop by %']])}</div>
+      ${free ? '' : `<div class="fld"><span>How to step down</span>${segHTML('mode', d.mode, [['date', 'Pick a date'], ['amount', `Drop by ${u}`], ['percent', 'Drop by %']])}</div>`}
       ${d.mode === 'date' ? `<label class="fld"><span>${d.goal === 'quit' ? 'Quit date' : 'Reach my goal by'}</span><input type="date" data-plan="quitDate" min="${addDays(today(), 1)}" value="${esc(d.quitDate)}"></label>` : ''}
       ${d.mode === 'amount' ? `<label class="fld"><span>How many ${u} to drop each step</span><input type="number" inputmode="numeric" min="1" data-plan="amount" value="${esc(d.amount)}"></label>` : ''}
       ${d.mode === 'percent' ? `<label class="fld"><span>Percent to drop each step</span><input type="number" inputmode="numeric" min="1" max="90" data-plan="percent" value="${esc(d.percent)}"></label>` : ''}
-      <label class="fld"><span>How often the limit drops</span><select data-plan="every" data-num="1">${optsHTML([1, 2, 3, 4, 5, 7, 10, 14], d.every, evLabel)}</select></label>
+      ${free ? '' : `<label class="fld"><span>How often the limit drops</span><select data-plan="every" data-num="1">${optsHTML([1, 2, 3, 4, 5, 7, 10, 14], d.every, evLabel)}</select></label>`}
       ${TPL[d.tpl] && TPL[d.tpl].editorNote ? `<p class="warnmsg">${esc(TPL[d.tpl].editorNote)}</p>` : ''}
+      <div class="preview" id="pe-preview">${cutPreviewHTML(d)}</div>`;
+  }
+  const riskCard = d => `<div class="card"><div class="lbl">Talk to a doctor first</div><p class="small">From your answers, cutting back fast could make you ill. A doctor can make it much safer and easier. Stepping down gradually is safer than stopping, but it isn't risk-free. The free SAMHSA helpline is open 24/7: <a href="tel:18006624357">1-800-662-4357</a>.</p>
+    ${d.mode !== 'days' ? '<p class="small">Get medical help right away if you feel shaky, sweaty, sick or confused. Call 911 for a seizure.</p>' : `<div class="row-btns"><button class="primary sm" data-act="dset" data-f="mode" data-v="amount">Step down gradually</button><button class="ghost sm" data-act="dset" data-f="docOk" data-v="true">${d.docOk ? '✓ ' : ''}A doctor said sober days are OK</button></div>`}</div>`;
+  function soberEditorHTML(d) {
+    const risk = riskOf(d);
+    const ask = d.daysOk ? '' : `<p class="small muted">Three quick questions first, because stopping suddenly can be dangerous for some people. Your answers stay on this screen and are never saved.</p>
+      <div class="fld"><span>How many days a week do you drink now?</span>${segHTML('dqOften', d.dqOften, [[0, '0 to 2'], [3, '3 or 4'], [5, '5 or more']])}</div>
+      <div class="fld"><span>How many drinks on a heavy day?</span>${segHTML('dqMost', d.dqMost, [[1, '1 to 3'], [4, '4 or 5'], [6, '6 or more']])}</div>
+      <div class="fld"><span>When you skip a day or two, do you get shaky, sweaty, sick or very anxious?</span>${segHTML('dqIll', d.dqIll, [['no', 'No'], ['yes', 'Yes'], ['unsure', 'Not sure']])}</div>`;
+    const doc = risk ? riskCard(d) : '';
+    return `${ask}${doc}
+      <label class="fld"><span>Most drinks on a drinking day</span><select data-plan="max" data-num="1">${optsHTML([1, 2, 3], d.max)}</select></label>
+      <p class="warnmsg">Get medical help right away if you feel shaky, sweaty, sick or confused after not drinking. Call 911 for a seizure or seeing things that aren't there.</p>
       <div class="preview" id="pe-preview">${cutPreviewHTML(d)}</div>`;
   }
   function cutPreviewHTML(d) {
     const err = draftErrors(Object.assign({}, d, { measure: false }), true);
     const spend = d.ctx !== 'plan' ? spendLine(d) : '';
     if (err) return `${spend}<p class="warnmsg">${esc(err)}</p>`;
+    if (d.mode === 'days') return `<ul class="pv-list"><li><span>Monday to Thursday</span><b>Sober</b></li><li><span>Friday and Saturday</span><b>Up to ${num(d.max, 3)}</b></li><li><span>Sunday</span><b>Sober</b></li></ul><p class="small">Sunday can take the place of a Friday or Saturday you stayed sober, if you choose it by noon. Unused drinks don't carry over.</p>`;
+    if (d.mode === 'adapt') {
+      const p = cutPlanOf(d, today()), L = p.level, u = esc(d.units || 'times'), atGoal = p.target > 0 && L <= p.target;
+      return `${spend}<div class="pv-sum">Limit from today: <b>${L} ${u} a day</b></div><p class="small">${atGoal || downTo(p) >= L ? '' : `After 5 good days in a week it drops a little, to ${downTo(p)}. `}If you go over on 4 days, it eases off to what you can manage. It changes once a week at most.</p><p class="small">${p.quitDate ? `Quit day: <b>${esc(fmtDay(p.quitDate))}</b>.` : atGoal || atLast(p) ? `${aimText(p)}.` : `If every week goes well, you'd ${p.target ? 'reach your goal' : 'quit'} <b>${aboutDay(quitKey(p))}</b>. That's an estimate, not a deadline.`}</p>`;
+    }
     const p = cutPlanOf(d, today()), sc = sched(p), q = quitKey(p), T = sc.T;
     const list = sc.segs.slice(0, 6).map(s => `<li><span>${fmtDay(addDays(p.start, s.start))}</span><b>${s.limit}/day</b></li>`).join('')
       + (sc.segs.length > 6 ? `<li class="muted"><span>… ${plural(sc.segs.length - 6, 'more step')}</span><span></span></li>` : '')
@@ -1325,6 +1422,54 @@
   }
 
   /* ---------- Today: habit cards ---------- */
+  const card = (title, body, btns) => `<div class="card"><div class="lbl">${title}</div>${body}<div class="row-btns" style="justify-content:flex-start;margin-bottom:0">${btns}</div></div>`;
+  const HELP_QUIT = '<p class="small">Two steps up in a row can mean the craving needs more than willpower. Nicotine patches or gum can take the edge off, and a doctor or pharmacist can help you pick. <a href="tel:18007848669">1-800-QUIT-NOW</a> is free coaching in the US, and it covers vaping.</p>';
+  // What changed about a limit and why, the quit day question, and the offer of sober days.
+  function limitCards() {
+    const t = today();
+    return active('cut').map(h => {
+      const p = curPlan(h), L = p && h.phase !== 'measure' ? limitFor(h, t) : null, hid = `data-h="${h.id}"`, nm = esc(h.name);
+      if (!(p && p.mode === 'days') && isAlcohol(h) && p && h.phase !== 'measure' && !h.soberSeen) {
+        return card(`${nm}: sober days`, '<p class="small">You can now plan sober days Monday to Thursday, and a number set ahead for Friday and Saturday.</p>', `<button class="primary sm" data-act="limDrinks" ${hid}>Set it up</button><button class="ghost sm" data-act="limDrinksNo" ${hid}>Not now</button>`);
+      }
+      if (!p || p.mode !== 'adapt' || !(L > 0)) return '';
+      let out = '';
+      if (!p.seen && !p.quitDate && t < addDays(p.start, R.DAYS)) {
+        const ok = `<button class="ghost sm" data-act="limOk" ${hid}>OK</button>`, undo = `<button class="ghost sm" data-act="limUndo" ${hid}>Undo, keep ${p.was}</button>`;
+        if (p.why === 'ease') out = card(`Your ${nm} limit went up to ${L}`, `<p class="small">You went over on ${p.over} of the last 7 days${p.avg > p.was ? `, using about ${p.avg} a day` : ''}. ${p.was} was too much of a jump for now, so here's one you can keep. It drops again when you're ready.</p>${p.eases >= 2 && isNicotine(h) ? HELP_QUIT : ''}`, ok + undo);
+        else if (p.why === 'drop') out = card(`Your ${nm} limit is now ${L}`, `<p class="small">You kept to it on ${p.good} of the last 7 days, so it came down from ${p.was}. If it's too hard, it eases off again.</p>`, ok + undo);
+        else if (p.why === 'start') out = card(`Your ${nm} limit now follows how you're doing`, `<p class="small">It stays at ${L} for now. ${downTo(p) < L ? 'After 5 good days in a week it drops a little. ' : ''}If you go over on 4, it eases off to what you can manage.</p>`, ok);
+      }
+      if (atLast(p) && !p.last && !p.quitDate) out += card(`You're down to ${L}: pick your quit day`, '<p class="small">From here, one firm day works better than counting down 2, 1, 0. Choose one with a calm week after it.</p>', `<button class="primary sm" data-act="limQuit" ${hid}>Pick a day</button>`);
+      return out;
+    }).join('');
+  }
+  // "None" is worth a tap: a day with nothing logged could also be a day you forgot.
+  function noneRow(h) {
+    const t = today(), y = addDays(t, -1), p = curPlan(h);
+    if (!adapts(h)) return '';
+    if (p && h.plans[0].start <= y && h.created <= y && !awayOn(h, y) && !loggedDay(h, y)) {
+      return `<div class="hc-x small">Nothing logged yesterday. <button class="link small" data-act="limNone" data-h="${h.id}" data-k="${y}">I had none</button> · <button class="link small" data-act="fixDay" data-h="${h.id}" data-k="${y}">I forgot to log</button></div>`;
+    }
+    if (countOn(h, t) || nowMin() < 18 * 60) return '';
+    return h.none && h.none[t] ? '<div class="hc-x small muted">None today ✓</div>' : `<div class="hc-x"><button class="link small" data-act="limNone" data-h="${h.id}" data-k="${t}">None today</button></div>`;
+  }
+  const planLine = h => { const x = ifThenFor(h)[0]; return x ? `<div class="hc-x small"><b>If</b> ${esc(x.when)}, <b>then</b> I will ${esc(x.action)}.</div>` : ''; };
+  const sosRow = '<div class="hc-x"><button class="link small" data-act="goSOS">Open SOS ›</button></div>';
+  const nextDrink = (h, k) => { for (let i = 1; i < 8; i++) { const d = addDays(k, i); if (drinkDay(h, d)) return i === 1 ? 'tomorrow' : WDN_LONG[dowOf(d)]; } return ''; };
+  const WDN_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function soberCard(h, head, plusBtn) {
+    const k = today(), L = limitFor(h, k), c = countOn(h, k), open = `<button class="hc-main" data-act="openHabit" data-h="${h.id}">`, u = n => `${n} ${esc(uWord(h, n))}`;
+    if (L > 0) {
+      const line = !c ? `Up to <b>${L}</b> tonight. That's decided now, before the first one.` : c < L ? `<b>${L - c}</b> left tonight` : c === L ? `<b>That's your ${L}. Done for tonight.</b>` : 'Past your number. Stopping now still helps, a lot.';
+      return `<div class="hc"><div class="hc-row">${open}${head(`${c} of ${u(L)}`)}<div class="hbar"><i data-k="bar:${h.id}" style="width:${(clamp(c / L, 0, 1) * 100).toFixed(1)}%;background:${c >= L ? 'var(--warn)' : 'var(--accent)'}"></i></div>
+        <div class="hc-s ${c >= L ? 'warnc' : ''}">${line}</div></button>${plusBtn('')}</div>${tagChipsHTML(h)}${c >= L ? planLine(h) + sosRow : ''}</div>`;
+    }
+    const sun = dowOf(k) === 0 && drankBefore(h, k) >= R.MOST ? "You've had your 2 drinking days." : `Next drinking day: ${nextDrink(h, k)}, up to ${curPlan(h).level}.`;
+    return `<div class="hc${c ? '' : ' done'}"><div class="hc-row">${open}${head(c ? `${u(c)} today` : 'Sober day')}
+      <div class="hc-s">${c ? `Sober day. ${c === 1 ? 'Stop at one, and' : 'Stop here, and'} the rest of your week still counts.` : sun}</div></button><button class="ghost sm" data-act="slip" data-h="${h.id}">Log a drink</button></div>${tagChipsHTML(h)}${c ? planLine(h) + sosRow : ''}
+      ${canSunday(h) && !c ? `<div class="hc-x"><button class="link small" style="text-align:left" data-act="limSunday" data-h="${h.id}">Make today a drinking day instead of ${countOn(h, addDays(k, -1)) ? 'Friday' : 'Saturday'}? Until noon ›</button></div>` : ''}</div>`;
+  }
   function cutCard(h) {
     const k = today(), c = countOn(h, k);
     const plusBtn = (cls, label) => `<button class="plus cut${cls}" data-act="log" data-h="${h.id}" aria-label="Log one ${esc(h.unit)}">${label || '+1'}</button>`;
@@ -1337,7 +1482,8 @@
     }
     const L = limitFor(h, k);
     if (L == null) return `<div class="hc"><div class="hc-row"><button class="hc-main" data-act="openHabit" data-h="${h.id}">${head('')}<div class="hc-s">No plan yet</div></button><button class="ghost sm" data-act="editPlan" data-h="${h.id}">Make a plan</button></div></div>`;
-    const info = stepInfo(h, k);
+    if (soberPlan(h, k)) return soberCard(h, head, plusBtn);
+    const info = stepInfo(h, k), day2 = cutDay(h, k);
     if (L === 0) {
       const ms = Math.max(0, Date.now() - quitSince(h));
       const d = Math.floor(ms / DAY), hh = Math.floor((ms % DAY) / 36e5), m = Math.floor((ms % 36e5) / 6e4);
@@ -1347,9 +1493,10 @@
         <button class="ghost sm" data-act="slip" data-h="${h.id}">Log a slip</button></div>${tagChipsHTML(h)}</div>`;
     }
     const over = c > L, pct = c / L;
-    const color = over ? 'var(--c-over)' : pct >= 0.85 ? 'var(--warn)' : 'var(--accent)';
+    const color = over ? (day2.line ? 'var(--warn)' : 'var(--c-over)') : pct >= 0.85 ? 'var(--warn)' : 'var(--accent)';
     let line, cls = '';
-    if (over) { cls = 'badc'; line = `<b>${c - L} over</b> today's limit. Keep logging honestly.`; }
+    if (over && day2.line) { cls = 'warnc'; line = day2.caught ? `<b>${c - L} over.</b> Stop by <b>${day2.line}</b> and your streak is safe.` : 'Stopping now still helps. Every one you skip makes tomorrow easier.'; }
+    else if (over) { cls = 'badc'; line = `<b>${c - L} over</b> today's limit. Keep logging honestly.`; }
     else if (c === L) { cls = 'warnc'; line = "That's today's limit. Urge? Tap SOS."; }
     else if (h.pace) {
       const p = pace(L, c);
@@ -1357,11 +1504,11 @@
       else { cls = 'warnc'; line = `<b>${L - c}</b> left · next fits at <b>${fmtTime(p.next)}</b>`; }
     } else line = `<b>${L - c}</b> left today`;
     const T = info.sc.T, q = quitKey(info.p), toQ = daysBetween(k, q);
-    const stepLine = info.quit ? `At your goal: ${T}/day` : `Step ${info.idx + 1} of ${info.sc.segs.length} · ${toQ === 1 ? `${T ? 'goal' : 'quit day'} tomorrow` : `${toQ} days to ${T ? 'goal' : 'quit'}`}`;
+    const ad = info.p.mode === 'adapt', stepLine = info.quit ? `At your goal: ${T}/day` : ad ? esc(aimText(info.p)) : `Step ${info.idx + 1} of ${info.sc.segs.length} · ${toQ === 1 ? `${T ? 'goal' : 'quit day'} tomorrow` : `${toQ} days to ${T ? 'goal' : 'quit'}`}`;
     const free = h.free > 0 ? ` · ${freeDaysThisWeek(h)} of ${h.free} ${freeWord(h)}` : '';
-    return `<div class="hc${over ? ' over' : ''}"><div class="hc-row"><button class="hc-main" data-act="openHabit" data-h="${h.id}">${head(`${c} of ${L} ${uWord(h, L)}`)}
+    return `<div class="hc${over && !day2.line ? ' over' : ''}"><div class="hc-row"><button class="hc-main" data-act="openHabit" data-h="${h.id}">${head(`${c} of ${L} ${uWord(h, L)}`)}
       <div class="hbar"><i data-k="bar:${h.id}" style="width:${(clamp(pct, 0, 1) * 100).toFixed(1)}%;background:${color}"></i></div>
-      <div class="hc-s ${cls}">${line}</div><div class="hc-s">${stepLine}${free}</div></button>${plusBtn(over ? ' over' : '')}</div>${tagChipsHTML(h) || takeMinute(h, over)}</div>`;
+      <div class="hc-s ${cls}">${line}</div><div class="hc-s">${stepLine}${free}</div></button>${plusBtn(over && !day2.line ? ' over' : '')}</div>${tagChipsHTML(h) || takeMinute(h, over)}${over && day2.line ? sosRow : ''}${noneRow(h)}</div>`;
   }
   const durTxt = m => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
   function clockCard(h) {
@@ -1425,11 +1572,10 @@
     active().forEach(h => {
       if (h.created > y || awayOn(h, y)) return;
       if (h.kind === 'cut') {
-        const L = limitFor(h, y), c = countOn(h, y);
+        const { L, c, ok, caught } = cutDay(h, y);
         if (L == null) return;
-        const ok = c <= L;
-        items.push(`<span class="ychip ${ok ? 'ok' : 'bad'}">${glyph(h.icon)} ${c}/${L} ${ok ? '✓' : '✗'}</span>`);
-        if (!ok && S.stakes && !S.stakesSeen[`${h.id}:${y}`] && !stakes) {
+        items.push(`<span class="ychip ${ok ? 'ok' : caught ? '' : 'bad'}">${glyph(h.icon)} ${soberPlan(h, y) && !L ? (c ? `${c} on a sober day` : 'sober ✓') : `${c}/${L} ${ok ? '✓' : caught ? 'caught it' : '✗'}`}</span>`);
+        if (!ok && !caught && S.stakes && !S.stakesSeen[`${h.id}:${y}`] && !stakes) {
           stakes = `<p class="small">${esc(h.name)} went over. You promised: <b>${esc(S.stakes)}</b>. Keep your word, then let it go. Today is a fresh start.</p><button class="ghost sm" data-act="stakesDone" data-h="${h.id}" data-k="${y}">Done</button>`;
         }
       } else if (h.kind === 'clock') {
@@ -1521,6 +1667,7 @@
     return `${installBanner()}
       <div class="hdr"><div><div class="eyebrow">${esc(fmtDay(k))}</div><h1>Today</h1></div><div class="hdr-r">${gearBtn()}</div></div>
       ${summaryCard(builds, k)}
+      ${limitCards()}
       ${top}
       ${cuts.length || clocks.length || spends.length ? `<div class="sec">Cutting back</div>${cuts.map(cutCard).join('')}${clocks.map(clockCard).join('')}${spends.map(spendCard).join('')}
         <button class="sosbtn" data-act="goSOS">${glyph('🌊')} Urge? Ride it out with SOS</button>` : ''}
@@ -1544,7 +1691,9 @@
       const L = limitFor(h, k);
       if (L == null) return 'No plan yet';
       const p = curPlan(h), q = quitKey(p);
+      if (p.mode === 'days') return L ? `${countOn(h, k)}/${L} tonight` : countOn(h, k) ? `${countOn(h, k)} on a sober day` : 'Sober day';
       if (L === 0) return `Free since ${fmtDate(q)}`;
+      if (p.mode === 'adapt') return `${countOn(h, k)}/${L} today · ${p.quitDate ? `quit ${fmtDate(q)}` : p.target >= L ? 'at your goal' : atLast(p) ? (p.last ? 'as low as it goes' : 'pick a quit day') : `${p.target ? 'goal' : 'quit'} ${aboutDay(q)}`}`;
       return `${countOn(h, k)}/${L} today · ${sched(p).T ? 'goal' : 'quit'} ${fmtDate(q)}`;
     }
     if (h.kind === 'clock') return `Clock out by ${fmtMin(cutoffFor(h, k))}`;
@@ -1678,7 +1827,7 @@
       let cls = 'none', label = '';
       if (d > k) cls = 'fut';
       else if (d >= ts) {
-        if (h.kind === 'cut') { const L = limitFor(h, d), c = countOn(h, d); cls = L == null ? 'meas' : c <= L ? 'ok' : 'bad'; label = `${c} ${uWord(h, c)}`; }
+        if (h.kind === 'cut') { const { L, c, ok, caught } = cutDay(h, d); cls = L == null ? 'meas' : ok ? 'ok' : caught ? 'part' : 'bad'; label = `${c} ${uWord(h, c)}${caught ? ', caught it' : ''}`; }
         else if (h.kind === 'clock') { const s = clockStatus(h, d); cls = { ok: 'ok', off: 'off', late: 'bad', worked: 'bad', none: 'zero', open: 'zero', pre: 'none' }[s]; label = s; }
         else { const v = valOn(h, d); cls = hitOn(h, d) ? 'ok' : v > 0 ? 'part' : 'zero'; label = amtText(h, v); }
       }
@@ -1754,6 +1903,24 @@
     if (!(pu > 0)) return 'Add a cost to see money saved.';
     return `About <b>${money(w)}</b> a week at your baseline · <b>${money(w / 7 * 365)}</b> a year · <b>$${pu < 0.1 ? pu.toFixed(3) : pu.toFixed(2)}</b> per ${esc(h.unit)}`;
   }
+  // The habit page for a limit that adapts: this week, the changes so far, and how it works.
+  function adaptWeekCard(h) {
+    const p = curPlan(h), t = today(), r = judgeWeek(h), L = limitFor(h, t), wait = daysBetween(t, p.next);
+    const say = p.quitDate ? 'It stays the same until your quit day.' : wait > 0 ? `It can change again in ${plural(wait, 'day')}.` : r.good < R.DROP && r.over < R.EASE ? 'It stays the same for now, and it checks again tomorrow.' : r.over >= R.EASE ? "It's already as high as where you started. That's a sign to get some help with this, not to give up." : p.last && atLast(p) ? "This is as low as it goes. If you feel fine on days without a drink, sober days are the next step. If you don't, talk to a doctor first." : "You're where you want to be.";
+    return `<div class="card"><div class="lbl">How the last 7 days went</div><p class="small">Within your limit on <b>${r.good}</b>, over on <b>${r.over}</b>${r.known < 7 ? `, nothing logged on <b>${7 - r.known}</b>` : ''}. ${say}</p>
+      ${cutDay(h, t).line ? `<p class="small">Second line: <b>${cutDay(h, t).line}</b>. Go over but stop by then, and your streak pauses instead of ending.</p>` : ''}
+      ${(p.eases >= 2 || (wait <= 0 && r.over >= R.EASE)) && isNicotine(h) ? HELP_QUIT : ''}
+      ${atLast(p) && !p.last ? `<div class="row-btns" style="justify-content:flex-start;margin-bottom:0"><button class="${p.quitDate ? 'ghost' : 'primary'} sm" data-act="limQuit" data-h="${h.id}">${p.quitDate ? 'Change my quit day' : 'Pick my quit day'}</button></div>` : ''}</div>`;
+  }
+  function limitLog(h) {
+    const say = { ease: p => `eased off from ${p.was}`, drop: p => `down from ${p.was}`, undo: () => 'you undid a change', start: () => 'started adapting', plan: () => 'you changed the plan' };
+    const rows = h.plans.filter(p => p.mode === 'adapt').slice(-12).reverse().map(p => `<li><span class="sl">${p.level}</span><span>${fmtDate(p.start)}</span><span class="sr">${(say[p.why] || say.plan)(p)}</span></li>`);
+    return `<div class="card"><div class="lbl">Your limit so far</div><ul class="steps">${rows.join('')}</ul></div>`;
+  }
+  function soberWeekCard(h) {
+    const k = today(), ws = weekStart(k), p = curPlan(h);
+    return `<div class="card"><div class="lbl">This week</div><ul class="pv-list">${[0, 1, 2, 3, 4, 5, 6].map(i => { const d = addDays(ws, i), c = countOn(h, d), L = d < p.start ? null : limitFor(h, d); return `<li><span>${fmtDay(d)}${d === k ? ' · <b>today</b>' : ''}</span><b>${d > k ? (L ? `up to ${L}` : 'sober') : L ? `${c} of ${L}` : c ? `${c} ${esc(uWord(h, c))}` : 'sober'}</b></li>`; }).join('')}</ul></div>`;
+  }
   function cutPageHTML(h) {
     const k = today();
     if (h.phase === 'measure') {
@@ -1792,26 +1959,29 @@
     const days = [];
     for (let d = addDays(k, -13); d <= k; d = addDays(d, 1)) if (d >= h.created) days.push({ k: d, c: countOn(h, d), L: limitFor(h, d) });
     const tr = triggerStats(h, 14), trMax = tr.list.length ? tr.list[0][1] : 1;
+    const ad = p.mode === 'adapt' && L > 0, sober = p.mode === 'days', own = ad || sober;
+    const headTxt = sober ? 'Sober days and a set number' : ad ? esc(aimText(p)) : L === 0 ? `Quit day was ${fmtDate(q)}` : `${T ? 'Goal' : 'Quit'} date: ${fmtDay(q)}`;
+    const chip = sober ? (L ? `Up to ${L} tonight` : 'Sober day') : ad ? 'Follows how you do' : toQ > 0 ? `${toQ} days to go` : 'Reached';
     const hrs = L === 0 ? (Date.now() - quitSince(h)) / 36e5 : 0;
-    return `${pageHead(h, L === 0 ? `Quit day was ${fmtDate(q)}` : `${T ? 'Goal' : 'Quit'} date: ${fmtDay(q)}`, `<span class="chip-s accent">${toQ > 0 ? `${toQ} days to go` : 'Reached'}</span>`)}
+    return `${pageHead(h, headTxt, `<span class="chip-s accent">${chip}</span>`)}
       <div class="tiles2">
-        ${perUnit(h) > 0 ? `<div class="tile"><div class="tv okc">${money(Math.max(0, sv.money))}</div><div class="tl">money saved</div></div>` : ''}
-        <div class="tile"><div class="tv">${Math.max(0, sv.avoided).toLocaleString()}</div><div class="tl">${esc(h.units)} avoided</div></div>
-        <div class="tile"><div class="tv">${st.ok}<span class="muted" style="font-size:15px">/${st.total}</span></div><div class="tl">days under limit</div></div>
+        ${perUnit(h) > 0 && h.baseline > 0 ? `<div class="tile"><div class="tv okc">${money(Math.max(0, sv.money))}</div><div class="tl">money saved</div></div>` : ''}
+        ${sober && !(h.baseline > 0) ? '' : `<div class="tile"><div class="tv">${Math.max(0, sv.avoided).toLocaleString()}</div><div class="tl">${esc(h.units)} avoided</div></div>`}
+        <div class="tile"><div class="tv">${st.ok}<span class="muted" style="font-size:15px">/${st.total}</span></div><div class="tl">${sober ? 'days on plan' : 'days under limit'}</div></div>
         <div class="tile"><div class="tv">${st.cur} <span class="muted" style="font-size:15px">best ${st.best}</span></div><div class="tl">current streak</div></div>
         <div class="tile"><div class="tv">${winsFor(h)}</div><div class="tl">urges beaten</div></div>
         ${h.free > 0 ? `<div class="tile"><div class="tv">${freeDaysThisWeek(h)}<span class="muted" style="font-size:15px">/${h.free}</span></div><div class="tl">${freeWord(h)} this week</div></div>` : ''}
       </div>
-      <div class="card"><div class="steprow"><div>${L === 0 ? `Slips today: <b>${c}</b>` : `Today: <b>${c}</b> of ${L} ${esc(uWord(h, L))}`}</div></div>
+      <div class="card"><div class="steprow"><div>${sober && L === 0 ? `Sober day${c ? `: <b>${c}</b> ${esc(uWord(h, c))}` : ''}` : L === 0 ? `Slips today: <b>${c}</b>` : `Today: <b>${c}</b> of ${L} ${esc(uWord(h, L))}`}</div></div>
         <div class="row-btns" style="justify-content:flex-start"><button class="ghost sm" data-act="undoCut" data-h="${h.id}">↶ Undo last</button><button class="ghost sm" data-act="addSeveral" data-h="${h.id}">+ Add several</button></div></div>
-      <div class="card"><div class="lbl">Each day against your limit</div>${stairSVG(h, p, true)}
-        <div class="legend"><span><i style="background:var(--c-ok)"></i>Under limit</span><span><i style="background:var(--c-over)"></i>Over limit</span><span><i class="lg-line"></i>Daily limit</span></div></div>
-      ${curIdx >= 0 ? `<div class="row-btns"><button class="ghost" data-act="hold" data-h="${h.id}">${glyph('⏸')} Hold this step</button><button class="ghost" data-act="editPlan" data-h="${h.id}">✎ Change plan</button></div>`
+      ${ad ? adaptWeekCard(h) + limitLog(h) : sober ? soberWeekCard(h) : `<div class="card"><div class="lbl">Each day against your limit</div>${stairSVG(h, p, true)}
+        <div class="legend"><span><i style="background:var(--c-ok)"></i>Under limit</span><span><i style="background:var(--c-over)"></i>Over limit</span><span><i class="lg-line"></i>Daily limit</span></div></div>`}
+      ${own ? `<div class="row-btns"><button class="ghost" data-act="editPlan" data-h="${h.id}">✎ Change plan</button></div>` : curIdx >= 0 ? `<div class="row-btns"><button class="ghost" data-act="hold" data-h="${h.id}">${glyph('⏸')} Hold this step</button><button class="ghost" data-act="editPlan" data-h="${h.id}">✎ Change plan</button></div>`
         : `<div class="row-btns"><button class="ghost" data-act="editPlan" data-h="${h.id}">${T ? 'Change my goal' : 'Start a new taper'}</button></div>`}
       ${holds ? `<p class="muted small center">You've held ${plural(holds, 'step')}. Your ${T ? 'goal' : 'quit'} date moved back ${plural(holds * sc.n, 'day')}.</p>` : ''}
-      <div class="card"><div class="lbl">Steps · started at ${p.level}/day</div><ul class="steps">${rows}
-        <li class="quit ${i >= sc.quitIdx ? 'now' : ''}"><span class="sl">${T}</span><span>${fmtDate(q)} onward</span><span class="sr">${T ? 'Goal' : 'Quit day'}</span></li></ul></div>
-      ${L === 0 && isNicotine(h) ? `<div class="card"><div class="lbl">Milestones</div>${MILESTONES.map(([hh, t, txt]) => `<div class="ms ${hrs >= hh ? 'done' : ''}">${ico(hrs >= hh ? '✓' : '')}<div><b>${t}</b>${esc(txt)}</div></div>`).join('')}</div>
+      ${own ? '' : `<div class="card"><div class="lbl">Steps · started at ${p.level}/day</div><ul class="steps">${rows}
+        <li class="quit ${i >= sc.quitIdx ? 'now' : ''}"><span class="sl">${T}</span><span>${fmtDate(q)} onward</span><span class="sr">${T ? 'Goal' : 'Quit day'}</span></li></ul></div>`}
+      ${L === 0 && !sober && isNicotine(h) ? `<div class="card"><div class="lbl">Milestones</div>${MILESTONES.map(([hh, t, txt]) => `<div class="ms ${hrs >= hh ? 'done' : ''}">${ico(hrs >= hh ? '✓' : '')}<div><b>${t}</b>${esc(txt)}</div></div>`).join('')}</div>
         <div class="card"><div class="lbl">Normal withdrawal</div><p class="small">Irritability, restlessness, trouble focusing, poor sleep and a bigger appetite are common in the first few weeks and fade with time.</p></div>` : ''}
       <div class="card"><div class="lbl">Last ${plural(days.length, 'day')}</div>${days.length ? barsSVG(days) : '<p class="muted">No data yet.</p>'}
         <div class="legend"><span><i style="background:var(--c-ok)"></i>Under</span><span><i style="background:var(--c-over)"></i>Over</span><span><i class="lg-tick"></i>Limit</span></div></div>
@@ -1821,7 +1991,7 @@
           : '<p class="muted small">After you log one, tap what triggered it. Patterns show up here.</p>'}</div>
       ${ifThenCard(h)}
       <div class="card"><div class="lbl">By hour · last 7 days</div>${hoursSVG(h)}</div>
-      <div class="card"><div class="lbl">How this works</div><p class="small">Your limit steps ${modeTxt}. Stay at or under the limit each day. If a step feels truly impossible, <b>hold</b> it once rather than giving up. The date moves, but it never goes away.</p>
+      <div class="card"><div class="lbl">How this works</div><p class="small">${sober ? `Sober Monday to Thursday, up to ${p.level} on Friday and Saturday. Sunday is sober unless it takes the place of a Friday or Saturday you stayed sober, chosen by noon. Unused drinks don't carry over, and drinks before ${RH()} AM count for the night before.</p>` : ad ? `Each morning it looks at the last 7 days. Within your limit on 5 or more, it drops by about 10%. Over on 4 or more, it eases off to about what you really had, never above where you started. Otherwise it stays. It changes once a week at most, and you can undo it.</p><p class="small">Days with nothing logged don't count unless you say you had none.</p>` : p.mode === 'adapt' ? "You've reached your quit day. A slip doesn't undo it: log it, and carry on. If you need to cut down first, start a new plan.</p>" : `Your limit steps ${modeTxt}. Stay at or under the limit each day. If a step feels truly impossible, <b>hold</b> it once rather than giving up. The date moves, but it never goes away.</p>`}
         ${isNicotine(h) ? '<p class="small muted">Studies of cutting down to quit find it works about as well as stopping all at once, as long as it ends on a firm quit day. Pairing it with nicotine replacement or medication makes it work better.</p>' : ''}
         ${isAlcohol(h) ? '<p class="small muted">If you drink heavily or every day, talk to a doctor. Stopping suddenly can cause dangerous withdrawal.</p>' : ''}</div>
       ${settingsCard(h)}`;
@@ -2018,9 +2188,10 @@
         if (h.phase === 'measure') { lines.push(`${h.icon} ${h.name}: counting my baseline, ${countOn(h, k)} today`); return; }
         const L = limitFor(h, k);
         if (L == null) return;
+        if (soberPlan(h, k) && !L) { lines.push(`${h.icon} ${h.name}: sober day${countOn(h, k) ? `, ${countOn(h, k)} logged ❌` : ' ✅'} · on plan ${cutStreak(h).ok}/${cutStreak(h).total} days`); return; }
         if (L === 0) { lines.push(`${h.icon} ${h.name}: free for ${Math.floor((Date.now() - quitSince(h)) / DAY)} days${countOn(h, k) ? `, ${plural(countOn(h, k), 'slip')} today` : ''}`); return; }
         const Ly = h.created <= y ? limitFor(h, y) : null, st = cutStreak(h);
-        lines.push(`${h.icon} ${h.name}: ${countOn(h, k)} of ${L} today${Ly != null ? ` · yesterday ${countOn(h, y)}/${Ly} ${countOn(h, y) <= Ly ? '✅' : '❌'}` : ''} · under limit ${st.ok}/${st.total} days`);
+        lines.push(`${h.icon} ${h.name}: ${countOn(h, k)} of ${L} today${Ly != null ? ` · yesterday ${countOn(h, y)}/${Ly} ${cutDay(h, y).ok ? '✅' : cutDay(h, y).caught ? '🟡 caught it' : '❌'}` : ''} · under limit ${st.ok}/${st.total} days`);
       } else if (h.kind === 'clock') {
         const s = clockStatus(h, k), m = outMin(h, k);
         lines.push(`${h.icon} ${h.name}: ${s === 'open' ? `stop time ${fmtMin(cutoffFor(h, k))}` : s === 'off' ? 'day off ✅' : s === 'worked' ? 'worked on a day off ❌' : `clocked out ${fmtMin(m)} ${s === 'ok' ? '✅' : '❌'}`}`);
@@ -2186,6 +2357,8 @@
       let t;
       if (d.kind === 'cut') {
         if (d.measure) t = `Count your normal amount for 3 days, then build a plan`;
+        else if (d.mode === 'days') t = `Sober Monday to Thursday and Sunday. Up to <b>${num(d.max, 3)}</b> on Friday and Saturday`;
+        else if (d.mode === 'adapt') t = `Limit: <b>${Math.round(num(d.level))}</b> ${esc(d.units)} a day. It follows how you do`;
         else { const p = cutPlanOf(d, today()), sc = sched(p); t = `Today's limit: <b>${sc.segs.length ? sc.segs[0].limit : sc.T}</b> ${esc(d.units)}. ${sc.T ? `Goal of ${sc.T}/day` : 'Quit day'}: <b>${esc(fmtDay(quitKey(p)))}</b>`; }
       } else if (d.kind === 'clock') t = `Clock out by <b>${fmtMin(hm(d.cutoff))}</b>`;
       else if (!BASE[d.kind]) t = EXT.kinds[d.kind] && EXT.kinds[d.kind].sum ? EXT.kinds[d.kind].sum(d) : '';
@@ -2272,6 +2445,7 @@
     if (!booted) return;
     syncBack();
     const root = $('#view');
+    if (S.setupDone) try { adaptAll(); } catch (e) { console.error(e); }
     document.body.classList.toggle('setup', !S.setupDone);
     if (!S.setupDone) { $('#tabs').hidden = true; root.innerHTML = setupHTML(); return; }
     $('#tabs').hidden = false;
@@ -2353,6 +2527,8 @@
     if (h.kind === 'cut') {
       const c = countOn(h, k), L = limitFor(h, k), sf = now ? ' so far' : '';
       if (L == null) return { sub: `${c} ${uWord(h, c)}${sf}`, tag: 'Measuring', cls: '' };
+      if (soberPlan(h, k) && !L) return { sub: c ? `${c} ${uWord(h, c)}${sf}` : `No ${h.units}${sf}`, tag: c ? 'Not sober' : 'Sober day', cls: c ? 'bad' : 'good' };
+      if (cutDay(h, k).caught) return { sub: `${c} of ${L} ${uWord(h, L)}${sf}`, tag: 'Caught it', cls: '' };
       if (L === 0) return { sub: c ? `${c} ${uWord(h, c)}${sf}` : `No ${h.units}${sf}`, tag: c ? 'Slipped' : 'Free', cls: c ? 'bad' : 'good' };
       return { sub: `${c} of ${L} ${uWord(h, L)}${sf}`, tag: c <= L ? 'Under limit' : 'Over limit', cls: c <= L ? 'good' : 'bad' };
     }
@@ -2413,7 +2589,8 @@
     if (h.kind === 'cut') {
       const c = countOn(h, k), L = limitFor(h, k), ts = h.ts.filter(v => dayKey(v) === k), tg = {};
       big = `${c}<small> ${esc(uWord(h, c))}</small>`;
-      line = L == null ? 'No limit yet: you were measuring your usual amount.' : L === 0 ? 'Your quit day had passed, so the goal was none.' : `The limit that day was ${L} ${esc(uWord(h, L))}.`;
+      line = L == null ? 'No limit yet: you were measuring your usual amount.' : soberPlan(h, k) ? (L ? `A drinking day, up to ${L}.` : 'A sober day.') : L === 0 ? 'Your quit day had passed, so the goal was none.' : `The limit that day was ${L} ${esc(uWord(h, L))}.${cutDay(h, k).caught ? ' You went over, but stopped in time. Your streak paused instead of ending.' : ''}`;
+      if (!c && L > 0 && adapts(h) && !loggedDay(h, k)) line += ' Nothing was logged.';
       ts.forEach(v => { const g = h.tags[v]; if (g) tg[g] = (tg[g] || 0) + 1; });
       const tgs = Object.entries(tg).sort((p, q) => q[1] - p[1]);
       if (ts.length) {
@@ -2513,11 +2690,11 @@
     // Once quit: the days since the quit date, and how many of them were free.
     const qd = p ? quitKey(p) : null;
     let qDays = 0, qFree = 0;
-    if (L === 0 && qd) for (let d = qd; d < k && qDays < 1000; d = addDays(d, 1)) { qDays++; if (!countOn(h, d)) qFree++; }
+    if (quitOn(h, k) && qd) for (let d = qd; d < k && qDays < 1000; d = addDays(d, 1)) { qDays++; if (!countOn(h, d)) qFree++; }
     return {
-      L, c, quit: L === 0, tomorrow: L == null ? null : limitFor(h, addDays(k, 1)), days, free, under, avg: days ? used / days : null, baseline: num(h.baseline, 0),
+      L, c, quit: quitOn(h, k), sober: soberPlan(h, k), adapts: adapts(h), line: cutDay(h, k).line, caught: cutDay(h, k).caught, tomorrow: L == null ? null : limitFor(h, addDays(k, 1)), days, free, under, avg: days ? used / days : null, baseline: num(h.baseline, 0),
       avoided: sv.avoided, saved: sv.money, quitDate: qd, qDays, qFree, goal: info ? info.sc.T : null,
-      canHold: !!(info && !info.quit && info.p === p), holdDays: info ? info.sc.n : 0, overDays, overUnits, nicotine: isNicotine(h)
+      canHold: !!(info && !info.quit && !adapts(h) && info.p === p), holdDays: info ? info.sc.n : 0, overDays, overUnits, nicotine: isNicotine(h)
     };
   }
   const hOf = el => H(el.dataset.h);
@@ -2549,8 +2726,11 @@
       $$(`.plus[data-h="${h.id}"]`).forEach(b => { b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); });
       const k = today(), L = limitFor(h, k), c = countOn(h, k);
       if (L && c > L) buzz('warn');
+      const line = cutDay(h, k).line;
       const undo = () => { const i = h.ts.lastIndexOf(t); if (i >= 0) { h.ts.splice(i, 1); delete h.tags[t]; dirty(); save(); render(); } };
-      if (L && c === L) toast("That's your limit for today. You've got this.", 'Undo', undo);
+      if (L && c === L && soberPlan(h, k)) toast(`That's your ${L}. Done for tonight.`, 'Undo', undo);
+      else if (L && line && c === L + 1) toast(`1 over. Stop by ${line} and your streak is safe.`, 'Undo', undo);
+      else if (L && c === L) toast("That's your limit for today. You've got this.", 'Undo', undo);
       else if (L && c === L + 1) toast('Over the limit. Log it honestly and keep going.', 'Undo', undo);
       else toast(`${h.name}: ${c} ${uWord(h, c)} today`, 'Undo', undo);
     },
@@ -2660,6 +2840,9 @@
       const f = el.dataset.f, raw = el.dataset.v;
       const v = raw === 'true' ? true : raw === 'false' ? false : /^\d+$/.test(raw) ? +raw : raw;
       draft[f] = v;
+      if (/^dq/.test(f)) draft.docOk = false;
+      // The limit in the app may be far below what they drink, so a safe step down needs the real number.
+      if (f === 'mode' && v !== 'days' && !draft.askNow && riskOf(draft)) Object.assign(draft, { askNow: true, level: '', goal: 'cut', target: 1 });
       if (f === 'gm') {
         draft.grow = v !== 'steady';
         if (v !== 'steady') draft.growBy = v;
@@ -2682,6 +2865,7 @@
     editPlan: el => {
       const h = hOf(el);
       draft = draftFromHabit(h);
+      if (el.dataset.mode) draft.mode = el.dataset.mode;
       const title = h.kind === 'cut' ? 'Change your plan' : h.kind === 'clock' ? 'Change your stop time' : kx(h) && kx(h).title ? kx(h).title : 'Change your goal';
       openDraftModal(title, 'The new plan starts today. Past days keep the goals they had.', 'savePlan');
     },
@@ -2700,9 +2884,28 @@
       if (err) return toast(err);
       commitDraft(h, draft); closeModal(); render(); toast('Saved. The new plan starts today.');
     },
+    limOk: el => { curPlan(hOf(el)).seen = true; save(); render(); },
+    limUndo: el => { const h = hOf(el), p = curPlan(h); if (p.mode !== 'adapt' || !p.was) return; setLimit(h, p.was, 'undo'); toast(`Back to ${p.was} a day`); render(); },
+    limNone: el => { const h = hOf(el); h.none = Object.assign({}, h.none, { [el.dataset.k]: true }); save(); toast('None. Nice work.'); render(); },
+    limDrinks: el => ACT.editPlan({ dataset: { h: el.dataset.h, mode: 'days' } }),
+    limDrinksNo: el => { hOf(el).soberSeen = true; save(); render(); toast("It's on the habit's page under Change plan"); },
+    limSunday: el => {
+      const h = hOf(el), t = today();
+      if (!canSunday(h)) return render();
+      h.swaps = Object.assign({}, h.swaps, { [t]: true }); save(); render();
+      toast(`Today is a drinking day, up to ${curPlan(h).level}`, 'Undo', () => { delete h.swaps[t]; save(); render(); });
+    },
+    limQuit: el => {
+      const h = hOf(el), p = curPlan(h), min = addDays(today(), 1);
+      if (p.mode !== 'adapt' || !(limitFor(h, today()) > 0)) return;
+      modal(`<h2>Pick your quit day</h2><p class="muted small">Your limit stays at ${p.level} until then. Within the next two weeks works well for most people.</p>
+        <label class="fld"><span>Quit day</span><input type="date" id="lq-in" min="${min}" value="${esc(p.quitDate > today() ? p.quitDate : addDays(today(), 7))}"></label>
+        <div class="setup-nav"><button class="ghost" data-act="closeModal">Cancel</button><button class="primary" id="lq-ok">Save</button></div>`);
+      $('#lq-ok').onclick = () => { const v = $('#lq-in').value; if (!v || v < min) return toast('Pick a day after today'); p.quitDate = v; save(); closeModal(); render(); toast(`Quit day: ${fmtDay(v)}`); };
+    },
     hold: el => {
       const h = hOf(el), info = stepInfo(h, today());
-      if (!info || info.quit || info.p !== curPlan(h)) return;
+      if (!info || info.quit || info.p !== curPlan(h) || adapts(h)) return;
       const n = info.sc.n, oldQ = quitKey(info.p), newQ = addDays(oldQ, n);
       confirmModal('Hold this step?', `<p>Stay at <b>${info.seg.limit}</b> ${esc(h.units)} a day for ${plural(n, 'more day')}. Your date moves from ${esc(fmtDay(oldQ))} to <b>${esc(fmtDay(newQ))}</b>.</p><p class="small">Use a hold when a step is genuinely too hard, not as a habit. ${(info.p.holds || []).length >= 2 && isNicotine(h) ? 'If you keep needing holds, nicotine patches or gum can make the steps easier. Ask a pharmacist.' : ''}</p>`, 'Hold step', () => {
         info.p.holds = (info.p.holds || []).concat(info.idx); save(); toast('Step held'); render();
@@ -2765,8 +2968,9 @@
       if (h.kind === 'cut') {
         const c = countOn(h, k), L = limitFor(h, k);
         numberModal(`Fix ${fmtDay(k)}`, `Logged: <b>${c}</b> ${esc(uWord(h, c))}${L != null ? ` · limit was ${L}` : ''}. Enter the correct total.`, c, v => {
+          if (!v) h.none = Object.assign({}, h.none, { [k]: true });
           if (v > c) addUnitsOn(h, k, v - c); else if (v < c) removeUnitsOn(h, k, c - v);
-          toast('Day updated'); render(); back();
+          save(); toast('Day updated'); render(); back();
         });
       } else if (h.kind === 'clock') {
         const m = outMin(h, k);
@@ -2953,7 +3157,7 @@
   }
   // The first time a new version opens, save a copy of the data exactly as the last version left it, before
   // anything new runs. Bump VERSION with CACHE in sw.js on every release.
-  const VERSION = 29, VER_KEY = 'stepwise:version';
+  const VERSION = 30, VER_KEY = 'stepwise:version';
   function updateSnap() {
     let seen = 0;
     try { seen = num(localStorage.getItem(VER_KEY), 0); } catch (e) { /* ignore */ }
@@ -2995,7 +3199,8 @@
     active().forEach(h => {
       if (h.kind === 'cut') {
         const c = countOn(h, k), L = h.phase === 'measure' ? null : limitFor(h, k);
-        if (L === 0) rows.push(row(h, `Free${c ? ` · ${plural(c, 'slip')} today` : ''}`, `<button class="ghost sm" data-act="slip" data-h="${h.id}">Log a slip</button>`));
+        if (soberPlan(h, k) && !L) rows.push(row(h, c ? `${c} on a sober day` : 'Sober day', `<button class="ghost sm" data-act="slip" data-h="${h.id}">Log a drink</button>`));
+        else if (L === 0) rows.push(row(h, `Free${c ? ` · ${plural(c, 'slip')} today` : ''}`, `<button class="ghost sm" data-act="slip" data-h="${h.id}">Log a slip</button>`));
         else rows.push(row(h, L != null ? `${c} of ${L} ${esc(uWord(h, L))} today` : `${c} ${esc(uWord(h, c))} today`, `<button class="plus cut${L != null && c > L ? ' over' : ''}" data-act="log" data-h="${h.id}" aria-label="Log one ${esc(h.unit)}">+1</button>`));
       } else if (h.kind === 'build') {
         const g = goalFor(h, k);
@@ -3154,7 +3359,7 @@
     slipFacts, unlogCut, trigFor: h => TRIG[h.trig] || TRIG.generic, ifThenFor,
     weekSummary, suggestFor, smsLink, totalSaved, cash,
     // The app's own sums, for the progress screen and reviews (progress.js, reviews.js). Read-only.
-    calc: { perUnit, savings, spendSavings, sched, quitKey, curPlan, planFor, stepInfo, quitSince, outMin, isWorkday, uWord, bUnit, buildStreak, cutStreak, spendWeek, budgetFor, trackStart, isAlcohol, amtText, awayOn },
+    calc: { perUnit, savings, spendSavings, sched, quitKey, curPlan, planFor, stepInfo, quitSince, outMin, isWorkday, uWord, bUnit, buildStreak, cutStreak, cutDay, quitOn, soberPlan, limits: R, spendWeek, budgetFor, trackStart, isAlcohol, amtText, awayOn },
     setGoal(id, v, fixed, days) { setGoal(H(id), v, fixed, days); },
     // A new kind of habit (sleep.js). def holds that kind's own parts, each optional except editor and preview:
     // draft(d, tpl), fromHabit(h, d), errors(d, preview), commit(h, d, pushPlan), editor(d), preview(d), card(h),

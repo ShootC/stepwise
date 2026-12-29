@@ -736,6 +736,184 @@ test('archived: good habits and budgets pick up where they were', async use => {
   assert.deepEqual(r, { daily: 17, weekly: 4, week: 20 });
 });
 
+/* ---------- limits that adapt (v30) ---------- */
+// Vape: 21 a day from 1 June, 14 from 15 June. counts: { day: how many }.
+const logs = counts => Object.entries(counts).flatMap(([k, n]) => Array.from({ length: n }, (_, i) => ms(k + 'T12:00') + i * 1000));
+const span = (from, cs) => Object.fromEntries(cs.map((c, i) => [plus(from, i), c]));
+const vape = (counts, o = {}) => Object.assign({ id: 'vape', tpl: 'vape', kind: 'cut', name: 'Vape', created: '2026-06-01', baseline: 40, plans: [{ start: '2026-06-01', level: 28, target: 0, mode: 'amount', amount: 7, every: 14, holds: [] }], ts: logs(counts) }, o);
+const drinks = (counts, o = {}) => Object.assign({ id: 'drinks', tpl: 'drinks', kind: 'cut', name: 'Drinks', created: '2026-06-01', baseline: 0, plans: [{ start: '2026-06-01', mode: 'days', level: 3, target: 0, every: 7, holds: [] }], ts: logs(counts) }, o);
+const lim = (p, k, h = 'vape') => p.run((h, k) => Stepwise.limitFor(Stepwise.H(h), k || Stepwise.today()), h, k || '');
+const text = (p, s = '#view') => p.run(s => T.q(s).innerText.replace(/\s+/g, ' '), s);
+const nextDays = (p, n) => p.run(n => { T.skew += n * 864e5; Stepwise.render(); }, n);
+// Adds n logs a day for some days, moves the clock past them, and has the app count again.
+const puffs = (p, n, days = 1, skip = 0) => p.run((n, days, skip) => { const h = Stepwise.H('vape'); for (let d = 0; d < days; d++) for (let i = 0; i < n; i++) h.ts.push(Date.now() - 6e4 + d * 864e5 + i); T.skew += skip * 864e5 + 1000; Stepwise.run('log', { h: 'vape' }); Stepwise.run('undoCut', { h: 'vape' }); }, n, days, skip);
+const TUE = '2026-06-23T12:00';
+
+test('vape: eases off after a hard week, says why, and Undo brings the limit back', async use => {
+  const p = await use(appAt(TUE, { habits: [vape(span('2026-06-16', [20, 20, 20, 20, 14, 14, 14]))] }));
+  assert.equal(await lim(p), 17);
+  assert.deepEqual([await lim(p, '2026-06-14'), await lim(p, '2026-06-22')], [21, 14], 'past days keep their limits');
+  assert.match(await text(p), /limit went up to 17.*4 of the last 7 days/i);
+  assert.equal((await p.run(() => T.disk('state'))).habits[0].plans.length, 2);
+  await p.run(() => T.tap('[data-act=limUndo]'));
+  assert.equal(await lim(p), 14); assert.doesNotMatch(await text(p), /went up to/);
+  await nextDays(p, 1); assert.equal(await lim(p), 14, 'left alone for a week after Undo');
+});
+test('vape: drops a little after a good week, once a week at most, and only for logged days', async use => {
+  const good = await use(appAt(TUE, { habits: [vape(span('2026-06-16', [14, 13, 14, 12, 14, 30, 14]))] }));
+  assert.equal(await lim(good), 13);
+  await puffs(good, 5, 6, 6);
+  assert.equal(await lim(good), 13); await nextDays(good, 1); assert.equal(await lim(good), 12);
+  const mixed = await use(appAt(TUE, { habits: [vape(span('2026-06-16', [14, 14, 14, 14, 20, 20, 20]))] }));
+  assert.equal(await lim(mixed), 14);
+  const silent = await use(appAt(TUE, { habits: [vape(span('2026-06-16', [14, 14, 14, 14]))] }));
+  assert.equal(await lim(silent), 14, 'three days with nothing logged');
+  await silent.run(() => T.tap('[data-act=limNone]')); // yesterday: none
+  assert.equal(await lim(silent), 13, 'a fifth good day');
+});
+test('vape: good days at the old limit do not lower the new one', async use => {
+  const p = await use(appAt(WED, { habits: [vape(span('2026-06-10', [21, 21, 21, 21, 21, 14, 14]))] }));
+  assert.equal(await lim(p), 14);
+});
+test('vape: stopping by the second line pauses the streak, and past days are not judged again', async use => {
+  const p = await use(appAt(TUE, { habits: [vape(span('2026-06-16', [16, 14, 14, 14, 14, 20, 14]))] }));
+  const st = () => p.run(() => { const s = Stepwise.calc.cutStreak(Stepwise.H('vape')); return [s.cur, s.best]; });
+  assert.equal(await lim(p), 13); assert.equal((await st())[0], 1);
+  const add = n => puffs(p, n);
+  await add(14); assert.match(await text(p), /1 over\. Stop by 16 and your streak is safe/);
+  await nextDays(p, 1); assert.equal((await st())[0], 1, 'paused'); assert.match(await text(p), /caught it/i);
+  await add(17); assert.match(await text(p), /stopping now still helps/i);
+  assert.equal(await p.run(() => document.querySelectorAll('#view .hc.over, #view .hc .badc').length), 0, 'no red');
+  await nextDays(p, 1); assert.equal((await st())[0], 0, 'ended');
+});
+test('vape: eased off twice in a row suggests help; at 3 it asks for a quit day', async use => {
+  const p = await use(appAt(TUE, { habits: [vape(span('2026-06-16', [16, 16, 16, 16, 16, 16, 16]))] }));
+  assert.equal(await lim(p), 16); assert.doesNotMatch(await text(p), /QUIT-NOW/);
+  await puffs(p, 20, 7, 7);
+  assert.equal(await lim(p), 20); assert.match(await text(p), /patches or gum.*1-800-QUIT-NOW/);
+  const q = await use(appAt(TUE, { habits: [vape(span('2026-06-16', [3, 3, 3, 3, 3, 3, 3]), { plans: [{ start: '2026-06-10', mode: 'adapt', level: 3, target: 0, every: 7, percent: 10, holds: [], next: '2026-06-17', line: true, quitDate: '' }] })] }));
+  assert.equal(await lim(q), 3); assert.match(await text(q), /pick your quit day/i);
+  await q.run(async () => { await T.tap('[data-act=limQuit]'); T.q('#lq-in').value = '2026-06-30'; await T.tap('#lq-ok'); });
+  assert.deepEqual([await lim(q, '2026-06-29'), await lim(q, '2026-06-30')], [3, 0]);
+  await nextDays(q, 7); assert.match(await text(q), /Nicotine-free/);
+});
+test('vape: a schedule picked by hand stays a schedule, and others only adapt when asked', async use => {
+  const caf = vape(span('2026-06-16', [20, 20, 20, 20, 20, 20, 20]), { id: 'caffeine', tpl: 'caffeine', name: 'Caffeine' });
+  const p = await use(appAt(TUE, { habits: [caf, vape(span('2026-06-16', [14, 14, 14, 14, 20, 20, 20]))] }));
+  assert.equal(await lim(p, '', 'caffeine'), 14);
+  await p.run(async () => { Stepwise.run('editPlan', { h: 'vape' }); await T.tap('[data-act=dset][data-f=mode][data-v=date]'); await T.tap('[data-act=savePlan]'); Stepwise.render(); });
+  assert.equal(await p.run(() => Stepwise.H('vape').plans.at(-1).mode), 'date');
+  await p.run(async () => { await T.wait(300); Stepwise.run('editPlan', { h: 'caffeine' }); await T.tap('[data-act=dset][data-f=mode][data-v=adapt]'); await T.tap('[data-act=savePlan]'); });
+  assert.deepEqual(await p.run(() => { const x = Stepwise.H('caffeine').plans.at(-1); return [x.mode, x.level]; }), ['adapt', 14]);
+});
+test('drinks: sober weekdays, up to 3 on Friday and Saturday, and 4 AM ends the night', async use => {
+  const p = await use(appAt('2026-06-19T19:00', { habits: [drinks(span('2026-06-12', [3, 2]))] }));
+  assert.deepEqual(await p.run(() => ['15', '16', '17', '18', '19', '20', '21'].map(d => Stepwise.limitFor(Stepwise.H('drinks'), '2026-06-' + d))), [0, 0, 0, 0, 3, 3, 0]);
+  assert.match(await text(p), /up to 3/i); assert.doesNotMatch(await text(p), /Free since|Quit/);
+  assert.equal(await p.run(() => Stepwise.calc.cutStreak(Stepwise.H('drinks')).cur), 18);
+  for (let i = 0; i < 3; i++) await p.run(async () => { T.skew += 1000; await T.tap('.plus[data-h=drinks]'); });
+  assert.match(await text(p), /That's your 3\. Done for tonight/);
+  await p.run(() => { T.skew += 7 * 36e5; Stepwise.render(); }); // 2 AM: still Friday night
+  assert.match(await text(p), /Done for tonight/);
+});
+test('drinks: a drink on a sober day is a slip, not the end of quitting', async use => {
+  const p = await use(appAt(WED, { habits: [drinks({ '2026-06-12': 3 })] }));
+  assert.match(await text(p), /Sober day/);
+  await p.run(async () => { await T.tap('[data-act=slip]'); await T.wait(100); });
+  const t = await text(p); assert.match(t, /sober day/i); assert.match(t, /stop at one/i); assert.doesNotMatch(t, /quit/i);
+  await p.run(() => { Stepwise.go('habits'); }); assert.doesNotMatch(await text(p), /Free since/);
+});
+test('drinks: Sunday can replace a sober Friday or Saturday, chosen by noon', async use => {
+  const at = async (iso, counts) => { const p = await use(appAt(iso, { habits: [drinks(counts)] })); return [p, await p.run(() => !!T.q('[data-act=limSunday]'))]; };
+  assert.equal((await at('2026-06-21T10:00', { '2026-06-19': 2, '2026-06-20': 1 }))[1], false, 'both used');
+  assert.equal((await at('2026-06-21T12:30', { '2026-06-19': 2 }))[1], false, 'after noon');
+  const [p, can] = await at('2026-06-21T10:00', { '2026-06-19': 2 });
+  assert.equal(can, true); assert.equal(await lim(p, '', 'drinks'), 0);
+  await p.run(() => T.tap('[data-act=limSunday]')); assert.equal(await lim(p, '', 'drinks'), 3);
+  await p.run(async () => { Stepwise.run('fixDay', { h: 'drinks', k: '2026-06-20' }); T.q('#modal-root input').value = '1'; await T.tap('#modal-root .primary'); });
+  assert.equal(await lim(p, '', 'drinks'), 0, 'never three drinking days');
+  assert.equal(await lim(p, '2026-06-28', 'drinks'), 0, 'next Sunday is sober again');
+});
+test('drinks: setup asks first, puts the doctor before a risky plan, and saves no answers', async use => {
+  const old = drinks({}, { baseline: 4, plans: [{ start: '2026-06-01', level: 4, target: 1, mode: 'amount', amount: 1, every: 7, holds: [] }] });
+  const p = await use(appAt(WED, { habits: [old] }));
+  const pick = (f, v) => p.run((f, v) => T.tap(`#modal-root [data-act=dset][data-f=${f}][data-v="${v}"]`), f, v);
+  await p.run(() => T.tap('[data-act=limDrinks]'));
+  await p.run(() => T.tap('[data-act=savePlan]')); assert.equal(await p.run(() => Stepwise.H('drinks').plans.length), 1, 'not without answers');
+  await pick('dqOften', 5); await pick('dqMost', 1); await pick('dqIll', 'no');
+  assert.match(await p.run(() => T.sheet()), /doctor/i); assert.match(await p.run(() => T.sheet()), /seizure/i);
+  await p.run(() => T.tap('[data-act=savePlan]')); assert.equal(await p.run(() => Stepwise.H('drinks').plans.length), 1, 'not while it is risky');
+  assert.ok(await p.run(() => !!T.q('#modal-root [data-act=dset][data-f=mode][data-v=amount]')), 'stepping down is offered');
+  await pick('dqOften', 0); await p.run(async () => { await T.tap('[data-act=savePlan]'); await T.wait(300); });
+  assert.deepEqual([await lim(p, '2026-06-18', 'drinks'), await lim(p, '2026-06-19', 'drinks')], [0, 3]);
+  assert.doesNotMatch(JSON.stringify(await p.run(() => T.disk('state'))), /dq|Often|Ill/);
+});
+test('limits: every screen opens with adapting limits and drinking days', async use => {
+  for (const iso of [TUE, '2026-06-19T19:00', '2026-06-21T10:00']) {
+    const p = await use(appAt(iso, { habits: [vape(span('2026-06-12', [16, 14, 0, 14, 20, 20, 20, 20, 14, 14, 14])), drinks({ '2026-06-12': 3, '2026-06-16': 1 })] }));
+    const bad = await p.run(async () => {
+      const out = [], errs = []; window.addEventListener('error', e => errs.push(e.message)); const ce = console.error; console.error = (...a) => { errs.push(a.join(' ')); ce(...a); };
+      const look = n => { const t = document.body.innerText; if (/undefined|NaN|\[object|Invalid Date|null/.test(t)) out.push([n, t.match(/.{0,40}(undefined|NaN|\[object|Invalid Date|null).{0,20}/)[0]]); };
+      for (const v of ['today', 'habits', 'progress', 'insights', 'review', 'sos', 'more']) { Stepwise.go(v); await T.wait(40); look(v); }
+      for (const h of ['vape', 'drinks']) { Stepwise.run('openHabit', { h }); await T.wait(40); look(h); if (h === 'drinks' && /quit day was|free since|days to go/i.test(T.q('#view').innerText)) out.push('drinks reads as quit');
+        for (const k of ['2026-06-16', '2026-06-12']) { Stepwise.run('habitDay', { h, k }); await T.wait(40); look(h + k); Stepwise.closeModal(); await T.wait(260); }
+        Stepwise.run('editPlan', { h }); await T.wait(40); look('edit ' + h); Stepwise.closeModal(); await T.wait(260); }
+      return out.concat(errs);
+    });
+    assert.deepEqual(bad, [], iso);
+  }
+});
+
+test('fix30: a quit day stays put, and nothing changes the limit before it', async use => {
+  const at3 = { plans: [{ start: '2026-06-10', mode: 'adapt', level: 3, was: 4, why: 'drop', good: 6, target: 0, every: 7, percent: 10, holds: [], next: '2026-06-24', line: true, quitDate: '2026-07-07' }] };
+  const p = await use(appAt(TUE, { habits: [vape(span('2026-06-16', [3, 3, 3, 3, 3, 3, 3]), at3)] }));
+  assert.equal(await p.run(() => !!T.q('[data-act=limUndo]')), false);
+  await puffs(p, 6, 6, 6);
+  assert.deepEqual([await lim(p), await lim(p, '2026-07-07')], [3, 0]);
+});
+test('fix30: a risky drinker steps down from what they really drink, with the doctor card in view', async use => {
+  const p = await use(appAt(WED, { habits: [drinks({}, { baseline: 4, plans: [{ start: '2026-06-01', level: 4, target: 1, mode: 'amount', amount: 1, every: 7, holds: [] }] })] }));
+  await p.run(async () => { await T.tap('[data-act=limDrinks]'); for (const [f, v] of [['dqOften', 5], ['dqMost', 6], ['dqIll', 'yes']]) await T.tap(`#modal-root [data-act=dset][data-f=${f}][data-v="${v}"]`); });
+  for (const m of ['adapt', 'amount']) {
+    await p.run(m => T.tap(`#modal-root [data-act=dset][data-f=mode][data-v=${m}]`), m);
+    assert.match(await p.run(() => T.sheet()), /Talk to a doctor/i, m);
+    assert.equal(await p.run(() => T.q('#modal-root [data-plan=level]').value), '', m + ' asks for the real number');
+    await p.run(() => T.tap('[data-act=savePlan]')); assert.equal(await p.run(() => Stepwise.H('drinks').plans.length), 1, m);
+  }
+  await typeIn(p, '#modal-root [data-plan=level]', '8'); await p.run(async () => { await T.tap('[data-act=savePlan]'); await T.wait(300); });
+  assert.deepEqual([await lim(p, '', 'drinks'), await lim(p, '2026-06-24', 'drinks')], [8, 7]);
+  assert.equal(await p.run(() => !!T.q('[data-act=limDrinks]')), false, 'sober days are not offered again');
+});
+test('fix30: drinks that follow you go on to 2 and 1, without the vape quit prompt', async use => {
+  const p = await use(appAt(TUE, { habits: [drinks(span('2026-06-16', [3, 3, 3, 3, 3, 3, 3]), { baseline: 5, soberSeen: true, plans: [{ start: '2026-06-10', mode: 'adapt', level: 3, last: 1, target: 0, every: 7, percent: 10, holds: [], next: '2026-06-17', quitDate: '' }] })] }));
+  assert.equal(await lim(p, '', 'drinks'), 2); assert.doesNotMatch(await text(p), /pick your quit day/i);
+});
+test('fix30: a measured amount is kept when sober days are chosen', async use => {
+  const p = await use(appAt(WED, { habits: [drinks(span('2026-06-14', [4, 4, 4]), { phase: 'measure', measureStart: '2026-06-14', plans: [] })] }));
+  await p.run(async () => { Stepwise.run('buildFromBaseline', { h: 'drinks' }); await T.tap('#modal-root [data-f=mode][data-v=days]'); for (const [f, v] of [['dqOften', 0], ['dqMost', 1], ['dqIll', 'no']]) await T.tap(`#modal-root [data-f=${f}][data-v="${v}"]`); await T.tap('[data-act=savePlan]'); });
+  assert.deepEqual(await p.run(() => [Stepwise.H('drinks').baseline, Stepwise.H('drinks').plans.at(-1).mode]), [4, 'days']);
+});
+test('fix30: a drop never puts today over the limit', async use => {
+  const p = await use(appAt(TUE, { habits: [vape(Object.assign(span('2026-06-16', [14, 14, 14, 14]), { '2026-06-23': 14 }))] }));
+  await p.run(() => T.tap('[data-act=limNone]')); assert.equal(await lim(p), 14);
+  await nextDays(p, 1); assert.equal(await lim(p), 13);
+});
+test('fix30: the words fit the plan', async use => {
+  const a = await use(appAt(TUE, { habits: [vape(span('2026-06-16', [15, 15, 15, 15, 2, 2, 2]))] }));
+  assert.equal(await lim(a), 15); assert.doesNotMatch(await text(a), /about 9 a day/);
+  const b = await use(appAt('2026-06-21T12:00', { habits: [drinks({ '2026-06-15': 1, '2026-06-16': 1, '2026-06-17': 1 })] }));
+  const tip = await b.run(() => { const r = Stepwise.suggestFor && Stepwise.suggestFor(Stepwise.H('drinks'), '2026-06-15'); return r ? r.text : (Stepwise.run('reviewStart'), T.q('#view').innerText); });
+  assert.doesNotMatch(tip, /holding this step/);
+  const q = vape({}, { plans: [{ start: '2026-06-10', mode: 'adapt', level: 3, target: 0, every: 7, percent: 10, holds: [], next: '2026-06-17', line: true, quitDate: '2026-06-15' }] });
+  const c = await use(appAt(TUE, { habits: [q] })); await c.run(() => Stepwise.run('openHabit', { h: 'vape' })); assert.doesNotMatch(await text(c), /hold it once/);
+  const d = await use(appAt(TUE, { habits: [vape({}, { plans: [{ start: '2026-06-01', level: 4, target: 0, mode: 'amount', amount: 1, every: 60, holds: [] }] })] }));
+  assert.equal(await lim(d), 3); assert.doesNotMatch(await text(d), /it drops a little/); assert.match(await text(d), /pick your quit day/i);
+});
+test('fix30: a Sunday that has passed keeps the plan it had', async use => {
+  const p = await use(appAt('2026-06-22T12:00', { habits: [drinks({ '2026-06-19': 2, '2026-06-20': 1, '2026-06-21': 2 }, { swaps: { '2026-06-21': true } })] }));
+  assert.equal(await lim(p, '2026-06-21', 'drinks'), 3);
+});
+
 /* ---------- run ---------- */
 let failed = 0;
 const t0 = Date.now(), queue = tests.slice(), done = new Map();

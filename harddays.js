@@ -68,11 +68,14 @@
     if (f.avoided > 0) facts.push(`<b>${f.avoided}</b> fewer ${esc(h.units)} since you started${f.saved >= 1 ? `, and <b>${money(f.saved)}</b> saved` : ''}`);
     const lead = f.quit
       ? 'Slips happen to almost everyone who quits, often more than once. What matters now is the next choice, not the last one.'
+      : f.sober && !f.L ? `This was a sober day, and that's ${f.c} so far. ${f.c === 1 ? 'Stop at one' : 'Stop here'}, and the rest of your week still stands.`
+      : f.caught ? `You're at ${f.c} today, ${f.c - f.L} over your limit of ${f.L}. Stop by ${f.line} and your streak is safe.`
       : `You're at ${f.c} today, ${f.c - f.L} over your limit of ${f.L}. One hard day doesn't undo the steps behind you.`;
     const plan = f.quit
       ? "Your plan stays the same. You don't start over, and you don't lose what you've built."
+      : f.sober ? `Your plan stays the same. Tomorrow is ${f.tomorrow ? `a drinking day, up to ${f.tomorrow}` : 'a sober day'}.`
       : `Your plan stays the same.${f.tomorrow != null ? ` Tomorrow's limit is ${f.tomorrow}.` : ''}`;
-    return `<h1 style="margin:12px 0 6px">${f.quit ? 'A slip, not a fall' : "Over today's limit"}</h1>
+    return `<h1 style="margin:12px 0 6px">${f.quit ? 'A slip, not a fall' : f.sober && !f.L ? 'A drink on a sober day' : "Over today's limit"}</h1>
       <p>${lead}</p>
       <div class="card"><div class="lbl">Your real record</div>
         ${facts.length ? `<ul class="slipfacts">${facts.map(x => `<li>${x}</li>`).join('')}</ul>` : '<p class="small" style="margin:0">You are early in your plan. Every honest log makes it work better.</p>'}

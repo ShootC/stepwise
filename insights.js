@@ -51,7 +51,7 @@
       const L = h.phase === 'measure' ? null : A.limitFor(h, today());
       return {
         on: k => { if (h.phase === 'measure' || A.calc.awayOn(h, k)) return null; const lk = A.limitFor(h, k); return lk == null ? null : A.countOn(h, k) <= lk; },
-        yes: L === 0 ? 'on slip-free days' : 'on days within your limit', no: L === 0 ? 'on days with a slip' : 'on days over it'
+        yes: A.calc.soberPlan(h, today()) ? 'on days you kept to your plan' : L === 0 ? 'on slip-free days' : 'on days within your limit', no: A.calc.soberPlan(h, today()) ? "on days you didn't" : L === 0 ? 'on days with a slip' : 'on days over it'
       };
     }
     if (h.kind === 'clock') {
